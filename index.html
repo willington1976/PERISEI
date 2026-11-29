@@ -267,10 +267,14 @@ async function overpass(query, { nonEmpty = false, label = 'OpenStreetMap' } = {
     for (let i = 0; i < mirrors.length; i++) {
       const u = mirrors[i], host = hostOf(u);
       setStatus(`${label}: consultando ${host} (${i + 1}/${mirrors.length})${round ? ' · reintento' : ''}…`);
-      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), OVERPASS_TIMEOUT_MS);
+      const lim = u === PROXY ? 58000 : OVERPASS_TIMEOUT_MS;   // el proxy puede tardar hasta 55 s y así alcanza a devolver su diagnóstico
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), lim);
       try {
         const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(query), signal: ctl.signal });
-        if (!r.ok) throw new Error(`respondió ${r.status}`);
+        if (!r.ok) {
+          let d = ''; try { const x = await r.json(); d = x.detail ? ` (${x.detail.join(', ')})` : ''; } catch { /* sin detalle */ }
+          throw new Error(`respondió ${r.status}${d}`);
+        }
         const j = await r.json();
         if (j.remark && /error|timed out|timeout|out of memory/i.test(j.remark)) throw new Error(j.remark);
         if (nonEmpty && !(j.elements && j.elements.length)) { empties++; throw new Error('respuesta vacía (0 elementos)'); }
@@ -278,7 +282,7 @@ async function overpass(query, { nonEmpty = false, label = 'OpenStreetMap' } = {
         return j;
       } catch (e) {
         if (e.name === 'AbortError') slow = true;
-        fails.push(`${host}: ${e.name === 'AbortError' ? `sin respuesta en ${OVERPASS_TIMEOUT_MS / 1000} s` : (e.message || e)}`);
+        fails.push(`${host}: ${e.name === 'AbortError' ? `sin respuesta en ${lim / 1000} s` : (e.message || e)}`);
       } finally { clearTimeout(tm); }
     }
     if (slow || empties === mirrors.length) break;

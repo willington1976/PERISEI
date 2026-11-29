@@ -32,8 +32,11 @@ self.addEventListener('fetch', e => {
 
   if (u.origin === location.origin) {
     e.respondWith(fetch(req).then(res => {
-      if (res.ok) caches.open(CACHE).then(c => c.put(req, res.clone()));
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }   // clonar antes de devolver
       return res;
-    }).catch(() => caches.match(req).then(hit => hit || caches.match('./index.html') || caches.match('./'))));
+    }).catch(() => caches.match(req)
+      .then(hit => hit || caches.match('./index.html'))
+      .then(hit => hit || caches.match('./'))
+      .then(hit => hit || Response.error())));
   }
 });
