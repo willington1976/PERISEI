@@ -1,3 +1,5 @@
 node_modules/
 ingestion/paginas/
 ingestion/menu.html
+ingestion/salida.txt
+ingestion/ver.mjs

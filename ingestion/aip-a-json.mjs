@@ -45,6 +45,29 @@ function dist(a, b) {
   return 2 * 6371008.8 * Math.asin(Math.sqrt(h));
 }
 const enColombia = c => c && c.lat > -5 && c.lat < 14 && c.lon > -82 && c.lon < -66;
+function rumbo(a, b) {   // rumbo inicial a -> b, grados
+  const φ1 = a.lat * RAD, φ2 = b.lat * RAD, dλ = (b.lon - a.lon) * RAD;
+  return (Math.atan2(Math.sin(dλ) * Math.cos(φ2), Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(dλ)) / RAD + 360) % 360;
+}
+function destino(p, brg, m) {   // punto a m metros de p en el rumbo brg
+  const δ = m / 6371008.8, θ = brg * RAD, φ1 = p.lat * RAD, λ1 = p.lon * RAD;
+  const φ2 = Math.asin(Math.sin(φ1) * Math.cos(δ) + Math.cos(φ1) * Math.sin(δ) * Math.cos(θ));
+  const λ2 = λ1 + Math.atan2(Math.sin(θ) * Math.sin(δ) * Math.cos(φ1), Math.cos(δ) - Math.sin(φ1) * Math.sin(φ2));
+  return { lat: +(φ2 / RAD).toFixed(6), lon: +(((λ2 / RAD) + 540) % 360 - 180).toFixed(6) };
+}
+const TOL_M = 30;
+// Umbral desplazado: las coordenadas de AD 2.12 son umbrales; el pavimento llega más allá (largo - LDA).
+// Solo se acepta si el faltante entre umbrales y largo declarado coincide con el desplazamiento que dan los LDA de AD 2.13
+// (en SKMD el LDA es menor que el largo pero las coordenadas ya son los extremos: ahí no se toca nada).
+// ends = [cabecera menor, cabecera mayor] con lat/lon y lda_m; devuelve null si no aplica.
+function desplazamientos(ends, largo, distUmbrales) {
+  if (!largo || ends.some(e => e.lat == null)) return null;
+  const faltante = largo - distUmbrales;
+  const d = ends.map(e => (e.lda_m != null && largo - e.lda_m > TOL_M) ? largo - e.lda_m : 0);
+  if (faltante <= TOL_M || d[0] + d[1] <= TOL_M || Math.abs(faltante - (d[0] + d[1])) > TOL_M) return null;
+  const f = ends.map((e, i) => i === 0 ? destino(e, rumbo(ends[1], e), d[0]) : destino(e, rumbo(ends[0], e), d[1]));
+  return { d, fisica: { a: d[0] ? f[0] : { lat: ends[0].lat, lon: ends[0].lon }, b: d[1] ? f[1] : { lat: ends[1].lat, lon: ends[1].lon } } };
+}
 
 async function bajar(url) {
   for (let i = 0; i < 2; i++) {
@@ -81,8 +104,8 @@ function seccion(html, code, num, siguiente) {   // HTML entre el título "CODE 
 const filas = ($, raiz) => (raiz || $.root()).find('tr').toArray().map(tr => $(tr).children('td,th').toArray().map(td => norm($(td).text())));
 
 function extraer(html, code, nombreMenu) {
-  const avisos = [];
-  const out = { code, name: nombreMenu || null, estado: 'por_revisar', arp: null, elev_ft: null, elev_m: null, runways: [], avisos };
+  const avisos = [], notas = [];
+  const out = { code, name: nombreMenu || null, estado: 'por_revisar', arp: null, elev_ft: null, elev_m: null, runways: [], avisos, notas };
   if (!out.name) {
     const m = new RegExp(`AD 2 ${code} - ([^"<\\n]*?)_CHARTS_TABLE`).exec(html);
     out.name = m ? norm(m[1]) : code;
@@ -128,6 +151,20 @@ function extraer(html, code, nombreMenu) {
     if (!extremos.length) avisos.push('AD 2.12: no se encontraron filas de pista');
   }
 
+  // AD 2.13: TORA y LDA por cabecera
+  const s213 = seccion(html, code, 13, 14);
+  if (!s213) avisos.push('No se encontró la sección AD 2.13');
+  else {
+    const $ = cheerio.load(s213);
+    const t13 = $('table').filter((_, t) => /TORA/.test($(t).text()) && !$(t).find('table').length).first();
+    const num = s => /^\d+$/.test(s || '') ? +s : null;   // "NU" (no utilizable) -> null
+    for (const f of filas($, t13)) {
+      if (!/^\d{2}[LRC]?$/.test(f[0] || '')) continue;
+      const e = extremos.find(x => x.id === f[0]);
+      if (e) { e.tora_m = num(f[1]); e.lda_m = num(f[4]); }
+    }
+  }
+
   // emparejar cabeceras recíprocas (05 <-> 23, 09L <-> 27R, ...)
   const recip = id => { const n = +id.slice(0, 2), l = id.slice(2); const r = ((n + 18 - 1) % 36) + 1; return String(r).padStart(2, '0') + ({ L: 'R', R: 'L', C: 'C', '': '' }[l]); };
   const usados = new Set();
@@ -141,8 +178,13 @@ function extraer(html, code, nombreMenu) {
     const rw = { ref: `${ends[0].id}/${ends[1].id}`, largo_m: e.largo_m, ancho_m: e.ancho_m, superficie: e.superficie, ends };
     if (ends[0].lat != null && ends[1].lat != null) {
       rw.dist_umbrales_m = Math.round(dist(ends[0], ends[1]));
-      if (e.largo_m && Math.abs(rw.dist_umbrales_m - e.largo_m) / e.largo_m > 0.1)
-        avisos.push(`Pista ${rw.ref}: distancia entre umbrales ${rw.dist_umbrales_m} m vs largo declarado ${e.largo_m} m (¿umbral desplazado o dato dudoso?)`);
+      const desp = desplazamientos(ends, e.largo_m, rw.dist_umbrales_m);
+      if (desp) {
+        rw.fisica = desp.fisica;
+        rw.desplazado = ends.map((x, i) => desp.d[i] ? { cabecera: x.id, m: desp.d[i] } : null).filter(Boolean);
+        notas.push(`Pista ${rw.ref}: umbral desplazado ${rw.desplazado.map(x => `${x.cabecera} ${x.m} m`).join(', ')} (largo ${e.largo_m} m = ${rw.dist_umbrales_m} m entre umbrales + desplazamiento); se dibuja la pista física`);
+      } else if (e.largo_m && Math.abs(rw.dist_umbrales_m - e.largo_m) / e.largo_m > 0.1)
+        avisos.push(`Pista ${rw.ref}: distancia entre umbrales ${rw.dist_umbrales_m} m vs largo declarado ${e.largo_m} m y los LDA de AD 2.13 no lo explican (dato dudoso del AIP; se dibuja entre umbrales)`);
     }
     out.runways.push(rw);
   }
@@ -191,7 +233,7 @@ for (const c of codigos) {
     resultado.aerodromes[c] = d;
     ok++; if (d.avisos.length) conAvisos++;
     const rw = d.runways.map(r => r.ref).join(', ') || 'sin pistas';
-    console.log(`${d.avisos.length ? '⚠' : '✓'} ${c} ${d.name} · ARP ${d.arp ? 'ok' : 'FALTA'} · pistas: ${rw}${d.avisos.length ? '\n     - ' + d.avisos.join('\n     - ') : ''}`);
+    console.log(`${d.avisos.length ? '⚠' : '✓'} ${c} ${d.name} · ARP ${d.arp ? 'ok' : 'FALTA'} · pistas: ${rw}${d.avisos.length ? '\n     - ' + d.avisos.join('\n     - ') : ''}${d.notas.length ? '\n     ℹ ' + d.notas.join('\n     ℹ ') : ''}`);
   } catch (e) { fallos++; console.error(`✗ ${c}: ${e.message}`); }
 }
 fs.writeFileSync(SALIDA, JSON.stringify(resultado, null, 1) + '\n');
