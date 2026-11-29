@@ -40,11 +40,15 @@ input[type=range]{width:100%}
 .ringlbl{color:#ffb77a;font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
 .arp{width:22px;height:22px;border:3px solid #fff;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #000}
 .arptag{position:absolute;left:26px;top:-2px;color:#fff;font-weight:700;font-size:12px;text-shadow:0 0 3px #000,0 0 3px #000}
+#alert{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:10;max-width:min(560px,calc(100% - 24px));background:#3a1616;color:#ffd6d6;border:1px solid #a33;border-radius:8px;padding:10px 34px 10px 12px;font-size:12.5px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+#alert[hidden]{display:none}
+#alert button{position:absolute;right:6px;top:6px;background:none;border:0;color:#ffd6d6;font-size:16px;line-height:1;padding:2px 6px}
 @media(max-width:700px){#panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:46vh;border-radius:12px 12px 0 0}}
 </style>
 </head>
 <body>
 <div id="map"></div>
+<div id="alert" role="alert" hidden><span id="alertmsg"></span><button id="alertx" aria-label="Cerrar aviso">×</button></div>
 
 <aside id="panel">
   <h1>PERISEI</h1>
@@ -59,13 +63,13 @@ input[type=range]{width:100%}
 
   <details open>
     <summary>Relieve</summary>
-    <label class="sl"><span>Exageración vertical: <b id="exv">3</b>×</span>
-      <input id="exag" type="range" min="1" max="10" step="0.5" value="3"></label>
+    <label class="sl"><span>Exageración vertical: <b id="exv">1.5</b>×</span>
+      <input id="exag" type="range" min="1" max="10" step="0.5" value="1.5"></label>
     <div class="row">
       <button id="v3d">Vista 3D</button><button id="vtop">Cenital</button><button id="vnorth">Norte arriba</button>
     </div>
-    <label class="sl"><span>Opacidad de pendiente: <b id="exs">65</b>%</span>
-      <input id="slop" type="range" min="0" max="100" step="5" value="65"></label>
+    <label class="sl"><span>Opacidad de pendiente: <b id="exs">55</b>%</span>
+      <input id="slop" type="range" min="0" max="100" step="5" value="55"></label>
     <div class="legend" id="legend"></div>
   </details>
 
@@ -247,18 +251,30 @@ async function sampleDEM(lat, lon) {          // elevación bilineal y pendiente
 }
 
 /* ---------- Overpass / OSM ---------- */
-async function overpass(query) {
-  let last;
-  for (const u of OVERPASS) {
+const OVERPASS_TIMEOUT_MS = 90000;
+class OverpassEmpty extends Error {}
+// Prueba cada espejo en orden. Con nonEmpty, una respuesta con 0 elementos cuenta como fallo y se pasa al siguiente.
+// Si todos responden vacío lanza OverpassEmpty; si alguno falló de otra forma, lanza un error con el detalle de cada espejo.
+async function overpass(query, { nonEmpty = false, label = 'OpenStreetMap' } = {}) {
+  const fails = [];
+  let empties = 0;
+  for (let i = 0; i < OVERPASS.length; i++) {
+    const u = OVERPASS[i], host = new URL(u).hostname;
+    setStatus(`${label}: consultando ${host} (${i + 1}/${OVERPASS.length})…`);
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), OVERPASS_TIMEOUT_MS);
     try {
-      const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(query) });
-      if (!r.ok) throw new Error(`${new URL(u).hostname} respondió ${r.status}`);
+      const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(query), signal: ctl.signal });
+      if (!r.ok) throw new Error(`respondió ${r.status}`);
       const j = await r.json();
-      if (j.remark && /error|timed out/i.test(j.remark)) throw new Error(j.remark);
+      if (j.remark && /error|timed out|timeout|out of memory/i.test(j.remark)) throw new Error(j.remark);
+      if (nonEmpty && !(j.elements && j.elements.length)) { empties++; throw new Error('respuesta vacía (0 elementos)'); }
       return j;
-    } catch (e) { last = e; }
+    } catch (e) {
+      fails.push(`${host}: ${e.name === 'AbortError' ? `sin respuesta en ${OVERPASS_TIMEOUT_MS / 1000} s` : (e.message || e)}`);
+    } finally { clearTimeout(tm); }
   }
-  throw last || new Error('Overpass no disponible');
+  if (empties === OVERPASS.length) throw new OverpassEmpty(`${label}: todos los servidores Overpass devolvieron 0 elementos.`);
+  throw new Error(`${label}: no se pudo descargar. ${fails.join(' · ')}`);
 }
 const around = (r, lat, lon) => `(around:${Math.round(r)},${lat},${lon})`;
 const qBase = (lat, lon, r) => { const A = around(r, lat, lon); return `[out:json][timeout:120];(
@@ -312,6 +328,9 @@ function classify(osm) {
 let cur = null, map, ringMarkers = [], placeMarkers = [], arpMarker = null, popup = null;
 const $ = id => document.getElementById(id);
 const setStatus = (m, k = '') => { const s = $('status'); s.textContent = m; s.className = k; };
+const showAlert = m => { $('alertmsg').textContent = m; $('alert').hidden = false; };
+const hideAlert = () => { $('alert').hidden = true; };
+const showError = m => { setStatus(m, 'err'); showAlert(m); };
 const isOnline = () => navigator.onLine !== false;
 
 function initMap(center) {
@@ -339,7 +358,7 @@ function addStack() {
 
   map.addLayer({ id: 'base-sat', type: 'raster', source: 'sat' });
   map.addLayer({ id: 'base-osm', type: 'raster', source: 'osmr', layout: { visibility: 'none' } });
-  map.addLayer({ id: 'slope', type: 'raster', source: 'slopesrc', paint: { 'raster-opacity': 0.65, 'raster-resampling': 'linear' } });
+  map.addLayer({ id: 'slope', type: 'raster', source: 'slopesrc', paint: { 'raster-opacity': +$('slop').value / 100, 'raster-resampling': 'linear' } });
   map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem-hs', paint: { 'hillshade-exaggeration': 0.6, 'hillshade-shadow-color': '#000000', 'hillshade-highlight-color': '#ffffff' } });
   map.addLayer({ id: 'agua-pol', type: 'fill', source: 'aguaPol', paint: { 'fill-color': '#2b7fd4', 'fill-opacity': 0.55 } });
   map.addLayer({ id: 'agua-lin', type: 'line', source: 'aguaLin', paint: { 'line-color': '#4aa3ff', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 14, 3] } });
@@ -369,8 +388,9 @@ async function resolveAirport(txt) {
   if (coords) return { key: `${(+coords[1]).toFixed(4)},${(+coords[2]).toFixed(4)}`, code: 'PUNTO', name: 'Punto personalizado', lat: +coords[1], lon: +coords[2], runways: [] };
   if (!/^[A-Z]{4}$/.test(t)) throw new Error('Escribe un código OACI de 4 letras o "lat, lon".');
   if (AIRPORTS[t]) return { key: t, code: t, ...AIRPORTS[t] };
-  setStatus(`Buscando ${t} en OpenStreetMap…`);
-  const j = await overpass(`[out:json][timeout:30];nwr["icao"="${t}"];out center 1;`);
+  let j;
+  try { j = await overpass(`[out:json][timeout:30];nwr["icao"="${t}"];out center 1;`, { nonEmpty: true, label: `Búsqueda de ${t}` }); }
+  catch (err) { if (err instanceof OverpassEmpty) j = { elements: [] }; else throw err; }
   const e = (j.elements || [])[0];
   if (!e) throw new Error(`${t} no está en OpenStreetMap. Ingresa las coordenadas como "lat, lon" o agrégalo a AIRPORTS.`);
   const c = e.type === 'node' ? { lat: e.lat, lon: e.lon } : e.center;
@@ -380,11 +400,18 @@ async function resolveAirport(txt) {
 
 async function getOSM(kind, force) {
   const key = `osm:${cur.key}:${cur.R}:${kind}`;
-  if (!force) { const c = await idb.get(key); if (c) return c; }
+  const hasData = r => !!(r && r.data && r.data.elements && r.data.elements.length);
+  if (!force) { const c = await idb.get(key); if (hasData(c)) return c; }   // un caché vacío (versiones anteriores) se ignora
   if (!isOnline()) throw new Error('Sin conexión y sin datos guardados de este aeródromo.');
   const q = (kind === 'base' ? qBase : qStreets)(cur.lat, cur.lon, cur.R * 1000);
-  const rec = { t: Date.now(), data: await overpass(q) };
-  await idb.set(key, rec);
+  let data;
+  try { data = await overpass(q, { nonEmpty: kind === 'base', label: kind === 'base' ? 'Datos OSM' : 'Calles urbanas' }); }
+  catch (e) {
+    if (e instanceof OverpassEmpty) throw new Error(`OpenStreetMap devolvió 0 elementos en ${cur.R} km alrededor de ${cur.code} en todos los servidores. Puede ser una falla temporal: pulse "Actualizar OSM" en unos minutos.`);
+    throw e;
+  }
+  const rec = { t: Date.now(), data };
+  if (hasData(rec)) await idb.set(key, rec);                               // nunca se cachea una respuesta vacía
   return rec;
 }
 const fmtAge = t => { const m = Math.round((Date.now() - t) / 60000); return m < 90 ? `hace ${m} min` : m < 2880 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; };
@@ -446,8 +473,12 @@ function renderInfo(extra = '') {
     <span class="mut">${c.vias ?? 0} vías · ${c.agua ?? 0} tramos de agua · ${c.pois ?? 0} puntos de emergencia/salud${c.calles != null ? ` · ${c.calles} calles` : ''}</span>${extra}`;
 }
 
+let loading = false;
 async function loadAirport(force = false) {
-  const btn = $('go'); btn.disabled = true;
+  if (loading) return;
+  loading = true;
+  const btn = $('go'); btn.disabled = true; $('refresh').disabled = true;
+  hideAlert();
   try {
     const a = await resolveAirport($('code').value);
     const R = Math.min(25, Math.max(2, +$('rad').value || 10));
@@ -462,8 +493,12 @@ async function loadAirport(force = false) {
     if (document.querySelector('[data-l=calles]').checked) await ensureStreets(force);
     renderInfo(`<br><span class="mut">Datos OSM ${fmtAge(rec.t)}</span>`);
     setStatus('Listo.', 'ok');
-  } catch (e) { setStatus(e.message || String(e), 'err'); }
-  finally { btn.disabled = false; }
+  } catch (e) {
+    const m = e.message || String(e);
+    showError(m);
+    if (cur) renderInfo(`<br><span style="color:#ff7b7b">Sin datos OSM: ${esc(m)}</span>`);
+  }
+  finally { loading = false; btn.disabled = false; $('refresh').disabled = false; }
 }
 async function ensureStreets(force) {
   setStatus('Descargando calles urbanas…');
@@ -516,6 +551,7 @@ function setVisible(ids, on) { ids.forEach(id => map.getLayer(id) && map.setLayo
 const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings'], axes: ['axes', 'ticks'], aero: ['aero'], vias: ['vias'], calles: ['calles'], agua: ['agua-pol', 'agua-lin'], pois: ['pois'], mine: ['mine'] };
 
 function bindUI() {
+  $('alertx').onclick = hideAlert;
   $('go').onclick = () => loadAirport(false);
   $('code').addEventListener('keydown', e => { if (e.key === 'Enter') loadAirport(false); });
   $('refresh').onclick = () => cur && loadAirport(true);
@@ -524,7 +560,7 @@ function bindUI() {
     if (k === 'lugares') { document.querySelectorAll('.lbl').forEach(n => n.style.display = ck.checked ? '' : 'none'); return; }
     if (k === 'rings') ringMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none');
     setVisible(LAYER_MAP[k], ck.checked);
-    if (k === 'calles' && ck.checked && cur && !(cur.counts && cur.counts.calles != null)) { try { await ensureStreets(false); } catch (e) { setStatus(e.message, 'err'); } }
+    if (k === 'calles' && ck.checked && cur && !(cur.counts && cur.counts.calles != null)) { try { await ensureStreets(false); } catch (e) { showError(e.message); } }
   }));
   $('base').onchange = () => { const v = $('base').value; setVisible(['base-sat'], v === 'sat'); setVisible(['base-osm'], v === 'osm'); };
   $('exag').oninput = () => { const v = +$('exag').value; $('exv').textContent = v; map.setTerrain({ source: 'dem', exaggeration: v }); };
@@ -566,7 +602,7 @@ async function saveOffline() {
     if (cur.counts && cur.counts.calles != null) await getOSM('streets', false);
     const sw = 'serviceWorker' in navigator && navigator.serviceWorker.controller;
     setStatus(fail ? `Guardado con ${fail} teselas fallidas.` : sw ? 'Guardado. Sin conexión no habrá imagen satélite ni mapa base.' : 'Datos guardados. Para el modo sin conexión abre la página por https o localhost, recárgala y vuelve a pulsar este botón.', fail || !sw ? 'err' : 'ok');
-  } catch (e) { setStatus(e.message || String(e), 'err'); }
+  } catch (e) { showError(e.message || String(e)); }
   finally { btn.disabled = false; }
 }
 
