@@ -296,22 +296,28 @@ async function overpass(query, { nonEmpty = false, label = 'OpenStreetMap' } = {
       const u = mirrors[i], host = hostOf(u);
       setStatus(`${label}: consultando ${host} (${i + 1}/${mirrors.length})${round ? ' · reintento' : ''}…`);
       const lim = u === PROXY ? 58000 : OVERPASS_TIMEOUT_MS;   // el proxy puede tardar hasta 55 s y así alcanza a devolver su diagnóstico
-      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), lim);
-      try {
-        const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(query), signal: ctl.signal });
-        if (!r.ok) {
-          let d = ''; try { const x = await r.json(); d = x.detail ? ` (${x.detail.join(', ')})` : ''; } catch { /* sin detalle */ }
-          throw new Error(`respondió ${r.status}${d}`);
-        }
-        const j = await r.json();
-        if (j.remark && /error|timed out|timeout|out of memory/i.test(j.remark)) throw new Error(j.remark);
-        if (nonEmpty && !(j.elements && j.elements.length)) { empties++; throw new Error('respuesta vacía (0 elementos)'); }
-        mirrors = [u, ...mirrors.filter(m => m !== u)];
-        return j;
-      } catch (e) {
-        if (e.name === 'AbortError') slow = true;
-        fails.push(`${host}: ${e.name === 'AbortError' ? `sin respuesta en ${lim / 1000} s` : (e.message || e)}`);
-      } finally { clearTimeout(tm); }
+      let ok = null, ultimo = null, vacio = false;
+      for (let intento = 0; intento < (i === 0 ? 2 : 1) && !ok; intento++) {   // el primer servidor (osm.lat) se reintenta una vez si falla rápido
+        if (intento) await new Promise(r => setTimeout(r, 1500));
+        const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), lim);
+        try {
+          const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(query), signal: ctl.signal });
+          if (!r.ok) {
+            let d = ''; try { const x = await r.json(); d = x.detail ? ` (${x.detail.join(', ')})` : ''; } catch { /* sin detalle */ }
+            throw new Error(`respondió ${r.status}${d}`);
+          }
+          const j = await r.json();
+          if (j.remark && /error|timed out|timeout|out of memory/i.test(j.remark)) throw new Error(j.remark);
+          if (nonEmpty && !(j.elements && j.elements.length)) { vacio = true; throw new Error('respuesta vacía (0 elementos)'); }
+          ok = j;
+        } catch (e) {
+          ultimo = e;
+          if (e.name === 'AbortError') { slow = true; break; }
+        } finally { clearTimeout(tm); }
+      }
+      if (ok) { mirrors = [u, ...mirrors.filter(m => m !== u)]; return ok; }
+      if (vacio) empties++;
+      fails.push(`${host}: ${ultimo && ultimo.name === 'AbortError' ? `sin respuesta en ${lim / 1000} s` : ((ultimo && ultimo.message) || ultimo)}`);
     }
     if (slow || empties === mirrors.length) break;
     if (round < RETRY_ROUNDS - 1) await new Promise(r => setTimeout(r, 2500));
@@ -521,17 +527,17 @@ async function getOSM(kind, force) {
     if (hasData(rec)) await idb.set(key, rec);
     return rec;
   }
-  const parts = qBaseParts(cur.lat, cur.lon, cur.R * 1000), els = new Map(), missing = [];
+  const parts = qBaseParts(cur.lat, cur.lon, cur.R * 1000), els = new Map(), missing = [], why = [];
   let lastErr;
   for (let i = 0; i < parts.length; i++) {
     try {
       const j = await overpass(parts[i].q, { label: `Datos OSM · ${parts[i].name} (${i + 1}/${parts.length})` });
       for (const e of j.elements || []) els.set(`${e.type}/${e.id}`, e);
-    } catch (e) { missing.push(parts[i].name); lastErr = e; if (!els.size && missing.length >= 2) break; }   // si las 2 primeras fallan, no seguir esperando
+    } catch (e) { missing.push(parts[i].name); why.push(`${parts[i].name}: ${e.message || e}`); console.warn('OSM parte fallida —', parts[i].name, '—', e.message || e); lastErr = e; if (!els.size && missing.length >= 2) break; }   // si las 2 primeras fallan, no seguir esperando
   }
   if (!els.size && missing.length) throw lastErr;
   if (!els.size) throw new Error(`OpenStreetMap devolvió 0 elementos en ${cur.R} km alrededor de ${cur.code}. Puede ser una falla temporal: pulse "Actualizar OSM" en unos minutos.`);
-  const rec = { t: Date.now(), data: { elements: [...els.values()] }, missing };
+  const rec = { t: Date.now(), data: { elements: [...els.values()] }, missing, why };
   if (!missing.length) await idb.set(key, rec);                            // solo se cachea si llegaron todas las partes
   return rec;
 }
@@ -616,7 +622,7 @@ async function loadAirport(force = false) {
     applyOSM(rec, 'base');
     if (document.querySelector('[data-l=calles]').checked) await ensureStreets(force);
     if (rec.missing && rec.missing.length) {
-      const m = `Carga parcial: faltan ${rec.missing.join(', ')}. Pulse "Actualizar OSM" para reintentar.`;
+      const m = `Carga parcial: faltan ${rec.missing.join(', ')}. Pulse "Actualizar OSM" para reintentar.${rec.why && rec.why.length ? ' Motivo — ' + rec.why.join(' | ') : ''}`;
       showAlert(m); renderInfo(`<br><span style="color:#e8c27a">${esc(m)}</span>`); setStatus(m, 'err');
     } else {
       renderInfo(`<br><span class="mut">Datos OSM ${fmtAge(rec.t)}</span>`);
