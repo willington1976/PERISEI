@@ -116,9 +116,9 @@ const AIRPORTS = {
 const DEM_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 const DEM_MAXZ = 12;
 const OVERPASS = [
+  'https://overpass.osm.lat/api/interpreter',       // AC3 Colombia: solo cubre Colombia, sin atrapar a overpass-api.de (sobrecargado)
   'https://overpass-api.de/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter'
+  'https://overpass.private.coffee/api/interpreter'
 ];
 const PROXY = '/api/overpass';                // función de Vercel que añade User-Agent; en localhost no existe
 const SLOPE_CLASSES = [
@@ -252,16 +252,17 @@ async function sampleDEM(lat, lon) {          // elevación bilineal y pendiente
 }
 
 /* ---------- Overpass / OSM ---------- */
-const OVERPASS_TIMEOUT_MS = 45000;
+const OVERPASS_TIMEOUT_MS = 35000;
+const RETRY_ROUNDS = 1;                      // la wiki de OSM pide esperar 30 s tras un 406/429: no reintentar de inmediato
 const isHosted = /^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\])/.test(location.hostname);
-let mirrors = isHosted ? [PROXY, ...OVERPASS] : OVERPASS.slice();   // el último que funcionó pasa al frente
+let mirrors = isHosted ? [OVERPASS[0], PROXY, ...OVERPASS.slice(1)] : OVERPASS.slice();   // el último que funcionó pasa al frente
 class OverpassEmpty extends Error {}
 const hostOf = u => u === PROXY ? 'proxy propio' : new URL(u).hostname;
 // Prueba cada espejo en orden; si todos fallan rápido (p. ej. 406/403) repite una vez tras una pausa.
 // Con nonEmpty, 0 elementos cuenta como fallo. Si todos responden vacío lanza OverpassEmpty.
 async function overpass(query, { nonEmpty = false, label = 'OpenStreetMap' } = {}) {
   let fails = [], empties = 0;
-  for (let round = 0; round < 2; round++) {
+  for (let round = 0; round < RETRY_ROUNDS; round++) {
     fails = []; empties = 0;
     let slow = false;
     for (let i = 0; i < mirrors.length; i++) {
@@ -286,7 +287,7 @@ async function overpass(query, { nonEmpty = false, label = 'OpenStreetMap' } = {
       } finally { clearTimeout(tm); }
     }
     if (slow || empties === mirrors.length) break;
-    if (round === 0) await new Promise(r => setTimeout(r, 2500));
+    if (round < RETRY_ROUNDS - 1) await new Promise(r => setTimeout(r, 2500));
   }
   if (empties === mirrors.length) throw new OverpassEmpty(`${label}: todos los servidores Overpass devolvieron 0 elementos.`);
   throw new Error(`${label}: no se pudo descargar. ${fails.join(' · ')}`);
