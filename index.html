@@ -36,6 +36,8 @@ input[type=range]{width:100%}
 .pp select,.pp input{background:#fff;color:#111;border:1px solid #bbb;margin:3px 0;padding:4px 6px}
 .pp button{background:#ff6a00;color:#111;border-color:#ff6a00;font-weight:600;margin-top:3px}
 .pp button.sec{background:#eee;border-color:#bbb;font-weight:400}
+.maplibregl-popup-close-button{color:#111;background:transparent;border:0;border-radius:0 6px 0 6px;width:28px;height:28px;padding:0;font-size:22px;line-height:1}
+.maplibregl-popup-close-button:hover{background:#eee;color:#000}
 .lbl{color:#fff;font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap;pointer-events:none}
 .ringlbl{color:#ffb77a;font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
 .arp{width:22px;height:22px;border:3px solid #fff;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #000}
@@ -591,6 +593,7 @@ function showPopup(lngLat, html, onOpen) {
   popup = new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(lngLat).setHTML(`<div class="pp">${html}</div>`).addTo(map);
   if (onOpen) onOpen(popup.getElement());
 }
+addEventListener('keydown', e => { if (e.key === 'Escape' && popup) { popup.remove(); popup = null; } });
 const POI_NAMES = { hospital: 'Hospital', clinic: 'Clínica / centro de salud', fire_station: 'Estación de bomberos', police: 'Policía' };
 
 const bindMapClick = () => map.on('click', async e => {
