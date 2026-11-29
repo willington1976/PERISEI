@@ -72,8 +72,8 @@ input[type=range]{width:100%}
     </div>
     <label class="sl"><span>Opacidad de pendiente: <b id="exs">55</b>%</span>
       <input id="slop" type="range" min="0" max="100" step="5" value="55"></label>
-    <label class="sl"><span>Suavizado de pendiente: <b id="exm">70</b> m</span>
-      <input id="smo" type="range" min="0" max="150" step="10" value="70"></label>
+    <label class="sl"><span>Suavizado de pendiente: <b id="exm">110</b> m</span>
+      <input id="smo" type="range" min="0" max="150" step="10" value="110"></label>
     <div class="legend" id="legend"></div>
     <div class="mut" style="font-size:11.5px;margin-top:4px">Pendiente sobre un DEM de 30 m suavizado: no detecta taludes, zanjas ni muros pequeños.</div>
   </details>
@@ -204,7 +204,7 @@ async function loadTile(z, x, y) {
 const mkCanvas = (w, h) => (typeof OffscreenCanvas !== 'undefined') ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
 
 const DEM_B = 5;                               // borde de 5 px con los vecinos: el suavizado necesita margen para no dejar costuras entre teselas
-let slopeSmoothM = 70;                         // metros de suavizado del DEM antes de calcular la pendiente (el DEM de 30 m trae ruido de ±1–5 m)
+let slopeSmoothM = 110;                         // metros de suavizado del DEM antes de calcular la pendiente (el DEM de 30 m trae ruido de ±1–5 m)
 
 async function demGrid(z, x, y) {             // rejilla (256+2·DEM_B)²: la tesela central más DEM_B px de cada vecino
   const N = 256, B = DEM_B, S = N + 2 * B, max = 2 ** z;
