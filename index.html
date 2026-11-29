@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entorno del aeródromo · visor de terreno</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<style>
+:root{--bg:#0f1620;--panel:rgba(15,22,32,.94);--line:#2a3646;--tx:#e6edf3;--mut:#93a1b3;--acc:#ff6a00}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#map{position:absolute;inset:0}
+#panel{position:absolute;left:12px;top:12px;width:318px;max-height:calc(100% - 24px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;z-index:5}
+#panel h1{font-size:15px;margin:0 0 2px;font-weight:600}
+#panel .sub{color:var(--mut);margin:0 0 10px}
+.row{display:flex;gap:6px;align-items:center;margin:6px 0}
+.row>*{flex:0 0 auto}.row>.grow{flex:1 1 auto;min-width:0}
+input[type=text],input[type=number],select{background:#18222f;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;width:100%}
+button{background:#1f2c3b;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:#4a5d75}button.pri{background:var(--acc);border-color:var(--acc);color:#111;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+details{border-top:1px solid var(--line);padding:8px 0 2px;margin-top:8px}
+summary{cursor:pointer;font-weight:600;color:var(--tx);list-style:none}
+summary::before{content:"▸ ";color:var(--mut)}details[open] summary::before{content:"▾ "}
+label.ck{display:flex;gap:7px;align-items:center;margin:4px 0;cursor:pointer}
+label.sl{display:block;margin:6px 0}label.sl span{color:var(--mut)}
+input[type=range]{width:100%}
+.legend{display:grid;grid-template-columns:18px 1fr;gap:3px 8px;align-items:center;margin-top:6px}
+.legend i{display:block;height:12px;border-radius:2px}
+.info{background:#18222f;border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0;font-size:12px}
+.info b{color:var(--tx)}.mut{color:var(--mut)}
+#status{margin-top:8px;font-size:12px;color:var(--mut);min-height:18px}
+#status.err{color:#ff7b7b}#status.ok{color:#6ee7a0}
+.warn{margin-top:10px;font-size:11.5px;color:#e8c27a;border:1px solid #5a4720;border-radius:8px;padding:8px;background:#2a2112}
+.pp{font-size:12.5px;line-height:1.5;min-width:210px;color:#111}
+.pp select,.pp input{background:#fff;color:#111;border:1px solid #bbb;margin:3px 0;padding:4px 6px}
+.pp button{background:#ff6a00;color:#111;border-color:#ff6a00;font-weight:600;margin-top:3px}
+.pp button.sec{background:#eee;border-color:#bbb;font-weight:400}
+.lbl{color:#fff;font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap;pointer-events:none}
+.ringlbl{color:#ffb77a;font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
+.arp{width:22px;height:22px;border:3px solid #fff;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #000}
+.arptag{position:absolute;left:26px;top:-2px;color:#fff;font-weight:700;font-size:12px;text-shadow:0 0 3px #000,0 0 3px #000}
+@media(max-width:700px){#panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:46vh;border-radius:12px 12px 0 0}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<aside id="panel">
+  <h1>Entorno del aeródromo</h1>
+  <p class="sub">Visor de terreno y entorno para estudio y planeación</p>
+
+  <div class="row">
+    <input id="code" class="grow" type="text" value="SKYP" placeholder="Código OACI (SKYP) o lat, lon" aria-label="Código OACI o coordenadas">
+    <input id="rad" type="number" min="2" max="25" step="1" value="10" style="width:64px" aria-label="Radio en km" title="Radio (km)">
+    <button id="go" class="pri">Cargar</button>
+  </div>
+  <div id="info" class="info mut">Sin aeródromo cargado.</div>
+
+  <details open>
+    <summary>Relieve</summary>
+    <label class="sl"><span>Exageración vertical: <b id="exv">3</b>×</span>
+      <input id="exag" type="range" min="1" max="10" step="0.5" value="3"></label>
+    <div class="row">
+      <button id="v3d">Vista 3D</button><button id="vtop">Cenital</button><button id="vnorth">Norte arriba</button>
+    </div>
+    <label class="sl"><span>Opacidad de pendiente: <b id="exs">65</b>%</span>
+      <input id="slop" type="range" min="0" max="100" step="5" value="65"></label>
+    <div class="legend" id="legend"></div>
+  </details>
+
+  <details open>
+    <summary>Capas</summary>
+    <div class="row"><span class="mut">Base:</span>
+      <select id="base" class="grow"><option value="sat">Satélite (Esri)</option><option value="osm">Mapa OSM</option><option value="none">Sin base</option></select></div>
+    <label class="ck"><input type="checkbox" data-l="slope" checked> Pendiente por colores</label>
+    <label class="ck"><input type="checkbox" data-l="hillshade" checked> Sombreado del relieve</label>
+    <label class="ck"><input type="checkbox" data-l="rings" checked> Anillos de distancia</label>
+    <label class="ck"><input type="checkbox" data-l="axes" checked> Ejes de pista prolongados</label>
+    <label class="ck"><input type="checkbox" data-l="aero" checked> Pistas y calles de rodaje</label>
+    <label class="ck"><input type="checkbox" data-l="vias" checked> Vías y caminos</label>
+    <label class="ck"><input type="checkbox" data-l="calles"> Calles urbanas (descarga más datos)</label>
+    <label class="ck"><input type="checkbox" data-l="agua" checked> Ríos, quebradas y cuerpos de agua</label>
+    <label class="ck"><input type="checkbox" data-l="pois" checked> Salud, bomberos y policía</label>
+    <label class="ck"><input type="checkbox" data-l="lugares" checked> Nombres de poblados</label>
+    <label class="ck"><input type="checkbox" data-l="mine" checked> Mis puntos</label>
+  </details>
+
+  <details>
+    <summary>Datos y uso sin conexión</summary>
+    <div class="row"><button id="refresh">Actualizar OSM</button><button id="offline">Guardar sin conexión</button></div>
+    <div class="row"><button id="exp">Exportar mis puntos</button><button id="imp">Importar</button>
+      <input id="file" type="file" accept=".geojson,.json,application/geo+json" hidden></div>
+  </details>
+
+  <div id="status"></div>
+  <div class="warn">Herramienta de estudio y planeación, no de navegación operativa. El modelo de elevación tiene ~30 m de resolución y OpenStreetMap puede estar incompleto en zona rural: verifique en campo.</div>
+</aside>
+
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script>
+'use strict';
+
+/* ---------- Configuración ---------- */
+const AIRPORTS = {
+  SKYP: {
+    name: 'El Alcaraván (Yopal)',
+    lat: 5.319097, lon: -72.384042,            // ARP según AIP Colombia, AD 2.2 (05°19'08.75"N 072°23'02.55"W)
+    runways: [{ ref: '05/23', a: [5.3119, -72.3912], b: [5.3263, -72.3768] }] // umbrales aproximados (SkyVector/PilotNav); verificar con AIP
+  }
+};
+const DEM_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+const DEM_MAXZ = 12;
+const OVERPASS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter'
+];
+const SLOPE_CLASSES = [
+  { max: 1,  rgb: [46, 160, 67],  label: '< 1° casi plano' },
+  { max: 3,  rgb: [163, 196, 60], label: '1–3°' },
+  { max: 5,  rgb: [240, 214, 60], label: '3–5°' },
+  { max: 10, rgb: [240, 150, 50], label: '5–10°' },
+  { max: 15, rgb: [214, 60, 50],  label: '10–15°' },
+  { max: 91, rgb: [128, 40, 140], label: '> 15°' }
+];
+const PT_TYPES = { acceso: '#2dd4bf', agua: '#38bdf8', reunion: '#a78bfa', riesgo: '#f43f5e', otro: '#e5e7eb' };
+const PT_LABELS = { acceso: 'Acceso / portón', agua: 'Punto de agua', reunion: 'Punto de reunión', riesgo: 'Riesgo / obstáculo', otro: 'Otro' };
+
+/* ---------- Geometría ---------- */
+const RAD = Math.PI / 180, ER = 6371008.8;
+function dest(lat, lon, brg, d) {
+  const δ = d / ER, θ = brg * RAD, φ1 = lat * RAD, λ1 = lon * RAD;
+  const φ2 = Math.asin(Math.sin(φ1) * Math.cos(δ) + Math.cos(φ1) * Math.sin(δ) * Math.cos(θ));
+  const λ2 = λ1 + Math.atan2(Math.sin(θ) * Math.sin(δ) * Math.cos(φ1), Math.cos(δ) - Math.sin(φ1) * Math.sin(φ2));
+  return [((λ2 / RAD + 540) % 360) - 180, φ2 / RAD];
+}
+function bearing(lat1, lon1, lat2, lon2) {
+  const φ1 = lat1 * RAD, φ2 = lat2 * RAD, Δ = (lon2 - lon1) * RAD;
+  const y = Math.sin(Δ) * Math.cos(φ2), x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δ);
+  return (Math.atan2(y, x) / RAD + 360) % 360;
+}
+function distance(lat1, lon1, lat2, lon2) {
+  const φ1 = lat1 * RAD, φ2 = lat2 * RAD, dφ = φ2 - φ1, dλ = (lon2 - lon1) * RAD;
+  const a = Math.sin(dφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(dλ / 2) ** 2;
+  return 2 * ER * Math.asin(Math.sqrt(a));
+}
+function circleCoords(lat, lon, rM, n = 180) {
+  const c = [];
+  for (let i = 0; i <= n; i++) c.push(dest(lat, lon, (i / n) * 360, rM));
+  return c;
+}
+function lonLatToTile(lon, lat, z) {
+  const n = 2 ** z, lr = lat * RAD;
+  return { x: Math.floor((lon + 180) / 360 * n), y: Math.floor((1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * n) };
+}
+function tileRange(lat, lon, rKm, z, margin = 1) {
+  const dLat = rKm / 111.32, dLon = rKm / (111.32 * Math.cos(lat * RAD)), n = 2 ** z;
+  const nw = lonLatToTile(lon - dLon, lat + dLat, z), se = lonLatToTile(lon + dLon, lat - dLat, z);
+  return { x0: Math.max(0, nw.x - margin), x1: Math.min(n - 1, se.x + margin), y0: Math.max(0, nw.y - margin), y1: Math.min(n - 1, se.y + margin) };
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- Elevación y pendiente (Terrarium: m = R*256 + G + B/256 - 32768) ---------- */
+const decodeTerrarium = (r, g, b) => r * 256 + g + b / 256 - 32768;
+const tileCenterLat = (z, y) => Math.atan(Math.sinh(Math.PI - 2 * Math.PI * (y + 0.5) / 2 ** z)) / RAD;
+const pixelSizeM = (z, lat) => 40075016.686 * Math.cos(lat * RAD) / (256 * 2 ** z);
+
+function slopeAt(elev, S, i, px) {            // Horn, en grados; i = índice en rejilla S×S
+  const a = elev[i - S - 1], b = elev[i - S], c = elev[i - S + 1], d = elev[i - 1], f = elev[i + 1], g = elev[i + S - 1], h = elev[i + S], k = elev[i + S + 1];
+  const dzdx = ((c + 2 * f + k) - (a + 2 * d + g)) / (8 * px);
+  const dzdy = ((g + 2 * h + k) - (a + 2 * b + c)) / (8 * px);
+  return Math.atan(Math.hypot(dzdx, dzdy)) / RAD;
+}
+function slopeColor(deg) { for (const c of SLOPE_CLASSES) if (deg < c.max) return c.rgb; return SLOPE_CLASSES[SLOPE_CLASSES.length - 1].rgb; }
+
+const tileCache = new Map();
+async function loadTile(z, x, y) {
+  const key = `${z}/${x}/${y}`;
+  if (tileCache.has(key)) return tileCache.get(key);
+  const p = (async () => {
+    try {
+      const r = await fetch(DEM_URL(z, x, y));
+      if (!r.ok) return null;
+      const blob = await r.blob();
+      try { return await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); }
+      catch { return await createImageBitmap(blob); }
+    } catch { return null; }
+  })();
+  tileCache.set(key, p);
+  if (tileCache.size > 240) tileCache.delete(tileCache.keys().next().value);
+  return p;
+}
+const mkCanvas = (w, h) => (typeof OffscreenCanvas !== 'undefined') ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+async function demGrid(z, x, y) {             // rejilla 258×258 (256 + 1 px de borde con los vecinos)
+  const N = 256, S = 258, max = 2 ** z;
+  const get = (tx, ty) => (ty < 0 || ty >= max) ? Promise.resolve(null) : loadTile(z, ((tx % max) + max) % max, ty);
+  const [c, l, r, t, b, tl, tr, bl, br] = await Promise.all([get(x, y), get(x - 1, y), get(x + 1, y), get(x, y - 1), get(x, y + 1), get(x - 1, y - 1), get(x + 1, y - 1), get(x - 1, y + 1), get(x + 1, y + 1)]);
+  if (!c) return null;
+  const ctx = mkCanvas(S, S).getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(c, 1, 1);
+  ctx.drawImage(c, 0, 0, 1, N, 0, 1, 1, N); ctx.drawImage(c, N - 1, 0, 1, N, S - 1, 1, 1, N);
+  ctx.drawImage(c, 0, 0, N, 1, 1, 0, N, 1); ctx.drawImage(c, 0, N - 1, N, 1, 1, S - 1, N, 1);
+  ctx.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1); ctx.drawImage(c, N - 1, 0, 1, 1, S - 1, 0, 1, 1);
+  ctx.drawImage(c, 0, N - 1, 1, 1, 0, S - 1, 1, 1); ctx.drawImage(c, N - 1, N - 1, 1, 1, S - 1, S - 1, 1, 1);
+  if (l) ctx.drawImage(l, N - 1, 0, 1, N, 0, 1, 1, N);
+  if (r) ctx.drawImage(r, 0, 0, 1, N, S - 1, 1, 1, N);
+  if (t) ctx.drawImage(t, 0, N - 1, N, 1, 1, 0, N, 1);
+  if (b) ctx.drawImage(b, 0, 0, N, 1, 1, S - 1, N, 1);
+  if (tl) ctx.drawImage(tl, N - 1, N - 1, 1, 1, 0, 0, 1, 1);
+  if (tr) ctx.drawImage(tr, 0, N - 1, 1, 1, S - 1, 0, 1, 1);
+  if (bl) ctx.drawImage(bl, N - 1, 0, 1, 1, 0, S - 1, 1, 1);
+  if (br) ctx.drawImage(br, 0, 0, 1, 1, S - 1, S - 1, 1, 1);
+  const d = ctx.getImageData(0, 0, S, S).data, elev = new Float32Array(S * S);
+  for (let i = 0; i < S * S; i++) elev[i] = decodeTerrarium(d[4 * i], d[4 * i + 1], d[4 * i + 2]);
+  return elev;
+}
+
+async function slopeTilePNG(z, x, y) {
+  const S = 258, N = 256, out = mkCanvas(N, N), octx = out.getContext('2d');
+  const elev = await demGrid(z, x, y);
+  if (elev) {
+    const px = pixelSizeM(z, tileCenterLat(z, y)), img = octx.createImageData(N, N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const col = slopeColor(slopeAt(elev, S, (j + 1) * S + (i + 1), px)), o = 4 * (j * N + i);
+      img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255;
+    }
+    octx.putImageData(img, 0, 0);
+  }
+  const blob = out.convertToBlob ? await out.convertToBlob({ type: 'image/png' }) : await new Promise(r => out.toBlob(r, 'image/png'));
+  return blob.arrayBuffer();
+}
+
+async function sampleDEM(lat, lon) {          // elevación bilineal y pendiente local en z=12
+  const z = DEM_MAXZ, n = 2 ** z, lr = lat * RAD;
+  const xf = (lon + 180) / 360 * n, yf = (1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * n;
+  const tx = Math.floor(xf), ty = Math.floor(yf), S = 258;
+  const elev = await demGrid(z, tx, ty);
+  if (!elev) return null;
+  const gx = (xf - tx) * 256 + 0.5, gy = (yf - ty) * 256 + 0.5;
+  const x0 = Math.min(Math.max(Math.floor(gx), 0), S - 2), y0 = Math.min(Math.max(Math.floor(gy), 0), S - 2), fx = gx - x0, fy = gy - y0;
+  const v = (a, b) => elev[b * S + a];
+  const e = v(x0, y0) * (1 - fx) * (1 - fy) + v(x0 + 1, y0) * fx * (1 - fy) + v(x0, y0 + 1) * (1 - fx) * fy + v(x0 + 1, y0 + 1) * fx * fy;
+  const ix = Math.min(Math.max(Math.round(gx), 1), S - 2), iy = Math.min(Math.max(Math.round(gy), 1), S - 2);
+  return { elev: e, slope: slopeAt(elev, S, iy * S + ix, pixelSizeM(z, lat)) };
+}
+
+/* ---------- Overpass / OSM ---------- */
+async function overpass(query) {
+  let last;
+  for (const u of OVERPASS) {
+    try {
+      const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(query) });
+      if (!r.ok) throw new Error(`${new URL(u).hostname} respondió ${r.status}`);
+      const j = await r.json();
+      if (j.remark && /error|timed out/i.test(j.remark)) throw new Error(j.remark);
+      return j;
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('Overpass no disponible');
+}
+const around = (r, lat, lon) => `(around:${Math.round(r)},${lat},${lon})`;
+const qBase = (lat, lon, r) => { const A = around(r, lat, lon); return `[out:json][timeout:120];(
+ way${A}["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|track)$"];
+ way${A}["waterway"~"^(river|stream|canal)$"];
+ way${A}["natural"="water"];
+ nwr${A}["amenity"~"^(hospital|clinic|fire_station|police)$"];
+ way${A}["aeroway"~"^(runway|taxiway|apron)$"];
+ node${A}["aeroway"="helipad"];
+ node${A}["place"~"^(city|town|village|hamlet|suburb|neighbourhood)$"];
+);out geom;`; };
+const qStreets = (lat, lon, r) => `[out:json][timeout:120];way${around(r, lat, lon)}["highway"~"^(residential|living_street|service)$"];out geom qt;`;
+
+const idb = (() => {
+  let p;
+  const open = () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('entorno-aeropuertos', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  return {
+    async get(k) { try { const db = await open(); return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch { return undefined; } },
+    async set(k, v) { try { const db = await open(); await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); } catch { /* sin almacenamiento */ } }
+  };
+})();
+
+const FC = f => ({ type: 'FeatureCollection', features: f });
+const feat = (geometry, properties) => ({ type: 'Feature', geometry, properties });
+const STREET_CLASS = /^(residential|living_street|service)$/;
+function classify(osm) {
+  const o = { vias: [], calles: [], aguaLin: [], aguaPol: [], pois: [], aero: [], lugares: [] };
+  const centroid = cs => [cs.reduce((s, c) => s + c[0], 0) / cs.length, cs.reduce((s, c) => s + c[1], 0) / cs.length];
+  for (const e of osm.elements || []) {
+    const t = e.tags || {}, props = { name: t.name || '', ref: t.ref || '', highway: t.highway || '', amenity: t.amenity || '', aeroway: t.aeroway || '', place: t.place || '' };
+    if (e.type === 'node') {
+      if (t.place) o.lugares.push(feat({ type: 'Point', coordinates: [e.lon, e.lat] }, props));
+      else if (t.amenity) o.pois.push(feat({ type: 'Point', coordinates: [e.lon, e.lat] }, props));
+      else if (t.aeroway) o.aero.push(feat({ type: 'Point', coordinates: [e.lon, e.lat] }, props));
+    } else if (e.type === 'way' && e.geometry && e.geometry.length > 1) {
+      const c = e.geometry.map(p => [p.lon, p.lat]);
+      const closed = c.length > 3 && c[0][0] === c[c.length - 1][0] && c[0][1] === c[c.length - 1][1];
+      if (t.amenity) o.pois.push(feat({ type: 'Point', coordinates: centroid(c) }, props));
+      else if (t.natural === 'water' && closed) o.aguaPol.push(feat({ type: 'Polygon', coordinates: [c] }, props));
+      else if (t.waterway) o.aguaLin.push(feat({ type: 'LineString', coordinates: c }, props));
+      else if (t.aeroway) o.aero.push(feat({ type: 'LineString', coordinates: c }, props));
+      else if (t.highway) (STREET_CLASS.test(t.highway) ? o.calles : o.vias).push(feat({ type: 'LineString', coordinates: c }, props));
+    } else if (e.type === 'relation' && e.bounds && t.amenity) {
+      o.pois.push(feat({ type: 'Point', coordinates: [(e.bounds.minlon + e.bounds.maxlon) / 2, (e.bounds.minlat + e.bounds.maxlat) / 2] }, props));
+    }
+  }
+  return o;
+}
+
+/* ---------- Estado y mapa ---------- */
+let cur = null, map, ringMarkers = [], placeMarkers = [], arpMarker = null, popup = null;
+const $ = id => document.getElementById(id);
+const setStatus = (m, k = '') => { const s = $('status'); s.textContent = m; s.className = k; };
+const isOnline = () => navigator.onLine !== false;
+
+function initMap(center) {
+  map = new maplibregl.Map({
+    container: 'map', center, zoom: 11, pitch: 55, maxPitch: 80, bearing: 0,
+    style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#0f1620' } }] }
+  });
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+  map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+  maplibregl.addProtocol('slope', async params => {
+    const m = /slope:\/\/(\d+)\/(\d+)\/(\d+)/.exec(params.url);
+    return { data: await slopeTilePNG(+m[1], +m[2], +m[3]) };
+  });
+  return new Promise(res => map.on('load', res));
+}
+
+function addStack() {
+  const demTiles = [DEM_URL('{z}', '{x}', '{y}')];
+  const dem = { type: 'raster-dem', tiles: demTiles, encoding: 'terrarium', tileSize: 256, maxzoom: DEM_MAXZ, attribution: 'Elevación: AWS Terrain Tiles (SRTM y otras fuentes)' };
+  map.addSource('dem', dem); map.addSource('dem-hs', dem);
+  map.addSource('sat', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagen: Esri, Maxar, Earthstar Geographics' });
+  map.addSource('osmr', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '© OpenStreetMap contributors' });
+  map.addSource('slopesrc', { type: 'raster', tileSize: 256, maxzoom: DEM_MAXZ, tiles: ['slope://{z}/{x}/{y}'] });
+  for (const id of ['rings', 'axes', 'ticks', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'mine']) map.addSource(id, { type: 'geojson', data: FC([]) });
+
+  map.addLayer({ id: 'base-sat', type: 'raster', source: 'sat' });
+  map.addLayer({ id: 'base-osm', type: 'raster', source: 'osmr', layout: { visibility: 'none' } });
+  map.addLayer({ id: 'slope', type: 'raster', source: 'slopesrc', paint: { 'raster-opacity': 0.65, 'raster-resampling': 'linear' } });
+  map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem-hs', paint: { 'hillshade-exaggeration': 0.6, 'hillshade-shadow-color': '#000000', 'hillshade-highlight-color': '#ffffff' } });
+  map.addLayer({ id: 'agua-pol', type: 'fill', source: 'aguaPol', paint: { 'fill-color': '#2b7fd4', 'fill-opacity': 0.55 } });
+  map.addLayer({ id: 'agua-lin', type: 'line', source: 'aguaLin', paint: { 'line-color': '#4aa3ff', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 14, 3] } });
+  map.addLayer({ id: 'calles', type: 'line', source: 'calles', layout: { visibility: 'none' }, paint: { 'line-color': '#e5e7eb', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 16, 2.5] } });
+  map.addLayer({ id: 'vias', type: 'line', source: 'vias', paint: {
+    'line-color': ['match', ['get', 'highway'], 'motorway', '#ffb347', 'trunk', '#ffb347', 'primary', '#ffd166', 'secondary', '#fff3b0', 'tertiary', '#f1f5f9', 'track', '#d4a373', '#cbd5e1'],
+    'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 15, 4] } });
+  map.addLayer({ id: 'aero', type: 'line', source: 'aero', filter: ['==', ['geometry-type'], 'LineString'], paint: {
+    'line-color': '#ffffff', 'line-width': ['match', ['get', 'aeroway'], 'runway', 5, 2] } });
+  map.addLayer({ id: 'rings', type: 'line', source: 'rings', paint: { 'line-color': '#ff6a00', 'line-width': ['case', ['get', 'main'], 2.5, 1.2], 'line-dasharray': [3, 2] } });
+  map.addLayer({ id: 'axes', type: 'line', source: 'axes', paint: { 'line-color': '#ff6a00', 'line-width': 2, 'line-dasharray': [4, 2] } });
+  map.addLayer({ id: 'ticks', type: 'circle', source: 'ticks', paint: { 'circle-radius': 3, 'circle-color': '#ff6a00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } });
+  map.addLayer({ id: 'pois', type: 'circle', source: 'pois', paint: {
+    'circle-radius': 7, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5,
+    'circle-color': ['match', ['get', 'amenity'], 'hospital', '#ff3b3b', 'clinic', '#ff9aa2', 'fire_station', '#ff8a00', 'police', '#4d8bff', '#ffffff'] } });
+  map.addLayer({ id: 'mine', type: 'circle', source: 'mine', paint: {
+    'circle-radius': 7, 'circle-stroke-color': '#111', 'circle-stroke-width': 2,
+    'circle-color': ['match', ['get', 'tipo'], ...Object.entries(PT_TYPES).flat(), '#e5e7eb'] } });
+
+  map.setTerrain({ source: 'dem', exaggeration: +$('exag').value });
+}
+
+/* ---------- Carga de un aeródromo ---------- */
+async function resolveAirport(txt) {
+  const t = txt.trim().toUpperCase();
+  const coords = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(txt.trim());
+  if (coords) return { key: `${(+coords[1]).toFixed(4)},${(+coords[2]).toFixed(4)}`, code: 'PUNTO', name: 'Punto personalizado', lat: +coords[1], lon: +coords[2], runways: [] };
+  if (!/^[A-Z]{4}$/.test(t)) throw new Error('Escribe un código OACI de 4 letras o "lat, lon".');
+  if (AIRPORTS[t]) return { key: t, code: t, ...AIRPORTS[t] };
+  setStatus(`Buscando ${t} en OpenStreetMap…`);
+  const j = await overpass(`[out:json][timeout:30];nwr["icao"="${t}"];out center 1;`);
+  const e = (j.elements || [])[0];
+  if (!e) throw new Error(`${t} no está en OpenStreetMap. Ingresa las coordenadas como "lat, lon" o agrégalo a AIRPORTS.`);
+  const c = e.type === 'node' ? { lat: e.lat, lon: e.lon } : e.center;
+  if (!c) throw new Error(`${t} está en OpenStreetMap pero sin coordenadas. Ingresa "lat, lon".`);
+  return { key: t, code: t, name: (e.tags && e.tags.name) || t, lat: c.lat, lon: c.lon, runways: [] };
+}
+
+async function getOSM(kind, force) {
+  const key = `osm:${cur.key}:${cur.R}:${kind}`;
+  if (!force) { const c = await idb.get(key); if (c) return c; }
+  if (!isOnline()) throw new Error('Sin conexión y sin datos guardados de este aeródromo.');
+  const q = (kind === 'base' ? qBase : qStreets)(cur.lat, cur.lon, cur.R * 1000);
+  const rec = { t: Date.now(), data: await overpass(q) };
+  await idb.set(key, rec);
+  return rec;
+}
+const fmtAge = t => { const m = Math.round((Date.now() - t) / 60000); return m < 90 ? `hace ${m} min` : m < 2880 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; };
+
+function rebuildGeometry() {
+  const { lat, lon, R } = cur, rings = [];
+  const steps = R >= 10 ? [R / 4, R / 2, R] : [R / 2, R];
+  steps.forEach(k => rings.push(feat({ type: 'LineString', coordinates: circleCoords(lat, lon, k * 1000) }, { main: k === R })));
+  map.getSource('rings').setData(FC(rings));
+  ringMarkers.forEach(m => m.remove()); ringMarkers = [];
+  steps.forEach(k => {
+    const el = Object.assign(document.createElement('div'), { className: 'ringlbl', textContent: `${+k.toFixed(1)} km` });
+    ringMarkers.push(new maplibregl.Marker({ element: el }).setLngLat(dest(lat, lon, 0, k * 1000)).addTo(map));
+  });
+  const axes = [], ticks = [];
+  for (const rw of cur.runways) {
+    const brg = bearing(rw.a[0], rw.a[1], rw.b[0], rw.b[1]);
+    for (const [from, dir] of [[rw.b, brg], [rw.a, (brg + 180) % 360]]) {
+      const coords = [[from[1], from[0]], dest(from[0], from[1], dir, R * 1000)];
+      axes.push(feat({ type: 'LineString', coordinates: coords }, { ref: rw.ref }));
+      for (let k = 1; k <= Math.floor(R); k++) ticks.push(feat({ type: 'Point', coordinates: dest(from[0], from[1], dir, k * 1000) }, { km: k }));
+    }
+  }
+  map.getSource('axes').setData(FC(axes)); map.getSource('ticks').setData(FC(ticks));
+  if (arpMarker) arpMarker.remove();
+  const el = document.createElement('div'); el.className = 'arp';
+  el.insertAdjacentHTML('beforeend', `<span class="arptag">${esc(cur.code)}</span>`);
+  arpMarker = new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map);
+}
+
+function applyOSM(rec, which) {
+  const o = classify(rec.data);
+  if (which === 'base') {
+    map.getSource('vias').setData(FC(o.vias)); map.getSource('aguaLin').setData(FC(o.aguaLin)); map.getSource('aguaPol').setData(FC(o.aguaPol));
+    map.getSource('pois').setData(FC(o.pois)); map.getSource('aero').setData(FC(o.aero));
+    placeMarkers.forEach(m => m.remove()); placeMarkers = [];
+    o.lugares.filter(f => f.properties.name).forEach(f => {
+      const el = Object.assign(document.createElement('div'), { className: 'lbl', textContent: f.properties.name });
+      el.dataset.kind = 'lugares'; el.style.display = document.querySelector('[data-l=lugares]').checked ? '' : 'none';
+      placeMarkers.push(new maplibregl.Marker({ element: el, anchor: 'left', offset: [8, 0] }).setLngLat(f.geometry.coordinates).addTo(map));
+    });
+    const osmRw = o.aero.filter(f => f.properties.aeroway === 'runway' && f.geometry.type === 'LineString').map(f => {
+      const c = f.geometry.coordinates; return { ref: f.properties.ref || 'RWY', a: [c[0][1], c[0][0]], b: [c[c.length - 1][1], c[c.length - 1][0]] };
+    });
+    cur.rwSource = osmRw.length ? 'OSM' : (cur.runways.length ? 'referencia aproximada' : 'sin datos');
+    if (osmRw.length) cur.runways = osmRw;
+    rebuildGeometry();
+    cur.counts = { vias: o.vias.length, agua: o.aguaLin.length + o.aguaPol.length, pois: o.pois.length, lugares: o.lugares.length };
+  } else {
+    map.getSource('calles').setData(FC(o.calles)); cur.counts.calles = o.calles.length;
+  }
+}
+
+function renderInfo(extra = '') {
+  const c = cur.counts || {};
+  $('info').innerHTML = `<b>${esc(cur.code)} · ${esc(cur.name)}</b><br>
+    ARP ${cur.lat.toFixed(5)}, ${cur.lon.toFixed(5)}${cur.elev != null ? ` · ${cur.elev.toFixed(0)} m` : ''}<br>
+    Radio ${cur.R} km · Pista: ${esc(cur.rwSource || '—')}<br>
+    <span class="mut">${c.vias ?? 0} vías · ${c.agua ?? 0} tramos de agua · ${c.pois ?? 0} puntos de emergencia/salud${c.calles != null ? ` · ${c.calles} calles` : ''}</span>${extra}`;
+}
+
+async function loadAirport(force = false) {
+  const btn = $('go'); btn.disabled = true;
+  try {
+    const a = await resolveAirport($('code').value);
+    const R = Math.min(25, Math.max(2, +$('rad').value || 10));
+    cur = { ...a, R, counts: {}, rwSource: '', runways: (a.runways || []).map(r => ({ ...r })) };
+    map.jumpTo({ center: [cur.lon, cur.lat], zoom: Math.max(8, 12.2 - Math.log2(R / 5)), pitch: 55, bearing: 0 });
+    ['vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero'].forEach(s => map.getSource(s).setData(FC([])));
+    rebuildGeometry(); renderMine(); renderInfo();
+    sampleDEM(cur.lat, cur.lon).then(s => { if (s && cur) { cur.elev = s.elev; renderInfo(); } });
+    setStatus('Descargando datos de OpenStreetMap…');
+    const rec = await getOSM('base', force);
+    applyOSM(rec, 'base');
+    if (document.querySelector('[data-l=calles]').checked) await ensureStreets(force);
+    renderInfo(`<br><span class="mut">Datos OSM ${fmtAge(rec.t)}</span>`);
+    setStatus('Listo.', 'ok');
+  } catch (e) { setStatus(e.message || String(e), 'err'); }
+  finally { btn.disabled = false; }
+}
+async function ensureStreets(force) {
+  setStatus('Descargando calles urbanas…');
+  const rec = await getOSM('streets', force); applyOSM(rec, 'streets'); renderInfo(); setStatus('Listo.', 'ok');
+}
+
+/* ---------- Mis puntos ---------- */
+const ptKey = () => `puntos:${cur.key}`;
+const getPts = () => { try { return JSON.parse(localStorage.getItem(ptKey()) || '[]'); } catch { return []; } };
+const setPts = a => { try { localStorage.setItem(ptKey(), JSON.stringify(a)); } catch { setStatus('No se pudo guardar en este navegador.', 'err'); } renderMine(); };
+function renderMine() { map.getSource('mine').setData(FC(getPts())); }
+
+/* ---------- Interacción ---------- */
+function showPopup(lngLat, html, onOpen) {
+  if (popup) popup.remove();
+  popup = new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(lngLat).setHTML(`<div class="pp">${html}</div>`).addTo(map);
+  if (onOpen) onOpen(popup.getElement());
+}
+const POI_NAMES = { hospital: 'Hospital', clinic: 'Clínica / centro de salud', fire_station: 'Estación de bomberos', police: 'Policía' };
+
+const bindMapClick = () => map.on('click', async e => {
+  if (!cur) return;
+  const hit = map.queryRenderedFeatures(e.point, { layers: ['pois', 'mine'] })[0];
+  if (hit && hit.layer.id === 'pois') {
+    const p = hit.properties, c = hit.geometry.coordinates;
+    return showPopup(c, `<b>${esc(p.name || POI_NAMES[p.amenity] || 'Punto')}</b><br>${esc(POI_NAMES[p.amenity] || p.amenity)}<br>Desde ARP: ${(distance(cur.lat, cur.lon, c[1], c[0]) / 1000).toFixed(2)} km · ${bearing(cur.lat, cur.lon, c[1], c[0]).toFixed(0)}°`);
+  }
+  if (hit && hit.layer.id === 'mine') {
+    const p = hit.properties, c = hit.geometry.coordinates;
+    return showPopup(c, `<b>${esc(p.nombre || PT_LABELS[p.tipo])}</b><br>${esc(PT_LABELS[p.tipo] || p.tipo)}<br><button class="sec" id="del">Eliminar</button>`, el => {
+      el.querySelector('#del').onclick = () => { setPts(getPts().filter(f => f.properties.id !== p.id)); popup.remove(); };
+    });
+  }
+  const { lat, lng } = e.lngLat;
+  showPopup(e.lngLat, `<b>Punto</b><br>${lat.toFixed(5)}, ${lng.toFixed(5)}<br>
+    Desde ARP: ${(distance(cur.lat, cur.lon, lat, lng) / 1000).toFixed(2)} km · rumbo ${bearing(cur.lat, cur.lon, lat, lng).toFixed(0)}°<br>
+    <span id="el">Elevación: …</span><hr>
+    <select id="tp">${Object.entries(PT_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+    <input id="nm" type="text" placeholder="Nombre u observación"><button id="sv">Guardar punto</button>`, el => {
+    sampleDEM(lat, lng).then(s => { const n = el.querySelector('#el'); if (n) n.textContent = s ? `Elevación: ${s.elev.toFixed(0)} m · pendiente local ${s.slope.toFixed(1)}°` : 'Elevación: sin datos'; });
+    el.querySelector('#sv').onclick = () => {
+      const pts = getPts();
+      pts.push(feat({ type: 'Point', coordinates: [lng, lat] }, { id: Date.now().toString(36), tipo: el.querySelector('#tp').value, nombre: el.querySelector('#nm').value.trim(), creado: new Date().toISOString() }));
+      setPts(pts); popup.remove();
+    };
+  });
+});
+
+function setVisible(ids, on) { ids.forEach(id => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')); }
+const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings'], axes: ['axes', 'ticks'], aero: ['aero'], vias: ['vias'], calles: ['calles'], agua: ['agua-pol', 'agua-lin'], pois: ['pois'], mine: ['mine'] };
+
+function bindUI() {
+  $('go').onclick = () => loadAirport(false);
+  $('code').addEventListener('keydown', e => { if (e.key === 'Enter') loadAirport(false); });
+  $('refresh').onclick = () => cur && loadAirport(true);
+  document.querySelectorAll('[data-l]').forEach(ck => ck.addEventListener('change', async () => {
+    const k = ck.dataset.l;
+    if (k === 'lugares') { document.querySelectorAll('.lbl').forEach(n => n.style.display = ck.checked ? '' : 'none'); return; }
+    if (k === 'rings') ringMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none');
+    setVisible(LAYER_MAP[k], ck.checked);
+    if (k === 'calles' && ck.checked && cur && !(cur.counts && cur.counts.calles != null)) { try { await ensureStreets(false); } catch (e) { setStatus(e.message, 'err'); } }
+  }));
+  $('base').onchange = () => { const v = $('base').value; setVisible(['base-sat'], v === 'sat'); setVisible(['base-osm'], v === 'osm'); };
+  $('exag').oninput = () => { const v = +$('exag').value; $('exv').textContent = v; map.setTerrain({ source: 'dem', exaggeration: v }); };
+  $('slop').oninput = () => { const v = +$('slop').value; $('exs').textContent = v; map.setPaintProperty('slope', 'raster-opacity', v / 100); };
+  $('v3d').onclick = () => map.easeTo({ pitch: 60, duration: 600 });
+  $('vtop').onclick = () => map.easeTo({ pitch: 0, bearing: 0, duration: 600 });
+  $('vnorth').onclick = () => map.easeTo({ bearing: 0, duration: 400 });
+  $('legend').innerHTML = SLOPE_CLASSES.map(c => `<i style="background:rgb(${c.rgb})"></i><span>${c.label}</span>`).join('');
+  $('exp').onclick = () => {
+    if (!cur) return;
+    const blob = new Blob([JSON.stringify(FC(getPts()), null, 1)], { type: 'application/geo+json' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `puntos_${cur.code}.geojson` });
+    a.click(); URL.revokeObjectURL(a.href);
+  };
+  $('imp').onclick = () => $('file').click();
+  $('file').onchange = async () => {
+    const f = $('file').files[0]; if (!f || !cur) return;
+    try {
+      const j = JSON.parse(await f.text());
+      const add = (j.features || []).filter(x => x.geometry && x.geometry.type === 'Point').map(x => feat(x.geometry, { id: x.properties?.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: PT_TYPES[x.properties?.tipo] ? x.properties.tipo : 'otro', nombre: x.properties?.nombre || '', creado: x.properties?.creado || '' }));
+      const have = new Set(getPts().map(p => p.properties.id));
+      setPts([...getPts(), ...add.filter(p => !have.has(p.properties.id))]); setStatus(`Importados ${add.length} puntos.`, 'ok');
+    } catch { setStatus('Archivo inválido.', 'err'); }
+    $('file').value = '';
+  };
+  $('offline').onclick = saveOffline;
+}
+
+async function saveOffline() {
+  if (!cur) return;
+  const btn = $('offline'); btn.disabled = true;
+  try {
+    const jobs = [];
+    for (let z = 5; z <= DEM_MAXZ; z++) { const r = tileRange(cur.lat, cur.lon, cur.R, z, 1); for (let x = r.x0; x <= r.x1; x++) for (let y = r.y0; y <= r.y1; y++) jobs.push([z, x, y]); }
+    let done = 0, fail = 0;
+    const worker = async () => { while (jobs.length) { const [z, x, y] = jobs.pop(); try { const r = await fetch(DEM_URL(z, x, y)); if (!r.ok) fail++; } catch { fail++; } done++; setStatus(`Guardando elevación… ${done}/${done + jobs.length}`); } };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    await getOSM('base', false);
+    if (cur.counts && cur.counts.calles != null) await getOSM('streets', false);
+    const sw = 'serviceWorker' in navigator && navigator.serviceWorker.controller;
+    setStatus(fail ? `Guardado con ${fail} teselas fallidas.` : sw ? 'Guardado. Sin conexión no habrá imagen satélite ni mapa base.' : 'Datos guardados. Para el modo sin conexión abre la página por https o localhost, recárgala y vuelve a pulsar este botón.', fail || !sw ? 'err' : 'ok');
+  } catch (e) { setStatus(e.message || String(e), 'err'); }
+  finally { btn.disabled = false; }
+}
+
+(async () => {
+  await initMap([AIRPORTS.SKYP.lon, AIRPORTS.SKYP.lat]);
+  addStack(); bindUI(); bindMapClick();
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  loadAirport(false);
+})();
+</script>
+</body>
+</html>
