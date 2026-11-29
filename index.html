@@ -118,7 +118,8 @@ const DEM_MAXZ = 12;
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter'
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.openstreetmap.fr/api/interpreter'
 ];
 const SLOPE_CLASSES = [
   { max: 1,  rgb: [46, 160, 67],  label: '< 1° casi plano' },
@@ -251,16 +252,17 @@ async function sampleDEM(lat, lon) {          // elevación bilineal y pendiente
 }
 
 /* ---------- Overpass / OSM ---------- */
-const OVERPASS_TIMEOUT_MS = 90000;
+const OVERPASS_TIMEOUT_MS = 45000;
+let mirrors = OVERPASS.slice();               // el último espejo que funcionó pasa al frente
 class OverpassEmpty extends Error {}
 // Prueba cada espejo en orden. Con nonEmpty, una respuesta con 0 elementos cuenta como fallo y se pasa al siguiente.
 // Si todos responden vacío lanza OverpassEmpty; si alguno falló de otra forma, lanza un error con el detalle de cada espejo.
 async function overpass(query, { nonEmpty = false, label = 'OpenStreetMap' } = {}) {
   const fails = [];
   let empties = 0;
-  for (let i = 0; i < OVERPASS.length; i++) {
-    const u = OVERPASS[i], host = new URL(u).hostname;
-    setStatus(`${label}: consultando ${host} (${i + 1}/${OVERPASS.length})…`);
+  for (let i = 0; i < mirrors.length; i++) {
+    const u = mirrors[i], host = new URL(u).hostname;
+    setStatus(`${label}: consultando ${host} (${i + 1}/${mirrors.length})…`);
     const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), OVERPASS_TIMEOUT_MS);
     try {
       const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(query), signal: ctl.signal });
@@ -268,24 +270,25 @@ async function overpass(query, { nonEmpty = false, label = 'OpenStreetMap' } = {
       const j = await r.json();
       if (j.remark && /error|timed out|timeout|out of memory/i.test(j.remark)) throw new Error(j.remark);
       if (nonEmpty && !(j.elements && j.elements.length)) { empties++; throw new Error('respuesta vacía (0 elementos)'); }
+      mirrors = [u, ...mirrors.filter(m => m !== u)];
       return j;
     } catch (e) {
       fails.push(`${host}: ${e.name === 'AbortError' ? `sin respuesta en ${OVERPASS_TIMEOUT_MS / 1000} s` : (e.message || e)}`);
     } finally { clearTimeout(tm); }
   }
-  if (empties === OVERPASS.length) throw new OverpassEmpty(`${label}: todos los servidores Overpass devolvieron 0 elementos.`);
+  if (empties === mirrors.length) throw new OverpassEmpty(`${label}: todos los servidores Overpass devolvieron 0 elementos.`);
   throw new Error(`${label}: no se pudo descargar. ${fails.join(' · ')}`);
 }
 const around = (r, lat, lon) => `(around:${Math.round(r)},${lat},${lon})`;
-const qBase = (lat, lon, r) => { const A = around(r, lat, lon); return `[out:json][timeout:120];(
- way${A}["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|track)$"];
- way${A}["waterway"~"^(river|stream|canal)$"];
- way${A}["natural"="water"];
- nwr${A}["amenity"~"^(hospital|clinic|fire_station|police)$"];
- way${A}["aeroway"~"^(runway|taxiway|apron)$"];
- node${A}["aeroway"="helipad"];
- node${A}["place"~"^(city|town|village|hamlet|suburb|neighbourhood)$"];
-);out geom;`; };
+const qBaseParts = (lat, lon, r) => {          // 4 consultas livianas en vez de una pesada
+  const A = around(r, lat, lon), h = '[out:json][timeout:35];';
+  return [
+    { name: 'pista y rodajes', q: `${h}(way${A}["aeroway"~"^(runway|taxiway|apron)$"];node${A}["aeroway"="helipad"];);out geom;` },
+    { name: 'salud y poblados', q: `${h}(nwr${A}["amenity"~"^(hospital|clinic|fire_station|police)$"];node${A}["place"~"^(city|town|village|hamlet|suburb|neighbourhood)$"];);out geom;` },
+    { name: 'agua', q: `${h}(way${A}["waterway"~"^(river|stream|canal)$"];way${A}["natural"="water"];);out geom qt;` },
+    { name: 'vías', q: `${h}way${A}["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|track)$"];out geom qt;` }
+  ];
+};
 const qStreets = (lat, lon, r) => `[out:json][timeout:120];way${around(r, lat, lon)}["highway"~"^(residential|living_street|service)$"];out geom qt;`;
 
 const idb = (() => {
@@ -403,15 +406,23 @@ async function getOSM(kind, force) {
   const hasData = r => !!(r && r.data && r.data.elements && r.data.elements.length);
   if (!force) { const c = await idb.get(key); if (hasData(c)) return c; }   // un caché vacío (versiones anteriores) se ignora
   if (!isOnline()) throw new Error('Sin conexión y sin datos guardados de este aeródromo.');
-  const q = (kind === 'base' ? qBase : qStreets)(cur.lat, cur.lon, cur.R * 1000);
-  let data;
-  try { data = await overpass(q, { nonEmpty: kind === 'base', label: kind === 'base' ? 'Datos OSM' : 'Calles urbanas' }); }
-  catch (e) {
-    if (e instanceof OverpassEmpty) throw new Error(`OpenStreetMap devolvió 0 elementos en ${cur.R} km alrededor de ${cur.code} en todos los servidores. Puede ser una falla temporal: pulse "Actualizar OSM" en unos minutos.`);
-    throw e;
+  if (kind !== 'base') {
+    const rec = { t: Date.now(), data: await overpass(qStreets(cur.lat, cur.lon, cur.R * 1000), { label: 'Calles urbanas' }) };
+    if (hasData(rec)) await idb.set(key, rec);
+    return rec;
   }
-  const rec = { t: Date.now(), data };
-  if (hasData(rec)) await idb.set(key, rec);                               // nunca se cachea una respuesta vacía
+  const parts = qBaseParts(cur.lat, cur.lon, cur.R * 1000), els = new Map(), missing = [];
+  let lastErr;
+  for (let i = 0; i < parts.length; i++) {
+    try {
+      const j = await overpass(parts[i].q, { label: `Datos OSM · ${parts[i].name} (${i + 1}/${parts.length})` });
+      for (const e of j.elements || []) els.set(`${e.type}/${e.id}`, e);
+    } catch (e) { missing.push(parts[i].name); lastErr = e; }
+  }
+  if (missing.length === parts.length) throw lastErr;
+  if (!els.size) throw new Error(`OpenStreetMap devolvió 0 elementos en ${cur.R} km alrededor de ${cur.code}. Puede ser una falla temporal: pulse "Actualizar OSM" en unos minutos.`);
+  const rec = { t: Date.now(), data: { elements: [...els.values()] }, missing };
+  if (!missing.length) await idb.set(key, rec);                            // solo se cachea si llegaron las 4 partes
   return rec;
 }
 const fmtAge = t => { const m = Math.round((Date.now() - t) / 60000); return m < 90 ? `hace ${m} min` : m < 2880 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; };
@@ -491,8 +502,13 @@ async function loadAirport(force = false) {
     const rec = await getOSM('base', force);
     applyOSM(rec, 'base');
     if (document.querySelector('[data-l=calles]').checked) await ensureStreets(force);
-    renderInfo(`<br><span class="mut">Datos OSM ${fmtAge(rec.t)}</span>`);
-    setStatus('Listo.', 'ok');
+    if (rec.missing && rec.missing.length) {
+      const m = `Carga parcial: faltan ${rec.missing.join(', ')}. Pulse "Actualizar OSM" para reintentar.`;
+      showAlert(m); renderInfo(`<br><span style="color:#e8c27a">${esc(m)}</span>`); setStatus(m, 'err');
+    } else {
+      renderInfo(`<br><span class="mut">Datos OSM ${fmtAge(rec.t)}</span>`);
+      setStatus('Listo.', 'ok');
+    }
   } catch (e) {
     const m = e.message || String(e);
     showError(m);
