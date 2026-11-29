@@ -4,54 +4,1151 @@
  "generado": "2026-11-29",
  "nota": "Extraído automáticamente del eAIP. Todo está por_revisar: compare con el AIP antes de usarlo operativamente.",
  "aerodromes": {
-  "SKYP": {
-   "code": "SKYP",
-   "name": "EL YOPAL - EL ALCARAVÁN",
+  "SKAR": {
+   "code": "SKAR",
+   "name": "ARMENIA - EL EDEN",
    "estado": "por_revisar",
    "arp": {
-    "lat": 5.319144,
-    "lon": -72.384228,
-    "raw": "051908.92N 0722303.22W"
+    "lat": 4.451642,
+    "lon": -75.766389,
+    "raw": "042705.91N 0754559.00W"
    },
-   "elev_ft": 1025,
-   "elev_m": 312,
+   "elev_ft": 3976,
+   "elev_m": 1212,
    "runways": [
     {
-     "ref": "05/23",
-     "largo_m": 2245,
+     "ref": "02/20",
+     "largo_m": 2320,
      "ancho_m": 36,
      "superficie": "PCN 50/F/B/X/T Asfalto / Asphalt SWY: No",
      "ends": [
       {
-       "id": "05",
-       "lat": 5.311922,
-       "lon": -72.3912,
-       "raw": "051842.92N 0722328.32W",
-       "elev_ft": 1006,
-       "brg_geo": 45,
-       "brg_mag": 53,
-       "largo_m": 2245,
+       "id": "02",
+       "lat": 4.441383,
+       "lon": -75.768825,
+       "raw": "042628.98N 0754607.77W",
+       "elev_ft": 3949,
+       "brg_geo": 13,
+       "brg_mag": 19,
+       "largo_m": 2320,
        "ancho_m": 36,
        "superficie": "PCN 50/F/B/X/T Asfalto / Asphalt SWY: No"
       },
       {
-       "id": "23",
-       "lat": 5.326272,
-       "lon": -72.376881,
-       "raw": "051934.58N 0722236.77W",
-       "elev_ft": 1025,
-       "brg_geo": 225,
-       "brg_mag": 233,
-       "largo_m": 2245,
+       "id": "20",
+       "lat": 4.461778,
+       "lon": -75.763939,
+       "raw": "042742.40N 0754550.18W",
+       "elev_ft": 3969,
+       "brg_geo": 193,
+       "brg_mag": 199,
+       "largo_m": 2320,
        "ancho_m": 36,
        "superficie": "PCN 50/F/B/X/T Asfalto / Asphalt SWY: No"
       }
      ],
-     "dist_umbrales_m": 2249
+     "dist_umbrales_m": 2332
     }
    ],
    "avisos": [],
-   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/"
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKAR%20-%20ARMENIA%20-%20EL%20EDEN-es-CO.html"
+  },
+  "SKAS": {
+   "code": "SKAS",
+   "name": "PUERTO ASÍS - TRES DE MAYO",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 0.505706,
+    "lon": -76.500708,
+    "raw": "003020.54N 0763002.55W"
+   },
+   "elev_ft": 813,
+   "elev_m": 248,
+   "runways": [
+    {
+     "ref": "01/19",
+     "largo_m": 1460,
+     "ancho_m": 20,
+     "superficie": "33112 KG Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "01",
+       "lat": 0.499178,
+       "lon": -76.501683,
+       "raw": "002957.04N 0763006.06W",
+       "elev_ft": null,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1460,
+       "ancho_m": 20,
+       "superficie": "33112 KG Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "19",
+       "lat": 0.51225,
+       "lon": -76.499861,
+       "raw": "003044.10N 0762959.50W",
+       "elev_ft": null,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1460,
+       "ancho_m": 20,
+       "superficie": "33112 KG Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1468
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKAS%20-%20PUERTO%20AS%C3%8DS%20-%20TRES%20DE%20MAYO-es-CO.html"
+  },
+  "SKBG": {
+   "code": "SKBG",
+   "name": "BUCARAMANGA - PALONEGRO",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 7.126381,
+    "lon": -73.184725,
+    "raw": "070734.97N 0731105.01W"
+   },
+   "elev_ft": 3901,
+   "elev_m": 1189,
+   "runways": [
+    {
+     "ref": "17/35",
+     "largo_m": 2102,
+     "ancho_m": 45,
+     "superficie": "PCN 60/F/C/W/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "17",
+       "lat": 7.135275,
+       "lon": -73.188072,
+       "raw": "070806.99N 0731117.06W",
+       "elev_ft": 3901,
+       "brg_geo": 159,
+       "brg_mag": 168,
+       "largo_m": 2102,
+       "ancho_m": 45,
+       "superficie": "PCN 60/F/C/W/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "35",
+       "lat": 7.117486,
+       "lon": -73.181381,
+       "raw": "070702.95N 0731052.97W",
+       "elev_ft": 3854,
+       "brg_geo": 339,
+       "brg_mag": 348,
+       "largo_m": 2102,
+       "ancho_m": 45,
+       "superficie": "PCN 60/F/C/W/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2111
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKBG%20-%20BUCARAMANGA%20-%20PALONEGRO-es-CO.html"
+  },
+  "SKBO": {
+   "code": "SKBO",
+   "name": "BOGOTÁ - EL DORADO",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 4.7016,
+    "lon": -74.146944,
+    "raw": "044205.76N 0740849.00W"
+   },
+   "elev_ft": 8358,
+   "elev_m": 2548,
+   "runways": [
+    {
+     "ref": "14L/32R",
+     "largo_m": 3800,
+     "ancho_m": 45,
+     "superficie": "PCR 980/F/C/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "14L",
+       "lat": 4.713392,
+       "lon": -74.152061,
+       "raw": "044248.21N 0740907.42W",
+       "elev_ft": 8354,
+       "brg_geo": 127,
+       "brg_mag": 135,
+       "largo_m": 3800,
+       "ancho_m": 45,
+       "superficie": "PCR 980/F/C/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "32R",
+       "lat": 4.692706,
+       "lon": -74.124725,
+       "raw": "044133.74N 0740729.01W",
+       "elev_ft": 8358,
+       "brg_geo": 307,
+       "brg_mag": 315,
+       "largo_m": 3800,
+       "ancho_m": 45,
+       "superficie": "PCR 980/F/C/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 3804
+    },
+    {
+     "ref": "14R/32L",
+     "largo_m": 3800,
+     "ancho_m": 45,
+     "superficie": "PCR 950/F/C/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "14R",
+       "lat": 4.710494,
+       "lon": -74.169158,
+       "raw": "044237.78N 0741008.97W",
+       "elev_ft": 8348,
+       "brg_geo": 127,
+       "brg_mag": 135,
+       "largo_m": 3800,
+       "ancho_m": 45,
+       "superficie": "PCR 950/F/C/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "32L",
+       "lat": 4.6898,
+       "lon": -74.141833,
+       "raw": "044123.28N 0740830.60W",
+       "elev_ft": 8351,
+       "brg_geo": 307,
+       "brg_mag": 315,
+       "largo_m": 3800,
+       "ancho_m": 45,
+       "superficie": "PCR 950/F/C/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 3803
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKBO%20-%20BOGOT%C3%81%20-%20EL%20DORADO-es-CO.html"
+  },
+  "SKBQ": {
+   "code": "SKBQ",
+   "name": "BARRANQUILLA - ERNESTO CORTISSOZ",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 10.889461,
+    "lon": -74.780678,
+    "raw": "105322.06N 0744650.44W"
+   },
+   "elev_ft": 95,
+   "elev_m": 29,
+   "runways": [
+    {
+     "ref": "05/23",
+     "largo_m": 3001,
+     "ancho_m": 45,
+     "superficie": "PCN 62/R/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "05",
+       "lat": 10.879253,
+       "lon": -74.789739,
+       "raw": "105245.31N 0744723.06W",
+       "elev_ft": 95,
+       "brg_geo": 40,
+       "brg_mag": 48,
+       "largo_m": 3001,
+       "ancho_m": 45,
+       "superficie": "PCN 62/R/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "23",
+       "lat": 10.899947,
+       "lon": -74.771997,
+       "raw": "105359.81N 0744619.19W",
+       "elev_ft": 53,
+       "brg_geo": 220,
+       "brg_mag": 228,
+       "largo_m": 3001,
+       "ancho_m": 45,
+       "superficie": "PCN 62/R/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 3008
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKBQ%20-%20BARRANQUILLA%20-%20ERNESTO%20CORTISSOZ-es-CO.html"
+  },
+  "SKBS": {
+   "code": "SKBS",
+   "name": "BAHÍA SOLANO - JOSE CELESTINO MUTIS",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 6.203111,
+    "lon": -77.394972,
+    "raw": "061211.20N 0772341.90W"
+   },
+   "elev_ft": 79,
+   "elev_m": 24,
+   "runways": [
+    {
+     "ref": "18/36",
+     "largo_m": 1200,
+     "ancho_m": 30,
+     "superficie": "PCN 10/F/B/X/U Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "18",
+       "lat": 6.208525,
+       "lon": -77.395506,
+       "raw": "061230.69N 0772343.82W",
+       "elev_ft": 53,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1200,
+       "ancho_m": 30,
+       "superficie": "PCN 10/F/B/X/U Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "36",
+       "lat": 6.197703,
+       "lon": -77.394439,
+       "raw": "061151.73N 0772339.98W",
+       "elev_ft": 77,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1200,
+       "ancho_m": 30,
+       "superficie": "PCN 10/F/B/X/U Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1209
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKBS%20-%20BAH%C3%8DA%20SOLANO%20-%20JOSE%20CELESTINO%20MUTIS-es-CO.html"
+  },
+  "SKBU": {
+   "code": "SKBU",
+   "name": "BUENAVENTURA - GERARDO TOBAR LOPEZ",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 3.819572,
+    "lon": -76.989906,
+    "raw": "034910.46N 0765923.66W"
+   },
+   "elev_ft": 44,
+   "elev_m": 13,
+   "runways": [
+    {
+     "ref": "09/27",
+     "largo_m": 1200,
+     "ancho_m": 30,
+     "superficie": "PCN 72/R/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "09",
+       "lat": 3.819194,
+       "lon": -76.995258,
+       "raw": "034909.10N 0765942.93W",
+       "elev_ft": 40,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1200,
+       "ancho_m": 30,
+       "superficie": "PCN 72/R/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "27",
+       "lat": 3.81995,
+       "lon": -76.984683,
+       "raw": "034911.82N 0765904.86W",
+       "elev_ft": 48,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1200,
+       "ancho_m": 30,
+       "superficie": "PCN 72/R/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1176
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKBU%20-%20BUENAVENTURA%20-%20GERARDO%20TOBAR%20LOPEZ-es-CO.html"
+  },
+  "SKCC": {
+   "code": "SKCC",
+   "name": "CÚCUTA - CAMILO DAZA",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 7.927389,
+    "lon": -72.511589,
+    "raw": "075538.60N 0723041.72W"
+   },
+   "elev_ft": 1089,
+   "elev_m": 332,
+   "runways": [
+    {
+     "ref": "03/21",
+     "largo_m": 1925,
+     "ancho_m": 45,
+     "superficie": "PCN 76/F/D/X/T No SWY: No",
+     "ends": [
+      {
+       "id": "03",
+       "lat": 7.917747,
+       "lon": -72.514569,
+       "raw": "075503.89N 0723052.45W",
+       "elev_ft": 1046,
+       "brg_geo": 17,
+       "brg_mag": 26,
+       "largo_m": 1925,
+       "ancho_m": 45,
+       "superficie": "PCN 76/F/D/X/T No SWY: No"
+      },
+      {
+       "id": "21",
+       "lat": 7.934381,
+       "lon": -72.509431,
+       "raw": "075603.77N 0723033.95W",
+       "elev_ft": 994,
+       "brg_geo": 197,
+       "brg_mag": 206,
+       "largo_m": 1925,
+       "ancho_m": 45,
+       "superficie": "PCN 76/F/D/X/T No SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1934
+    },
+    {
+     "ref": "16/34",
+     "largo_m": 2244,
+     "ancho_m": 45,
+     "superficie": "PCN 89/F/D/X/T No SWY: No",
+     "ends": [
+      {
+       "id": "16",
+       "lat": 7.939797,
+       "lon": -72.519136,
+       "raw": "075623.27N 0723108.89W",
+       "elev_ft": 1089,
+       "brg_geo": 149,
+       "brg_mag": 157,
+       "largo_m": 2244,
+       "ancho_m": 45,
+       "superficie": "PCN 89/F/D/X/T No SWY: No"
+      },
+      {
+       "id": "34",
+       "lat": 7.922433,
+       "lon": -72.508575,
+       "raw": "075520.76N 0723030.87W",
+       "elev_ft": 1020,
+       "brg_geo": 329,
+       "brg_mag": 337,
+       "largo_m": 2244,
+       "ancho_m": 45,
+       "superficie": "PCN 89/F/D/X/T No SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2254
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKCC%20-%20C%C3%9ACUTA%20-%20CAMILO%20DAZA-es-CO.html"
+  },
+  "SKCG": {
+   "code": "SKCG",
+   "name": "CARTAGENA - RAFAEL NUÑEZ",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 10.441681,
+    "lon": -75.512922,
+    "raw": "102630.05N 0753046.52W"
+   },
+   "elev_ft": 7,
+   "elev_m": 2,
+   "runways": [
+    {
+     "ref": "01/19",
+     "largo_m": 2390,
+     "ancho_m": 45,
+     "superficie": "PCR 830/F/C/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "01",
+       "lat": 10.430889,
+       "lon": -75.513367,
+       "raw": "102551.20N 0753048.12W",
+       "elev_ft": 7,
+       "brg_geo": 2,
+       "brg_mag": 10,
+       "largo_m": 2390,
+       "ancho_m": 45,
+       "superficie": "PCR 830/F/C/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "19",
+       "lat": 10.452475,
+       "lon": -75.512481,
+       "raw": "102708.91N 0753044.93W",
+       "elev_ft": 6,
+       "brg_geo": 182,
+       "brg_mag": 190,
+       "largo_m": 2390,
+       "ancho_m": 45,
+       "superficie": "PCR 830/F/C/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2402
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKCG%20-%20CARTAGENA%20-%20RAFAEL%20NU%C3%91EZ-es-CO.html"
+  },
+  "SKCL": {
+   "code": "SKCL",
+   "name": "CALI - ALFONSO BONILLA ARAGON",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 3.543111,
+    "lon": -76.381692,
+    "raw": "033235.20N 0762254.09W"
+   },
+   "elev_ft": 3162,
+   "elev_m": 964,
+   "runways": [
+    {
+     "ref": "02/20",
+     "largo_m": 3000,
+     "ancho_m": 45,
+     "superficie": "PCN 83/F/B/W/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "02",
+       "lat": 3.529808,
+       "lon": -76.384008,
+       "raw": "033147.31N 0762302.43W",
+       "elev_ft": 3152,
+       "brg_geo": 10,
+       "brg_mag": 15,
+       "largo_m": 3000,
+       "ancho_m": 45,
+       "superficie": "PCN 83/F/B/W/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "20",
+       "lat": 3.556542,
+       "lon": -76.379369,
+       "raw": "033323.55N 0762245.73W",
+       "elev_ft": 3162,
+       "brg_geo": 190,
+       "brg_mag": 195,
+       "largo_m": 3000,
+       "ancho_m": 45,
+       "superficie": "PCN 83/F/B/W/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 3017
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKCL%20-%20CALI%20-%20ALFONSO%20BONILLA%20ARAGON-es-CO.html"
+  },
+  "SKCO": {
+   "code": "SKCO",
+   "name": "TUMACO - LA FLORIDA",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 1.814411,
+    "lon": -78.749253,
+    "raw": "014851.88N 0784457.31W"
+   },
+   "elev_ft": 20,
+   "elev_m": 6,
+   "runways": [
+    {
+     "ref": "06/24",
+     "largo_m": 1600,
+     "ancho_m": 30,
+     "superficie": "PCN 23/F/A/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "06",
+       "lat": 1.810167,
+       "lon": -78.755075,
+       "raw": "014836.60N 0784518.27W",
+       "elev_ft": 16,
+       "brg_geo": 59,
+       "brg_mag": 54,
+       "largo_m": 1600,
+       "ancho_m": 30,
+       "superficie": "PCN 23/F/A/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "24",
+       "lat": 1.818644,
+       "lon": -78.743428,
+       "raw": "014907.12N 0784436.34W",
+       "elev_ft": 20,
+       "brg_geo": 239,
+       "brg_mag": 234,
+       "largo_m": 1600,
+       "ancho_m": 30,
+       "superficie": "PCN 23/F/A/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1601
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKCO%20-%20TUMACO%20-%20LA%20FLORIDA-es-CO.html"
+  },
+  "SKCZ": {
+   "code": "SKCZ",
+   "name": "COROZAL - LAS BRUJAS",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 9.332597,
+    "lon": -75.285222,
+    "raw": "091957.35N 0751706.80W"
+   },
+   "elev_ft": 525,
+   "elev_m": 160,
+   "runways": [
+    {
+     "ref": "03/21",
+     "largo_m": 1445,
+     "ancho_m": 30,
+     "superficie": "PCR 538/F/D/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "03",
+       "lat": 9.326472,
+       "lon": -75.2875,
+       "raw": "091935.30N 0751715.00W",
+       "elev_ft": 496,
+       "brg_geo": 20,
+       "brg_mag": 28,
+       "largo_m": 1445,
+       "ancho_m": 30,
+       "superficie": "PCR 538/F/D/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "21",
+       "lat": 9.338722,
+       "lon": -75.282944,
+       "raw": "092019.40N 0751658.60W",
+       "elev_ft": 565,
+       "brg_geo": 200,
+       "brg_mag": 208,
+       "largo_m": 1445,
+       "ancho_m": 30,
+       "superficie": "PCR 538/F/D/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1451
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKCZ%20-%20COROZAL%20-%20LAS%20BRUJAS-es-CO.html"
+  },
+  "SKEJ": {
+   "code": "SKEJ",
+   "name": "BARRANCABERMEJA - YARIGUIES",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 7.023803,
+    "lon": -73.807197,
+    "raw": "070125.69N 0734825.91W"
+   },
+   "elev_ft": 413.68,
+   "elev_m": 126,
+   "runways": [
+    {
+     "ref": "04/22",
+     "largo_m": 1607,
+     "ancho_m": 45,
+     "superficie": "62 F/C/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "04",
+       "lat": 7.018244,
+       "lon": -73.810542,
+       "raw": "070105.68N 0734837.95W",
+       "elev_ft": 404,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1607,
+       "ancho_m": 45,
+       "superficie": "62 F/C/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "22",
+       "lat": 7.0307,
+       "lon": -73.80305,
+       "raw": "070150.52N 0734810.98W",
+       "elev_ft": 409,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1607,
+       "ancho_m": 45,
+       "superficie": "62 F/C/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1613
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKEJ%20-%20BARRANCABERMEJA%20-%20YARIGUIES-es-CO.html"
+  },
+  "SKFL": {
+   "code": "SKFL",
+   "name": "FLORENCIA - GUSTAVO ARTUNDUAGA PAREDES",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 1.589264,
+    "lon": -75.564431,
+    "raw": "013521.35N 0753351.95W"
+   },
+   "elev_ft": 792,
+   "elev_m": 241.5,
+   "runways": [
+    {
+     "ref": "12/30",
+     "largo_m": 1340,
+     "ancho_m": 30,
+     "superficie": "PCN 35/F/D/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "12",
+       "lat": 1.591897,
+       "lon": -75.569867,
+       "raw": "013530.83N 0753411.52W",
+       "elev_ft": 792,
+       "brg_geo": 115,
+       "brg_mag": 122,
+       "largo_m": 1340,
+       "ancho_m": 30,
+       "superficie": "PCN 35/F/D/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "30",
+       "lat": 1.586633,
+       "lon": -75.558994,
+       "raw": "013511.88N 0753332.38W",
+       "elev_ft": 787,
+       "brg_geo": 295.41,
+       "brg_mag": 302,
+       "largo_m": 1340,
+       "ancho_m": 30,
+       "superficie": "PCN 35/F/D/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1343
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKFL%20-%20FLORENCIA%20-%20GUSTAVO%20ARTUNDUAGA%20PAREDES-es-CO.html"
+  },
+  "SKGI": {
+   "code": "SKGI",
+   "name": "GIRARDOT - SANTIAGO VILA",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 4.275347,
+    "lon": -74.796089,
+    "raw": "041631.25N 0744745.92W"
+   },
+   "elev_ft": 902,
+   "elev_m": 275,
+   "runways": [
+    {
+     "ref": "02/20",
+     "largo_m": 1600,
+     "ancho_m": 28,
+     "superficie": "PCN 20.12/F/C/X/T No SWY: No",
+     "ends": [
+      {
+       "id": "02",
+       "lat": 4.269192,
+       "lon": -74.797667,
+       "raw": "041609.09N 0744751.60W",
+       "elev_ft": 902,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1600,
+       "ancho_m": 28,
+       "superficie": "PCN 20.12/F/C/X/T No SWY: No"
+      },
+      {
+       "id": "20",
+       "lat": 4.283311,
+       "lon": -74.794517,
+       "raw": "041659.92N 0744740.26W",
+       "elev_ft": 899,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1600,
+       "ancho_m": 28,
+       "superficie": "PCN 20.12/F/C/X/T No SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1608
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKGI%20-%20GIRARDOT%20-%20SANTIAGO%20VILA-es-CO.html"
+  },
+  "SKGO": {
+   "code": "SKGO",
+   "name": "CARTAGO - SANTA ANA",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 4.757567,
+    "lon": -75.956014,
+    "raw": "044527.24N 0755721.65W"
+   },
+   "elev_ft": 2981,
+   "elev_m": 909,
+   "runways": [
+    {
+     "ref": "01/19",
+     "largo_m": 2025,
+     "ancho_m": 40,
+     "superficie": "PCN 58/F/C/X/T Concreto y Asfalto / Concrete and asphalt SWY: No",
+     "ends": [
+      {
+       "id": "01",
+       "lat": 4.748447,
+       "lon": -75.956781,
+       "raw": "044454.41N 0755724.41W",
+       "elev_ft": 2978,
+       "brg_geo": 5,
+       "brg_mag": 11,
+       "largo_m": 2025,
+       "ancho_m": 40,
+       "superficie": "PCN 58/F/C/X/T Concreto y Asfalto / Concrete and asphalt SWY: No"
+      },
+      {
+       "id": "19",
+       "lat": 4.766697,
+       "lon": -75.955236,
+       "raw": "044600.11N 0755718.85W",
+       "elev_ft": 2981,
+       "brg_geo": 185,
+       "brg_mag": 191,
+       "largo_m": 2025,
+       "ancho_m": 40,
+       "superficie": "PCN 58/F/C/X/T Concreto y Asfalto / Concrete and asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2037
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKGO%20-%20CARTAGO%20-%20SANTA%20ANA-es-CO.html"
+  },
+  "SKGP": {
+   "code": "SKGP",
+   "name": "GUAPI - JUAN CASIANO",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 2.570031,
+    "lon": -77.897989,
+    "raw": "023412.11N 0775352.76W"
+   },
+   "elev_ft": 32,
+   "elev_m": 9.75,
+   "runways": [
+    {
+     "ref": "02/20",
+     "largo_m": 1300,
+     "ancho_m": 16,
+     "superficie": "PCN 12.1/F/C/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "02",
+       "lat": 2.564717,
+       "lon": -77.899711,
+       "raw": "023352.98N 0775358.96W",
+       "elev_ft": 32,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1300,
+       "ancho_m": 16,
+       "superficie": "PCN 12.1/F/C/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "20",
+       "lat": 2.575603,
+       "lon": -77.896175,
+       "raw": "023432.17N 0775346.23W",
+       "elev_ft": 15,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1300,
+       "ancho_m": 16,
+       "superficie": "PCN 12.1/F/C/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1273
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKGP%20-%20GUAPI%20-%20JUAN%20CASIANO-es-CO.html"
+  },
+  "SKGY": {
+   "code": "SKGY",
+   "name": "CHIA - FLAMINIO SUAREZ CAMACHO",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 4.8125,
+    "lon": -74.065083,
+    "raw": "044845.00N 0740354.30W"
+   },
+   "elev_ft": 8389,
+   "elev_m": 2557,
+   "runways": [
+    {
+     "ref": "11/29",
+     "largo_m": 1720,
+     "ancho_m": 20,
+     "superficie": "PCN 20/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "11",
+       "lat": 4.814289,
+       "lon": -74.072628,
+       "raw": "044851.44N 0740421.46W",
+       "elev_ft": 8389,
+       "brg_geo": 103,
+       "brg_mag": 111,
+       "largo_m": 1720,
+       "ancho_m": 20,
+       "superficie": "PCN 20/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "29",
+       "lat": 4.810711,
+       "lon": -74.057536,
+       "raw": "044838.56N 0740327.13W",
+       "elev_ft": 8389,
+       "brg_geo": 283,
+       "brg_mag": 291,
+       "largo_m": 1720,
+       "ancho_m": 20,
+       "superficie": "PCN 20/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1719
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKGY%20-%20CHIA%20-%20FLAMINIO%20SUAREZ%20CAMACHO-es-CO.html"
+  },
+  "SKIB": {
+   "code": "SKIB",
+   "name": "IBAGUÉ - PERALES",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 4.421653,
+    "lon": -75.133611,
+    "raw": "042517.95N 0750801.00W"
+   },
+   "elev_ft": 3041,
+   "elev_m": 927,
+   "runways": [
+    {
+     "ref": "14/32",
+     "largo_m": 1800,
+     "ancho_m": 30,
+     "superficie": "PCN 39/F/C/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "14",
+       "lat": 4.426117,
+       "lon": -75.138769,
+       "raw": "042534.02N 0750819.57W",
+       "elev_ft": 3041,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1800,
+       "ancho_m": 30,
+       "superficie": "PCN 39/F/C/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "32",
+       "lat": 4.416864,
+       "lon": -75.128106,
+       "raw": "042500.71N 0750741.18W",
+       "elev_ft": 2955,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1800,
+       "ancho_m": 30,
+       "superficie": "PCN 39/F/C/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1567
+    }
+   ],
+   "avisos": [
+    "Pista 14/32: distancia entre umbrales 1567 m vs largo declarado 1800 m (¿umbral desplazado o dato dudoso?)"
+   ],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKIB%20-%20IBAGU%C3%89%20-%20PERALES-es-CO.html"
+  },
+  "SKIP": {
+   "code": "SKIP",
+   "name": "IPIALES - SAN LUIS",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 0.861489,
+    "lon": -77.667508,
+    "raw": "005141.36N 0774003.03W"
+   },
+   "elev_ft": 9760,
+   "elev_m": 2975,
+   "runways": [
+    {
+     "ref": "08/26",
+     "largo_m": 2500,
+     "ancho_m": 36,
+     "superficie": "PCN 51/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "08",
+       "lat": 0.859253,
+       "lon": -77.678517,
+       "raw": "005133.31N 0774042.66W",
+       "elev_ft": 9728,
+       "brg_geo": 79,
+       "brg_mag": 83,
+       "largo_m": 2500,
+       "ancho_m": 36,
+       "superficie": "PCN 51/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "26",
+       "lat": 0.863725,
+       "lon": -77.656503,
+       "raw": "005149.41N 0773923.41W",
+       "elev_ft": 9765,
+       "brg_geo": 259,
+       "brg_mag": 263,
+       "largo_m": 2500,
+       "ancho_m": 36,
+       "superficie": "PCN 51/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2498
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKIP%20-%20IPIALES%20-%20SAN%20LUIS-es-CO.html"
+  },
+  "SKLC": {
+   "code": "SKLC",
+   "name": "CAREPA - ANTONIO ROLDAN BETANCOURT",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 7.81175,
+    "lon": -76.716442,
+    "raw": "074842.30N 0764259.19W"
+   },
+   "elev_ft": 52,
+   "elev_m": 16,
+   "runways": [
+    {
+     "ref": "15/33",
+     "largo_m": 1964,
+     "ancho_m": 45,
+     "superficie": "PCR 363/F/D/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "15",
+       "lat": 7.819189,
+       "lon": -76.720778,
+       "raw": "074909.08N 0764314.80W",
+       "elev_ft": 41,
+       "brg_geo": 150,
+       "brg_mag": 154,
+       "largo_m": 1964,
+       "ancho_m": 45,
+       "superficie": "PCR 363/F/D/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "33",
+       "lat": 7.803833,
+       "lon": -76.711839,
+       "raw": "074813.80N 0764242.62W",
+       "elev_ft": 52,
+       "brg_geo": 330,
+       "brg_mag": 334,
+       "largo_m": 1964,
+       "ancho_m": 45,
+       "superficie": "PCR 363/F/D/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1971
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKLC%20-%20CAREPA%20-%20ANTONIO%20ROLDAN%20BETANCOURT-es-CO.html"
+  },
+  "SKLT": {
+   "code": "SKLT",
+   "name": "LETICIA - ALFREDO VASQUEZ COBO",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": -4.191908,
+    "lon": -69.942203,
+    "raw": "041130.87S 0695631.93W"
+   },
+   "elev_ft": 271,
+   "elev_m": 83,
+   "runways": [
+    {
+     "ref": "03/21",
+     "largo_m": 2010,
+     "ancho_m": 40,
+     "superficie": "PCN 43.83/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "03",
+       "lat": -4.200319,
+       "lon": -69.945417,
+       "raw": "041201.15S 0695643.50W",
+       "elev_ft": 271,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 2010,
+       "ancho_m": 40,
+       "superficie": "PCN 43.83/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "21",
+       "lat": -4.183331,
+       "lon": -69.938972,
+       "raw": "041059.99S 0695620.30W",
+       "elev_ft": 259,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 2010,
+       "ancho_m": 40,
+       "superficie": "PCN 43.83/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2020
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKLT%20-%20LETICIA%20-%20ALFREDO%20VASQUEZ%20COBO-es-CO.html"
   },
   "SKMD": {
    "code": "SKMD",
@@ -100,7 +1197,1140 @@
     }
    ],
    "avisos": [],
-   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/"
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKMD%20-%20MEDELL%C3%8DN%20-%20OLAYA%20HERRERA-es-CO.html"
+  },
+  "SKMR": {
+   "code": "SKMR",
+   "name": "MONTERÍA - LOS GARZONES",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 8.822856,
+    "lon": -75.825169,
+    "raw": "084922.28N 0754930.61W"
+   },
+   "elev_ft": 41,
+   "elev_m": 12,
+   "runways": [
+    {
+     "ref": "14/32",
+     "largo_m": 2298,
+     "ancho_m": 45,
+     "superficie": "PCR 412/F/D/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "14",
+       "lat": 8.830097,
+       "lon": -75.831781,
+       "raw": "084948.35N 0754954.41W",
+       "elev_ft": 37,
+       "brg_geo": 138,
+       "brg_mag": 145,
+       "largo_m": 2298,
+       "ancho_m": 45,
+       "superficie": "PCR 412/F/D/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "32",
+       "lat": 8.815611,
+       "lon": -75.818558,
+       "raw": "084856.20N 0754906.81W",
+       "elev_ft": 41,
+       "brg_geo": 318,
+       "brg_mag": 325,
+       "largo_m": 2298,
+       "ancho_m": 45,
+       "superficie": "PCR 412/F/D/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2169
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKMR%20-%20MONTER%C3%8DA%20-%20LOS%20GARZONES-es-CO.html"
+  },
+  "SKMU": {
+   "code": "SKMU",
+   "name": "MITU - FABIO A LEON BENTLEY",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 1.253553,
+    "lon": -70.234058,
+    "raw": "011512.79N 0701402.61W"
+   },
+   "elev_ft": 557,
+   "elev_m": 170,
+   "runways": [
+    {
+     "ref": "02/20",
+     "largo_m": 1754,
+     "ancho_m": 30,
+     "superficie": "PCN 31.5/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "02",
+       "lat": 1.245778,
+       "lon": -70.235594,
+       "raw": "011444.80N 0701408.14W",
+       "elev_ft": 554,
+       "brg_geo": 11,
+       "brg_mag": 21,
+       "largo_m": 1754,
+       "ancho_m": 30,
+       "superficie": "PCN 31.5/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "20",
+       "lat": 1.261328,
+       "lon": -70.232522,
+       "raw": "011540.78N 0701357.08W",
+       "elev_ft": 557,
+       "brg_geo": 191,
+       "brg_mag": 201,
+       "largo_m": 1754,
+       "ancho_m": 30,
+       "superficie": "PCN 31.5/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1762
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKMU%20-%20MITU%20-%20FABIO%20A%20LEON%20BENTLEY-es-CO.html"
+  },
+  "SKMZ": {
+   "code": "SKMZ",
+   "name": "MANIZALES - LA NUBIA",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 5.030047,
+    "lon": -75.465453,
+    "raw": "050148.17N 0752755.63W"
+   },
+   "elev_ft": 6860,
+   "elev_m": 2091,
+   "runways": [
+    {
+     "ref": "10/28",
+     "largo_m": 1400,
+     "ancho_m": 15,
+     "superficie": "PCN 20/F/C/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "10",
+       "lat": 5.03055,
+       "lon": -75.471747,
+       "raw": "050149.98N 0752818.29W",
+       "elev_ft": 6768,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1400,
+       "ancho_m": 15,
+       "superficie": "PCN 20/F/C/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "28",
+       "lat": 5.029542,
+       "lon": -75.459156,
+       "raw": "050146.35N 0752732.96W",
+       "elev_ft": 6945,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1400,
+       "ancho_m": 15,
+       "superficie": "PCN 20/F/C/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1399
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKMZ%20-%20MANIZALES%20-%20LA%20NUBIA-es-CO.html"
+  },
+  "SKNV": {
+   "code": "SKNV",
+   "name": "NEIVA - BENITO SALAS",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 2.950286,
+    "lon": -75.294022,
+    "raw": "025701.03N 0751738.48W"
+   },
+   "elev_ft": 1482,
+   "elev_m": 452,
+   "runways": [
+    {
+     "ref": "02/20",
+     "largo_m": 1688,
+     "ancho_m": 40,
+     "superficie": "PCN 34/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "02",
+       "lat": 2.942886,
+       "lon": -75.295878,
+       "raw": "025634.39N 0751745.16W",
+       "elev_ft": 1447,
+       "brg_geo": 14,
+       "brg_mag": 20,
+       "largo_m": 1688,
+       "ancho_m": 40,
+       "superficie": "PCN 34/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "20",
+       "lat": 2.957686,
+       "lon": -75.292164,
+       "raw": "025727.67N 0751731.79W",
+       "elev_ft": 1482,
+       "brg_geo": 194,
+       "brg_mag": 200,
+       "largo_m": 1688,
+       "ancho_m": 40,
+       "superficie": "PCN 34/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1697
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKNV%20-%20NEIVA%20-%20BENITO%20SALAS-es-CO.html"
+  },
+  "SKPC": {
+   "code": "SKPC",
+   "name": "PUERTO CARREÑO - GERMAN OLANO",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 6.185111,
+    "lon": -67.492508,
+    "raw": "061106.40N 0672933.03W"
+   },
+   "elev_ft": 177,
+   "elev_m": 54,
+   "runways": [
+    {
+     "ref": "07/25",
+     "largo_m": 1800,
+     "ancho_m": 20,
+     "superficie": "PCN 35.95/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "07",
+       "lat": 6.181083,
+       "lon": -67.499653,
+       "raw": "061051.90N 0672958.75W",
+       "elev_ft": null,
+       "brg_geo": 60,
+       "brg_mag": 72,
+       "largo_m": 1800,
+       "ancho_m": 20,
+       "superficie": "PCN 35.95/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "25",
+       "lat": 6.189153,
+       "lon": -67.485486,
+       "raw": "061120.95N 0672907.75W",
+       "elev_ft": null,
+       "brg_geo": 240,
+       "brg_mag": 252,
+       "largo_m": 1800,
+       "ancho_m": 20,
+       "superficie": "PCN 35.95/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1805
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKPC%20-%20PUERTO%20CARRE%C3%91O%20-%20GERMAN%20OLANO-es-CO.html"
+  },
+  "SKPD": {
+   "code": "SKPD",
+   "name": "INÍRIDA - CESAR GAVIRIA",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 3.854258,
+    "lon": -67.906467,
+    "raw": "035115.33N 0675423.28W"
+   },
+   "elev_ft": 325,
+   "elev_m": 99,
+   "runways": [
+    {
+     "ref": "18/36",
+     "largo_m": 1930,
+     "ancho_m": 30,
+     "superficie": "PCN 39/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "18",
+       "lat": 3.862814,
+       "lon": -67.908172,
+       "raw": "035146.13N 0675429.42W",
+       "elev_ft": 320,
+       "brg_geo": 168,
+       "brg_mag": 179,
+       "largo_m": 1930,
+       "ancho_m": 30,
+       "superficie": "PCN 39/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "36",
+       "lat": 3.8457,
+       "lon": -67.90475,
+       "raw": "035044.52N 0675417.10W",
+       "elev_ft": 323,
+       "brg_geo": 348,
+       "brg_mag": 359,
+       "largo_m": 1930,
+       "ancho_m": 30,
+       "superficie": "PCN 39/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1940
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKPD%20-%20IN%C3%8DRIDA%20-%20CESAR%20GAVIRIA-es-CO.html"
+  },
+  "SKPE": {
+   "code": "SKPE",
+   "name": "PEREIRA - MATECAÑA",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 4.812567,
+    "lon": -75.739961,
+    "raw": "044845.24N 0754423.86W"
+   },
+   "elev_ft": 4413,
+   "elev_m": 1345,
+   "runways": [
+    {
+     "ref": "08/26",
+     "largo_m": 1915,
+     "ancho_m": 45,
+     "superficie": "PCR 710/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "08",
+       "lat": 4.809911,
+       "lon": -75.748167,
+       "raw": "044835.68N 0754453.40W",
+       "elev_ft": 4334,
+       "brg_geo": 72,
+       "brg_mag": 79,
+       "largo_m": 1915,
+       "ancho_m": 45,
+       "superficie": "PCR 710/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "26",
+       "lat": 4.815225,
+       "lon": -75.731742,
+       "raw": "044854.81N 0754354.27W",
+       "elev_ft": 4413,
+       "brg_geo": 252,
+       "brg_mag": 259,
+       "largo_m": 1915,
+       "ancho_m": 45,
+       "superficie": "PCR 710/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1913
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKPE%20-%20PEREIRA%20-%20MATECA%C3%91A-es-CO.html"
+  },
+  "SKPP": {
+   "code": "SKPP",
+   "name": "POPAYÁN - GUILLERMO LEÓN VALENCIA",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 2.454353,
+    "lon": -76.609797,
+    "raw": "022715.67N 0763635.27W"
+   },
+   "elev_ft": 5687,
+   "elev_m": 1733,
+   "runways": [
+    {
+     "ref": "08/26",
+     "largo_m": 1910,
+     "ancho_m": 30,
+     "superficie": "PCN 32/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "08",
+       "lat": 2.451564,
+       "lon": -76.617608,
+       "raw": "022705.63N 0763703.39W",
+       "elev_ft": 5634,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1910,
+       "ancho_m": 30,
+       "superficie": "PCN 32/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "26",
+       "lat": 2.457131,
+       "lon": -76.601919,
+       "raw": "022725.67N 0763606.91W",
+       "elev_ft": 5687,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1910,
+       "ancho_m": 30,
+       "superficie": "PCN 32/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1850
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKPP%20-%20POPAY%C3%81N%20-%20GUILLERMO%20LE%C3%93N%20VALENCIA-es-CO.html"
+  },
+  "SKPS": {
+   "code": "SKPS",
+   "name": "PASTO - ANTONIO NARIÑO",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 1.396467,
+    "lon": -77.291008,
+    "raw": "012347.28N 0771727.63W"
+   },
+   "elev_ft": 5958,
+   "elev_m": 1816,
+   "runways": [
+    {
+     "ref": "02/20",
+     "largo_m": 2175,
+     "ancho_m": 39,
+     "superficie": "PCN 43/F/C/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "02",
+       "lat": 1.386964,
+       "lon": -77.293531,
+       "raw": "012313.07N 0771736.71W",
+       "elev_ft": 5958,
+       "brg_geo": 15,
+       "brg_mag": 20,
+       "largo_m": 2175,
+       "ancho_m": 39,
+       "superficie": "PCN 43/F/C/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "20",
+       "lat": 1.405972,
+       "lon": -77.288483,
+       "raw": "012421.50N 0771718.54W",
+       "elev_ft": 5859,
+       "brg_geo": 195,
+       "brg_mag": 200,
+       "largo_m": 2175,
+       "ancho_m": 39,
+       "superficie": "PCN 43/F/C/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2187
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKPS%20-%20PASTO%20-%20ANTONIO%20NARI%C3%91O-es-CO.html"
+  },
+  "SKPV": {
+   "code": "SKPV",
+   "name": "PROVIDENCIA - EL EMBRUJO",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 13.357164,
+    "lon": -81.357925,
+    "raw": "132125.79N 0812128.53W"
+   },
+   "elev_ft": 16,
+   "elev_m": 5,
+   "runways": [
+    {
+     "ref": "17/35",
+     "largo_m": 1290,
+     "ancho_m": 18,
+     "superficie": "PCN 18.6/F/C/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "17",
+       "lat": 13.362761,
+       "lon": -81.358997,
+       "raw": "132145.94N 0812132.39W",
+       "elev_ft": 19,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1290,
+       "ancho_m": 18,
+       "superficie": "PCN 18.6/F/C/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "35",
+       "lat": 13.352592,
+       "lon": -81.356981,
+       "raw": "132109.33N 0812125.13W",
+       "elev_ft": 29,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1290,
+       "ancho_m": 18,
+       "superficie": "PCN 18.6/F/C/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1152
+    }
+   ],
+   "avisos": [
+    "Pista 17/35: distancia entre umbrales 1152 m vs largo declarado 1290 m (¿umbral desplazado o dato dudoso?)"
+   ],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKPV%20-%20PROVIDENCIA%20-%20EL%20EMBRUJO-es-CO.html"
+  },
+  "SKQU": {
+   "code": "SKQU",
+   "name": "MARIQUITA - JOSE CELESTINO MUTIS",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 5.212614,
+    "lon": -74.883708,
+    "raw": "051245.41N 0745301.35W"
+   },
+   "elev_ft": 1531,
+   "elev_m": 467,
+   "runways": [
+    {
+     "ref": "01/19",
+     "largo_m": 1790,
+     "ancho_m": 50,
+     "superficie": "PCN 140/F/A/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "01",
+       "lat": 5.204528,
+       "lon": -74.884056,
+       "raw": "051216.30N 0745302.60W",
+       "elev_ft": 1531,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1790,
+       "ancho_m": 50,
+       "superficie": "PCN 140/F/A/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "19",
+       "lat": 5.2207,
+       "lon": -74.883389,
+       "raw": "051314.52N 0745300.20W",
+       "elev_ft": 1473,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1790,
+       "ancho_m": 50,
+       "superficie": "PCN 140/F/A/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1800
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKQU%20-%20MARIQUITA%20-%20JOSE%20CELESTINO%20MUTIS-es-CO.html"
+  },
+  "SKRG": {
+   "code": "SKRG",
+   "name": "RIONEGRO - JOSÉ MARÍA CÓRDOVA",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 6.164461,
+    "lon": -75.423,
+    "raw": "060952.06N 0752522.80W"
+   },
+   "elev_ft": 7024,
+   "elev_m": 2141,
+   "runways": [
+    {
+     "ref": "01/19",
+     "largo_m": 3440,
+     "ancho_m": 45,
+     "superficie": "PCR 1017/F/D/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "01",
+       "lat": 6.149272,
+       "lon": -75.423022,
+       "raw": "060857.38N 0752522.88W",
+       "elev_ft": 6965,
+       "brg_geo": 359,
+       "brg_mag": 7,
+       "largo_m": 3440,
+       "ancho_m": 45,
+       "superficie": "PCR 1017/F/D/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "19",
+       "lat": 6.180367,
+       "lon": -75.423225,
+       "raw": "061049.32N 0752523.61W",
+       "elev_ft": 7024,
+       "brg_geo": 179,
+       "brg_mag": 187,
+       "largo_m": 3440,
+       "ancho_m": 45,
+       "superficie": "PCR 1017/F/D/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 3458
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKRG%20-%20RIONEGRO%20-%20JOS%C3%89%20MAR%C3%8DA%20C%C3%93RDOVA-es-CO.html"
+  },
+  "SKRH": {
+   "code": "SKRH",
+   "name": "RIOHACHA - ALMIRANTE PADILLA",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 11.526167,
+    "lon": -72.926683,
+    "raw": "113134.20N 0725536.06W"
+   },
+   "elev_ft": 50,
+   "elev_m": 15,
+   "runways": [
+    {
+     "ref": "10/28",
+     "largo_m": 1900,
+     "ancho_m": 45,
+     "superficie": "PCN 96/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "10",
+       "lat": 11.525878,
+       "lon": -72.935356,
+       "raw": "113133.16N 0725607.28W",
+       "elev_ft": 40,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1900,
+       "ancho_m": 45,
+       "superficie": "PCN 96/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "28",
+       "lat": 11.526369,
+       "lon": -72.918778,
+       "raw": "113134.93N 0725507.60W",
+       "elev_ft": 50,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1900,
+       "ancho_m": 45,
+       "superficie": "PCN 96/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1807
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKRH%20-%20RIOHACHA%20-%20ALMIRANTE%20PADILLA-es-CO.html"
+  },
+  "SKSA": {
+   "code": "SKSA",
+   "name": "SARAVENA - COLONIZADORES",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 6.950367,
+    "lon": -71.856203,
+    "raw": "065701.32N 0715122.33W"
+   },
+   "elev_ft": 672,
+   "elev_m": 205,
+   "runways": [
+    {
+     "ref": "16/34",
+     "largo_m": 1200,
+     "ancho_m": 30,
+     "superficie": "PCN 86/F/A/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "16",
+       "lat": 6.953514,
+       "lon": -71.857994,
+       "raw": "065712.65N 0715128.78W",
+       "elev_ft": null,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1200,
+       "ancho_m": 30,
+       "superficie": "PCN 86/F/A/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "34",
+       "lat": 6.947206,
+       "lon": -71.854364,
+       "raw": "065649.94N 0715115.71W",
+       "elev_ft": null,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1200,
+       "ancho_m": 30,
+       "superficie": "PCN 86/F/A/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 808
+    }
+   ],
+   "avisos": [
+    "Pista 16/34: distancia entre umbrales 808 m vs largo declarado 1200 m (¿umbral desplazado o dato dudoso?)"
+   ],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKSA%20-%20SARAVENA%20-%20COLONIZADORES-es-CO.html"
+  },
+  "SKSJ": {
+   "code": "SKSJ",
+   "name": "SAN JOSÉ DEL GUAVIARE - JORGE E. GONZALEZ T.",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 2.579331,
+    "lon": -72.639386,
+    "raw": "023445.59N 0723821.79W"
+   },
+   "elev_ft": 613,
+   "elev_m": 187,
+   "runways": [
+    {
+     "ref": "01/19",
+     "largo_m": 1419,
+     "ancho_m": 20,
+     "superficie": "PCN 15/F/B/X/U Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "01",
+       "lat": 2.572944,
+       "lon": -72.639972,
+       "raw": "023422.60N 0723823.90W",
+       "elev_ft": 604,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1419,
+       "ancho_m": 20,
+       "superficie": "PCN 15/F/B/X/U Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "19",
+       "lat": 2.585722,
+       "lon": -72.638806,
+       "raw": "023508.60N 0723819.70W",
+       "elev_ft": 613,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1419,
+       "ancho_m": 20,
+       "superficie": "PCN 15/F/B/X/U Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1427
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKSJ%20-%20SAN%20JOS%C3%89%20DEL%20GUAVIARE%20-%20JORGE%20E.%20GONZALEZ%20T.-es-CO.html"
+  },
+  "SKSM": {
+   "code": "SKSM",
+   "name": "SANTA MARTA - SIMON BOLIVAR",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 11.119689,
+    "lon": -74.230639,
+    "raw": "110710.88N 0741350.30W"
+   },
+   "elev_ft": 22,
+   "elev_m": 7,
+   "runways": [
+    {
+     "ref": "01/19",
+     "largo_m": 1700,
+     "ancho_m": 40,
+     "superficie": "PCN 69/F/A/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "01",
+       "lat": 11.112,
+       "lon": -74.230472,
+       "raw": "110643.20N 0741349.70W",
+       "elev_ft": null,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1700,
+       "ancho_m": 40,
+       "superficie": "PCN 69/F/A/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "19",
+       "lat": 11.127403,
+       "lon": -74.230806,
+       "raw": "110738.65N 0741350.90W",
+       "elev_ft": null,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1700,
+       "ancho_m": 40,
+       "superficie": "PCN 69/F/A/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1713
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKSM%20-%20SANTA%20MARTA%20-%20SIMON%20BOLIVAR-es-CO.html"
+  },
+  "SKSP": {
+   "code": "SKSP",
+   "name": "SAN ANDRÉS - GUSTAVO ROJAS PINILLA",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 12.583661,
+    "lon": -81.711339,
+    "raw": "123501.18N 0814240.82W"
+   },
+   "elev_ft": 18,
+   "elev_m": 5,
+   "runways": [
+    {
+     "ref": "06/24",
+     "largo_m": 2375,
+     "ancho_m": 45,
+     "superficie": "PCN 98/F/A/W/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "06",
+       "lat": 12.578269,
+       "lon": -81.720722,
+       "raw": "123441.77N 0814314.60W",
+       "elev_ft": 20,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 2375,
+       "ancho_m": 45,
+       "superficie": "PCN 98/F/A/W/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "24",
+       "lat": 12.589089,
+       "lon": -81.701886,
+       "raw": "123520.72N 0814206.79W",
+       "elev_ft": 5,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 2375,
+       "ancho_m": 45,
+       "superficie": "PCN 98/F/A/W/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2372
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKSP%20-%20SAN%20ANDR%C3%89S%20-%20GUSTAVO%20ROJAS%20PINILLA-es-CO.html"
+  },
+  "SKTM": {
+   "code": "SKTM",
+   "name": "TAME - GUSTAVO VARGAS",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 6.451006,
+    "lon": -71.76005,
+    "raw": "062703.62N 0714536.18W"
+   },
+   "elev_ft": 1241,
+   "elev_m": 378,
+   "runways": [
+    {
+     "ref": "07/25",
+     "largo_m": 2000,
+     "ancho_m": 30,
+     "superficie": "33112 KG Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "07",
+       "lat": 6.446386,
+       "lon": -71.767781,
+       "raw": "062646.99N 0714604.01W",
+       "elev_ft": null,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 2000,
+       "ancho_m": 30,
+       "superficie": "33112 KG Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "25",
+       "lat": 6.455717,
+       "lon": -71.752122,
+       "raw": "062720.58N 0714507.64W",
+       "elev_ft": null,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 2000,
+       "ancho_m": 30,
+       "superficie": "33112 KG Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2017
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKTM%20-%20TAME%20-%20GUSTAVO%20VARGAS-es-CO.html"
+  },
+  "SKUC": {
+   "code": "SKUC",
+   "name": "ARAUCA - SANTIAGO PEREZ QUIROZ",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 7.068911,
+    "lon": -70.736958,
+    "raw": "070408.08N 0704413.05W"
+   },
+   "elev_ft": 423,
+   "elev_m": 129,
+   "runways": [
+    {
+     "ref": "11/29",
+     "largo_m": 2100,
+     "ancho_m": 30,
+     "superficie": "Concreto y Asfalto / Concrete and asphalt SWY: No",
+     "ends": [
+      {
+       "id": "11",
+       "lat": 7.070158,
+       "lon": -70.746392,
+       "raw": "070412.57N 0704447.01W",
+       "elev_ft": 420,
+       "brg_geo": 98,
+       "brg_mag": 107,
+       "largo_m": 2100,
+       "ancho_m": 30,
+       "superficie": "Concreto y Asfalto / Concrete and asphalt SWY: No"
+      },
+      {
+       "id": "29",
+       "lat": 7.067667,
+       "lon": -70.727503,
+       "raw": "070403.60N 0704339.01W",
+       "elev_ft": 417,
+       "brg_geo": 277,
+       "brg_mag": 287,
+       "largo_m": 2100,
+       "ancho_m": 30,
+       "superficie": "Concreto y Asfalto / Concrete and asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2103
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKUC%20-%20ARAUCA%20-%20SANTIAGO%20PEREZ%20QUIROZ-es-CO.html"
+  },
+  "SKUI": {
+   "code": "SKUI",
+   "name": "QUIBDÓ - EL CARAÑO",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 5.690797,
+    "lon": -76.641219,
+    "raw": "054126.87N 0763828.39W"
+   },
+   "elev_ft": 184,
+   "elev_m": 56,
+   "runways": [
+    {
+     "ref": "13/31",
+     "largo_m": 1800,
+     "ancho_m": 30,
+     "superficie": "PCR 424/F/C/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "13",
+       "lat": 5.694186,
+       "lon": -76.646558,
+       "raw": "054139.07N 0763847.61W",
+       "elev_ft": 174,
+       "brg_geo": 129,
+       "brg_mag": 122,
+       "largo_m": 1800,
+       "ancho_m": 30,
+       "superficie": "PCR 424/F/C/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "31",
+       "lat": 5.687408,
+       "lon": -76.635883,
+       "raw": "054114.67N 0763809.18W",
+       "elev_ft": 204,
+       "brg_geo": 309,
+       "brg_mag": 302,
+       "largo_m": 1800,
+       "ancho_m": 30,
+       "superficie": "PCR 424/F/C/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1401
+    }
+   ],
+   "avisos": [
+    "Pista 13/31: distancia entre umbrales 1401 m vs largo declarado 1800 m (¿umbral desplazado o dato dudoso?)"
+   ],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKUI%20-%20QUIBD%C3%93%20-%20EL%20CARA%C3%91O-es-CO.html"
+  },
+  "SKVP": {
+   "code": "SKVP",
+   "name": "VALLEDUPAR - ALFONSO LOPEZ PUMAREJO",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 10.435131,
+    "lon": -73.249397,
+    "raw": "102606.47N 0731457.83W"
+   },
+   "elev_ft": 485,
+   "elev_m": 148,
+   "runways": [
+    {
+     "ref": "02/20",
+     "largo_m": 2100,
+     "ancho_m": 35,
+     "superficie": "PCN 68/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "02",
+       "lat": 10.425742,
+       "lon": -73.25105,
+       "raw": "102532.67N 0731503.78W",
+       "elev_ft": null,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 2100,
+       "ancho_m": 35,
+       "superficie": "PCN 68/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "20",
+       "lat": 10.444472,
+       "lon": -73.24775,
+       "raw": "102640.10N 0731451.90W",
+       "elev_ft": null,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 2100,
+       "ancho_m": 35,
+       "superficie": "PCN 68/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2114
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKVP%20-%20VALLEDUPAR%20-%20ALFONSO%20LOPEZ%20PUMAREJO-es-CO.html"
+  },
+  "SKVV": {
+   "code": "SKVV",
+   "name": "VILLAVICENCIO - VANGUARDIA",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 4.169056,
+    "lon": -73.612794,
+    "raw": "041008.60N 0733646.06W"
+   },
+   "elev_ft": 1381,
+   "elev_m": 421,
+   "runways": [
+    {
+     "ref": "05/23",
+     "largo_m": 1940,
+     "ancho_m": 30,
+     "superficie": "PCN 43/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "05",
+       "lat": 4.162253,
+       "lon": -73.618308,
+       "raw": "040944.11N 0733705.91W",
+       "elev_ft": null,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1940,
+       "ancho_m": 30,
+       "superficie": "PCN 43/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "23",
+       "lat": 4.175861,
+       "lon": -73.607278,
+       "raw": "041033.10N 0733626.20W",
+       "elev_ft": null,
+       "brg_geo": null,
+       "brg_mag": null,
+       "largo_m": 1940,
+       "ancho_m": 30,
+       "superficie": "PCN 43/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1946
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKVV%20-%20VILLAVICENCIO%20-%20VANGUARDIA-es-CO.html"
+  },
+  "SKYP": {
+   "code": "SKYP",
+   "name": "EL YOPAL - EL ALCARAVÁN",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 5.319144,
+    "lon": -72.384228,
+    "raw": "051908.92N 0722303.22W"
+   },
+   "elev_ft": 1025,
+   "elev_m": 312,
+   "runways": [
+    {
+     "ref": "05/23",
+     "largo_m": 2245,
+     "ancho_m": 36,
+     "superficie": "PCN 50/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "05",
+       "lat": 5.311922,
+       "lon": -72.3912,
+       "raw": "051842.92N 0722328.32W",
+       "elev_ft": 1006,
+       "brg_geo": 45,
+       "brg_mag": 53,
+       "largo_m": 2245,
+       "ancho_m": 36,
+       "superficie": "PCN 50/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "23",
+       "lat": 5.326272,
+       "lon": -72.376881,
+       "raw": "051934.58N 0722236.77W",
+       "elev_ft": 1025,
+       "brg_geo": 225,
+       "brg_mag": 233,
+       "largo_m": 2245,
+       "ancho_m": 36,
+       "superficie": "PCN 50/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2249
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKYP%20-%20EL%20YOPAL%20-%20EL%20ALCARAV%C3%81N-es-CO.html"
   }
  }
 }
