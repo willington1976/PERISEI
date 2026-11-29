@@ -112,8 +112,8 @@ input[type=range]{width:100%}
 const AIRPORTS = {
   SKYP: {
     name: 'El Alcaraván (Yopal)',
-    lat: 5.319097, lon: -72.384042,            // ARP según AIP Colombia, AD 2.2 (05°19'08.75"N 072°23'02.55"W)
-    runways: [{ ref: '05/23', a: [5.3119, -72.3912], b: [5.3263, -72.3768] }] // umbrales aproximados (SkyVector/PilotNav); verificar con AIP
+    lat: 5.319144, lon: -72.384228,            // respaldo si falla data/aerodromes.json. ARP según eAIP A 73/26, AD 2.2 (051908.92N 0722303.22W)
+    runways: [{ ref: '05/23', a: [5.311922, -72.3912], b: [5.326272, -72.376881] }] // umbrales según eAIP A 73/26, AD 2.12 (051842.92N 0722328.32W / 051934.58N 0722236.77W)
   }
 };
 const DEM_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
@@ -429,11 +429,18 @@ function addStack() {
 }
 
 /* ---------- Carga de un aeródromo ---------- */
+let aipP = null;                              // data/aerodromes.json (generado por ingestion/aip-a-json.mjs desde el eAIP)
+const loadAIP = () => aipP || (aipP = fetch('data/aerodromes.json').then(r => r.ok ? r.json() : null).catch(() => null));
+const aipRunways = A => (A.runways || []).filter(r => r.ends && r.ends.length === 2 && r.ends.every(e => e.lat != null))
+  .map(r => ({ ref: r.ref, a: [r.ends[0].lat, r.ends[0].lon], b: [r.ends[1].lat, r.ends[1].lon] }));
+
 async function resolveAirport(txt) {
   const t = txt.trim().toUpperCase();
   const coords = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(txt.trim());
   if (coords) return { key: `${(+coords[1]).toFixed(4)},${(+coords[2]).toFixed(4)}`, code: 'PUNTO', name: 'Punto personalizado', lat: +coords[1], lon: +coords[2], runways: [] };
   if (!/^[A-Z]{4}$/.test(t)) throw new Error('Escribe un código OACI de 4 letras o "lat, lon".');
+  const aip = await loadAIP(), A = aip && aip.aerodromes && aip.aerodromes[t];
+  if (A && A.arp) return { key: t, code: t, name: A.name || t, lat: A.arp.lat, lon: A.arp.lon, runways: aipRunways(A), aip: { ciclo: aip.ciclo, estado: A.estado } };
   if (AIRPORTS[t]) return { key: t, code: t, ...AIRPORTS[t] };
   let j;
   try { j = await overpass(`[out:json][timeout:30];nwr["icao"="${t}"];out center 1;`, { nonEmpty: true, label: `Búsqueda de ${t}` }); }
@@ -511,8 +518,11 @@ function applyOSM(rec, which) {
     const osmRw = o.aero.filter(f => f.properties.aeroway === 'runway' && f.geometry.type === 'LineString').map(f => {
       const c = f.geometry.coordinates; return { ref: f.properties.ref || 'RWY', a: [c[0][1], c[0][0]], b: [c[c.length - 1][1], c[c.length - 1][0]] };
     });
-    cur.rwSource = osmRw.length ? 'OSM' : (cur.runways.length ? 'referencia aproximada' : 'sin datos');
-    if (osmRw.length) cur.runways = osmRw;
+    if (cur.aip && cur.runways.length) { /* el AIP manda sobre OSM: se conserva rwSource y las pistas del AIP */ }
+    else {
+      cur.rwSource = osmRw.length ? 'OSM' : (cur.runways.length ? 'referencia aproximada' : 'sin datos');
+      if (osmRw.length) cur.runways = osmRw;
+    }
     rebuildGeometry();
     cur.counts = { vias: o.vias.length, agua: o.aguaLin.length + o.aguaPol.length, pois: o.pois.length, lugares: o.lugares.length };
   } else {
@@ -537,7 +547,7 @@ async function loadAirport(force = false) {
   try {
     const a = await resolveAirport($('code').value);
     const R = Math.min(25, Math.max(2, +$('rad').value || 10));
-    cur = { ...a, R, counts: {}, rwSource: '', runways: (a.runways || []).map(r => ({ ...r })) };
+    cur = { ...a, R, counts: {}, rwSource: (a.aip && a.runways && a.runways.length) ? `AIP ${a.aip.ciclo}${a.aip.estado === 'por_revisar' ? ' (por revisar)' : ''}` : '', runways: (a.runways || []).map(r => ({ ...r })) };
     map.jumpTo({ center: [cur.lon, cur.lat], zoom: Math.max(8, 12.2 - Math.log2(R / 5)), pitch: 55, bearing: 0 });
     ['vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero'].forEach(s => map.getSource(s).setData(FC([])));
     rebuildGeometry(); renderMine(); renderInfo();

@@ -1,0 +1,7 @@
+{
+  "name": "perisei-ingestion",
+  "private": true,
+  "type": "module",
+  "description": "Extrae datos del eAIP de Colombia a data/aerodromes.json",
+  "dependencies": { "cheerio": "^1.0.0" }
+}

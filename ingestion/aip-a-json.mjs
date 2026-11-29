@@ -1,0 +1,198 @@
+#!/usr/bin/env node
+// Extrae del eAIP de Colombia los datos de cada aeródromo (AD 2.2 ARP y elevación, AD 2.12 pistas y umbrales)
+// y los guarda en data/aerodromes.json para PERISEI. Todo queda marcado "por_revisar".
+//
+// Uso (desde la carpeta ingestion, tras `npm install`):
+//   node aip-a-json.mjs                       -> todos los aeródromos del menú (descarga una página por aeródromo, con pausa de 1 s)
+//   node aip-a-json.mjs --solo SKYP,SKMD      -> solo esos (se mezclan con lo que ya haya en el JSON)
+//   node aip-a-json.mjs --dir paginas         -> carpeta donde se guardan/leen las páginas ya descargadas (por defecto ./paginas)
+//   node aip-a-json.mjs --menu menu.html      -> menú ya descargado (si no, se descarga de --base)
+//   node aip-a-json.mjs --base URL            -> carpeta eAIP del ciclo vigente (termina en /eAIP/)
+//   node aip-a-json.mjs --salida ../data/aerodromes.json
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as cheerio from 'cheerio';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const BASE_DEFECTO = 'https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/';
+const UA = 'PERISEI-ingestion/1.0 (+https://github.com/willington1976/PERISEI; uso personal, 1 petición por segundo)';
+
+/* ---------- argumentos ---------- */
+const args = process.argv.slice(2);
+const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
+const BASE = opt('base', BASE_DEFECTO).replace(/\/?$/, '/');
+const DIR = path.resolve(HERE, opt('dir', 'paginas'));
+const MENU = path.resolve(HERE, opt('menu', 'menu.html'));
+const SALIDA = path.resolve(HERE, opt('salida', '../data/aerodromes.json'));
+const SOLO = opt('solo', '') ? opt('solo', '').toUpperCase().split(',').map(s => s.trim()).filter(Boolean) : null;
+
+/* ---------- utilidades ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const norm = s => String(s ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+const COORD = /(\d{2})(\d{2})(\d{2}(?:\.\d+)?)\s*([NS])\s+(\d{3})(\d{2})(\d{2}(?:\.\d+)?)\s*([EW])/;
+function parseCoord(txt) {
+  const m = COORD.exec(norm(txt));
+  if (!m) return null;
+  const lat = (+m[1] + +m[2] / 60 + +m[3] / 3600) * (m[4] === 'S' ? -1 : 1);
+  const lon = (+m[5] + +m[6] / 60 + +m[7] / 3600) * (m[8] === 'W' ? -1 : 1);
+  return { lat: +lat.toFixed(6), lon: +lon.toFixed(6), raw: `${m[1]}${m[2]}${m[3]}${m[4]} ${m[5]}${m[6]}${m[7]}${m[8]}` };
+}
+const RAD = Math.PI / 180;
+function dist(a, b) {
+  const dφ = (b.lat - a.lat) * RAD, dλ = (b.lon - a.lon) * RAD;
+  const h = Math.sin(dφ / 2) ** 2 + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(dλ / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.sqrt(h));
+}
+const enColombia = c => c && c.lat > -5 && c.lat < 14 && c.lon > -82 && c.lon < -66;
+
+async function bajar(url) {
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': UA } });
+      if (r.ok) return await r.text();
+      if (i === 1) throw new Error(`HTTP ${r.status}`);
+    } catch (e) { if (i === 1) throw e; }
+    await sleep(3000);
+  }
+}
+
+/* ---------- menú: código -> nombre de archivo ---------- */
+async function leerMenu() {
+  let txt;
+  if (fs.existsSync(MENU)) txt = fs.readFileSync(MENU, 'utf8');
+  else {
+    console.log(`Descargando menú de ${BASE}menu.html …`);
+    txt = await bajar(BASE + 'menu.html');
+    fs.writeFileSync(MENU, txt);
+  }
+  const mapa = new Map();
+  for (const m of txt.matchAll(/href='(AD 2 (SK[A-Z]{2}) [^']*-es-CO\.html)#/g)) mapa.set(m[2], m[1]);
+  return mapa;
+}
+
+/* ---------- extracción de una página ---------- */
+function seccion(html, code, num, siguiente) {   // HTML entre el título "CODE AD 2.n" y el de la sección siguiente
+  const i = html.indexOf(`${code} AD 2.${num} `);
+  if (i < 0) return null;
+  const j = html.indexOf(`${code} AD 2.${siguiente} `, i + 10);
+  return html.slice(i, j > 0 ? j : i + 200000);
+}
+const filas = ($, raiz) => (raiz || $.root()).find('tr').toArray().map(tr => $(tr).children('td,th').toArray().map(td => norm($(td).text())));
+
+function extraer(html, code, nombreMenu) {
+  const avisos = [];
+  const out = { code, name: nombreMenu || null, estado: 'por_revisar', arp: null, elev_ft: null, elev_m: null, runways: [], avisos };
+  if (!out.name) {
+    const m = new RegExp(`AD 2 ${code} - ([^"<\\n]*?)_CHARTS_TABLE`).exec(html);
+    out.name = m ? norm(m[1]) : code;
+  }
+
+  // AD 2.2: ARP y elevación
+  const s22 = seccion(html, code, 2, 3);
+  if (!s22) avisos.push('No se encontró la sección AD 2.2');
+  else {
+    for (const f of filas(cheerio.load(s22))) {
+      const t = f.join(' ');
+      if (!out.arp && /ARP/i.test(f[1] || '') && /Coordenadas/i.test(f[1] || '')) out.arp = parseCoord(f.slice(2).join(' '));
+      const e = /Elev:\s*(\d+(?:\.\d+)?)\s*FT\s*\((\d+(?:\.\d+)?)\s*M\)/i.exec(t);
+      if (e && out.elev_ft == null) { out.elev_ft = +e[1]; out.elev_m = +e[2]; }
+    }
+    if (!out.arp) avisos.push('AD 2.2: no se pudo leer el ARP');
+  }
+
+  // AD 2.12: umbrales
+  const s212 = seccion(html, code, 12, 13);
+  const extremos = [];
+  if (!s212) avisos.push('No se encontró la sección AD 2.12');
+  else {
+    const $ = cheerio.load(s212);
+    // solo la tabla de umbrales (la sección trae otra con pendientes/franja/RESA que también empieza con "05", "23")
+    const tabla = $('table').filter((_, t) => /THR COORD/.test($(t).text()) && !$(t).find('table').length).first();
+    if (!tabla.length) avisos.push('AD 2.12: no se encontró la tabla con "THR COORD"');
+    for (const f of filas($, tabla)) {
+      if (!/^\d{2}[LRC]?$/.test(f[0] || '')) continue;
+      const geoMag = /(\d{3}(?:\.\d+)?)\s*\/\s*(\d{3}(?:\.\d+)?)/.exec(f[1] || '');
+      const dim = /(\d+)\s*x\s*(\d+)/i.exec(f[2] || '');
+      const thr = parseCoord(f[4] || '');
+      const elev = /THR\s+(\d+(?:\.\d+)?)\s*FT/i.exec(f[5] || '');
+      if (!thr) avisos.push(`AD 2.12: pista ${f[0]} sin coordenadas de umbral legibles ("${f[4] || ''}")`);
+      extremos.push({
+        id: f[0], ...(thr ? { lat: thr.lat, lon: thr.lon, raw: thr.raw } : {}),
+        elev_ft: elev ? +elev[1] : null,
+        brg_geo: geoMag ? +geoMag[1] : null, brg_mag: geoMag ? +geoMag[2] : null,
+        largo_m: dim ? +dim[1] : null, ancho_m: dim ? +dim[2] : null,
+        superficie: f[3] || ''
+      });
+    }
+    if (!extremos.length) avisos.push('AD 2.12: no se encontraron filas de pista');
+  }
+
+  // emparejar cabeceras recíprocas (05 <-> 23, 09L <-> 27R, ...)
+  const recip = id => { const n = +id.slice(0, 2), l = id.slice(2); const r = ((n + 18 - 1) % 36) + 1; return String(r).padStart(2, '0') + ({ L: 'R', R: 'L', C: 'C', '': '' }[l]); };
+  const usados = new Set();
+  for (const e of extremos) {
+    if (usados.has(e.id)) continue;
+    const par = extremos.find(x => x !== e && !usados.has(x.id) && x.id === recip(e.id));
+    usados.add(e.id);
+    if (!par) { avisos.push(`AD 2.12: la cabecera ${e.id} no tiene recíproca en la tabla`); out.runways.push({ ref: e.id, ends: [e], largo_m: e.largo_m, ancho_m: e.ancho_m }); continue; }
+    usados.add(par.id);
+    const ends = [e, par].sort((a, b) => parseInt(a.id) - parseInt(b.id));
+    const rw = { ref: `${ends[0].id}/${ends[1].id}`, largo_m: e.largo_m, ancho_m: e.ancho_m, superficie: e.superficie, ends };
+    if (ends[0].lat != null && ends[1].lat != null) {
+      rw.dist_umbrales_m = Math.round(dist(ends[0], ends[1]));
+      if (e.largo_m && Math.abs(rw.dist_umbrales_m - e.largo_m) / e.largo_m > 0.1)
+        avisos.push(`Pista ${rw.ref}: distancia entre umbrales ${rw.dist_umbrales_m} m vs largo declarado ${e.largo_m} m (¿umbral desplazado o dato dudoso?)`);
+    }
+    out.runways.push(rw);
+  }
+
+  // verificaciones de coherencia
+  for (const c of [out.arp, ...out.runways.flatMap(r => r.ends)]) if (c && c.lat != null && !enColombia(c)) avisos.push(`Coordenada fuera de Colombia: ${c.raw}`);
+  if (out.arp && out.runways[0]?.ends[0]?.lat != null && out.runways[0].ends[1]?.lat != null) {
+    const a = out.runways[0].ends[0], b = out.runways[0].ends[1], mid = { lat: (a.lat + b.lat) / 2, lon: (a.lon + b.lon) / 2 };
+    const d = Math.round(dist(out.arp, mid));
+    if (d > 3000) avisos.push(`El ARP está a ${d} m del centro de la pista (revisar)`);
+  }
+  return out;
+}
+
+/* ---------- principal ---------- */
+function ciclo() {
+  const m = /A\s?(\d+)-(\d+)_(\d{4})_(\d{2})_(\d{2})/.exec(decodeURIComponent(BASE));
+  return m ? `A ${m[1]}/${m[2]} (${m[3]}-${m[4]}-${m[5]})` : 'desconocido';
+}
+
+fs.mkdirSync(DIR, { recursive: true });
+fs.mkdirSync(path.dirname(SALIDA), { recursive: true });
+const menu = await leerMenu();
+let codigos = SOLO || [...menu.keys()].sort();
+if (SOLO) for (const c of SOLO) if (!menu.has(c) && !fs.existsSync(path.join(DIR, c + '.html'))) { console.error(`✗ ${c}: no está en el menú ni hay página local`); }
+console.log(`Ciclo ${ciclo()} · ${codigos.length} aeródromo(s)`);
+
+const previo = fs.existsSync(SALIDA) && SOLO ? JSON.parse(fs.readFileSync(SALIDA, 'utf8')) : null;
+const resultado = { ciclo: ciclo(), fuente: BASE, generado: new Date().toISOString().slice(0, 10), nota: 'Extraído automáticamente del eAIP. Todo está por_revisar: compare con el AIP antes de usarlo operativamente.', aerodromes: { ...(previo?.aerodromes || {}) } };
+
+let ok = 0, conAvisos = 0, fallos = 0;
+for (const c of codigos) {
+  const archivo = path.join(DIR, c + '.html');
+  try {
+    let html;
+    if (fs.existsSync(archivo)) html = fs.readFileSync(archivo, 'utf8');
+    else {
+      if (!menu.has(c)) { fallos++; continue; }
+      html = await bajar(BASE + encodeURI(menu.get(c)));
+      fs.writeFileSync(archivo, html);
+      await sleep(1000);
+    }
+    const nombre = menu.has(c) ? menu.get(c).replace(/^AD 2 [A-Z]{4} - /, '').replace(/-es-CO\.html$/, '') : null;
+    const d = extraer(html, c, nombre);
+    d.fuente = menu.has(c) ? BASE + encodeURI(menu.get(c)) : BASE;
+    resultado.aerodromes[c] = d;
+    ok++; if (d.avisos.length) conAvisos++;
+    const rw = d.runways.map(r => r.ref).join(', ') || 'sin pistas';
+    console.log(`${d.avisos.length ? '⚠' : '✓'} ${c} ${d.name} · ARP ${d.arp ? 'ok' : 'FALTA'} · pistas: ${rw}${d.avisos.length ? '\n     - ' + d.avisos.join('\n     - ') : ''}`);
+  } catch (e) { fallos++; console.error(`✗ ${c}: ${e.message}`); }
+}
+fs.writeFileSync(SALIDA, JSON.stringify(resultado, null, 1) + '\n');
+console.log(`\nListo: ${ok} procesados (${conAvisos} con avisos), ${fallos} fallos → ${SALIDA}`);

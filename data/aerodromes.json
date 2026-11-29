@@ -1,0 +1,106 @@
+{
+ "ciclo": "A 73/26 (2026-10-01)",
+ "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/",
+ "generado": "2026-11-29",
+ "nota": "Extraído automáticamente del eAIP. Todo está por_revisar: compare con el AIP antes de usarlo operativamente.",
+ "aerodromes": {
+  "SKYP": {
+   "code": "SKYP",
+   "name": "EL YOPAL - EL ALCARAVÁN",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 5.319144,
+    "lon": -72.384228,
+    "raw": "051908.92N 0722303.22W"
+   },
+   "elev_ft": 1025,
+   "elev_m": 312,
+   "runways": [
+    {
+     "ref": "05/23",
+     "largo_m": 2245,
+     "ancho_m": 36,
+     "superficie": "PCN 50/F/B/X/T Asfalto / Asphalt SWY: No",
+     "ends": [
+      {
+       "id": "05",
+       "lat": 5.311922,
+       "lon": -72.3912,
+       "raw": "051842.92N 0722328.32W",
+       "elev_ft": 1006,
+       "brg_geo": 45,
+       "brg_mag": 53,
+       "largo_m": 2245,
+       "ancho_m": 36,
+       "superficie": "PCN 50/F/B/X/T Asfalto / Asphalt SWY: No"
+      },
+      {
+       "id": "23",
+       "lat": 5.326272,
+       "lon": -72.376881,
+       "raw": "051934.58N 0722236.77W",
+       "elev_ft": 1025,
+       "brg_geo": 225,
+       "brg_mag": 233,
+       "largo_m": 2245,
+       "ancho_m": 36,
+       "superficie": "PCN 50/F/B/X/T Asfalto / Asphalt SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 2249
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/"
+  },
+  "SKMD": {
+   "code": "SKMD",
+   "name": "MEDELLÍN - OLAYA HERRERA",
+   "estado": "por_revisar",
+   "arp": {
+    "lat": 6.220478,
+    "lon": -75.590428,
+    "raw": "061313.72N 0753525.54W"
+   },
+   "elev_ft": 4922,
+   "elev_m": 1500,
+   "runways": [
+    {
+     "ref": "02/20",
+     "largo_m": 1800,
+     "ancho_m": 35,
+     "superficie": "PCN 54/F/C/X/T No SWY: No",
+     "ends": [
+      {
+       "id": "02",
+       "lat": 6.212483,
+       "lon": -75.591939,
+       "raw": "061244.94N 0753530.98W",
+       "elev_ft": 4921,
+       "brg_geo": 10,
+       "brg_mag": 18,
+       "largo_m": 1800,
+       "ancho_m": 35,
+       "superficie": "PCN 54/F/C/X/T No SWY: No"
+      },
+      {
+       "id": "20",
+       "lat": 6.228472,
+       "lon": -75.588914,
+       "raw": "061342.50N 0753520.09W",
+       "elev_ft": 4888,
+       "brg_geo": 190,
+       "brg_mag": 198,
+       "largo_m": 1800,
+       "ancho_m": 35,
+       "superficie": "PCN 54/F/C/X/T No SWY: No"
+      }
+     ],
+     "dist_umbrales_m": 1809
+    }
+   ],
+   "avisos": [],
+   "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/"
+  }
+ }
+}

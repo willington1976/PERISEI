@@ -3,7 +3,7 @@
 Plataforma de análisis geográfico aeroportuario para bomberos SEI (UAEAC, Colombia). Proyecto independiente: no está ligado a ARFF Station Manager ni a otros repos.
 
 ## Stack
-HTML único (`index.html`) + `sw.js`, sin build, más una Vercel Function `api/overpass.js` (proxy a Overpass) con `vercel.json`. MapLibre GL JS 5.24.1 (unpkg), DEM Terrarium (AWS), OSM vía Overpass, imagen Esri. Despliegue previsto: Vercel estático.
+HTML único (`index.html`) + `sw.js`, sin build, más una Vercel Function `api/overpass.js` (proxy a Overpass) con `vercel.json`, más `data/aerodromes.json` (datos del eAIP) generado por `ingestion/aip-a-json.mjs` (Node + cheerio, se corre en el PC, no en el despliegue). MapLibre GL JS 5.24.1 (unpkg), DEM Terrarium (AWS), OSM vía Overpass, imagen Esri. Despliegue previsto: Vercel estático.
 
 ## Reglas de trabajo
 - Español. Entregar archivos completos, cambios quirúrgicos que no rompan lo que funciona.
@@ -19,8 +19,11 @@ Implementado 2026-11-29 (SKYP verificado; SKMD pendiente):
 
 Hallazgo 2026-11-29 (consola, origen persei-ten.vercel.app): overpass-api.de responde 406 y overpass.openstreetmap.fr 403 a peticiones del navegador (sin CORS en el error, se ve como "Failed to fetch"). Causa: Overpass endureció reglas en abril 2026 y exige User-Agent descriptivo, que el navegador no puede fijar. Medido 2026-11-29: desde Vercel overpass-api.de y private.coffee dan timeout incluso con consulta mínima; kumi no responde desde el navegador. Cambio: primer espejo = https://overpass.osm.lat/api/interpreter (AC3 Colombia, según wiki OSM: solo Colombia, 20 consultas paralelas, actualización diaria), luego proxy `api/overpass.js` (User-Agent) y espejos globales; kumi y openstreetmap.fr eliminados; sin reintento inmediato (wiki pide esperar 30 s tras 406/429). El proxy `api/overpass.js` queda como respaldo (no verificado que funcione: overpass-api.de y private.coffee daban timeout desde Vercel).
 
+Implementado 2026-11-29: datos del AIP. `ingestion/aip-a-json.mjs` lee del eAIP (A 73/26, 2026-10-01) las páginas HTML por aeródromo (46 en el menú; una página trae todo AD 2.x) y extrae AD 2.2 (ARP, elevación) y AD 2.12 (umbrales, rumbos, dimensiones) → `data/aerodromes.json`, todo `por_revisar`. PERISEI usa el AIP con prioridad sobre OSM (panel: "Pista: AIP A 73/26 … (por revisar)"). Probado el extractor con las páginas reales de SKYP y SKMD (0 avisos; distancia entre umbrales 2249 m vs 2245 declarados en SKYP). Solo SKYP y SKMD están en el JSON; faltan los otros 44 (correr el script sin --solo). ARP de SKYP corregido a la coordenada del AIP (antes difería ~20 m). SIN probar en el navegador.
+Dato: el eAIP no permite acceso automatizado desde las herramientas de Claude (robots.txt); el script se corre en el PC del usuario con 1 petición/s.
+
 ## Pendiente (en orden)
 1. Probar SKMD y otro aeropuerto fuera de Colombia si aplica (osm.lat solo cubre Colombia; el resto cae a los espejos globales).
 2. Evaluar ruido de pendiente (DEM 30 m) en el llano; suavizar si hace falta.
-3. Calles más finas/translúcidas; umbrales de pista de SKYP desde el AIP (hoy aproximados).
+3. Correr ingestion para los 46 aeródromos y revisar avisos; elegir suavizado de pendiente por defecto (70/110/150 m); verificar calles finas.
 4. Ideas: isócronas desde la estación, malla de dron, puntos compartidos con roles, manifest PWA, procesar los ~36 aeropuertos.

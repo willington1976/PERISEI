@@ -2,9 +2,9 @@
 // Los navegadores no pueden fijar User-Agent y overpass-api.de responde 406 a clientes que no se identifican.
 // Aquí se añade un User-Agent descriptivo, se prueba cada espejo y se devuelve el JSON tal cual.
 const UPSTREAMS = [
+  'https://overpass.osm.lat/api/interpreter',
   'https://overpass-api.de/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter'
+  'https://overpass.private.coffee/api/interpreter'
 ];
 const UA = 'PERISEI/1.0 (+https://github.com/willington1976/PERISEI)';
 const BUDGET_MS = 55000, PER_TRY_MS = 28000;
