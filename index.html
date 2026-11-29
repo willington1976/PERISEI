@@ -31,6 +31,11 @@ input[type=range]{width:100%}
 .info b{color:var(--tx)}.mut{color:var(--mut)}
 #status{margin-top:8px;font-size:12px;color:var(--mut);min-height:18px}
 #status.err{color:#ff7b7b}#status.ok{color:#6ee7a0}
+.loc{width:30px;height:30px;border:3px solid #ff2d55;border-radius:50%;background:rgba(255,45,85,.18);box-shadow:0 0 0 2px #fff,0 0 8px #000;position:relative}
+.loc::before,.loc::after{content:'';position:absolute;background:#ff2d55;box-shadow:0 0 0 1px #fff}
+.loc::before{left:50%;top:-10px;bottom:-10px;width:3px;margin-left:-1.5px}.loc::after{top:50%;left:-10px;right:-10px;height:3px;margin-top:-1.5px}
+#locres{font-size:12px;line-height:1.5}#locres code{display:block;font:11.5px ui-monospace,Consolas,monospace;color:#d7e3f2;white-space:pre-wrap}
+#locres .lnote{color:#e8c27a;margin:3px 0}#locres .lerr{color:#ff7b7b}#locres .row button{padding:4px 8px}
 .warn{margin-top:10px;font-size:11.5px;color:#e8c27a;border:1px solid #5a4720;border-radius:8px;padding:8px;background:#2a2112}
 .pp{font-size:12.5px;line-height:1.5;min-width:210px;color:#111}
 .pp select,.pp input{background:#fff;color:#111;border:1px solid #bbb;margin:3px 0;padding:4px 6px}
@@ -47,7 +52,19 @@ input[type=range]{width:100%}
 #alert{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:10;max-width:min(560px,calc(100% - 24px));background:#3a1616;color:#ffd6d6;border:1px solid #a33;border-radius:8px;padding:10px 34px 10px 12px;font-size:12.5px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 #alert[hidden]{display:none}
 #alert button{position:absolute;right:6px;top:6px;background:none;border:0;color:#ffd6d6;font-size:16px;line-height:1;padding:2px 6px}
-@media(max-width:700px){#panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:46vh;border-radius:12px 12px 0 0}}
+@media(max-width:700px){
+#panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:44vh;max-height:44dvh;border-radius:14px 14px 0 0;padding:0 12px calc(12px + env(safe-area-inset-bottom));transition:max-height .2s}
+#panel.max{max-height:86vh;max-height:86dvh}
+#panel.min{max-height:none}#panel.min>*:not(.grab):not(.srch):not(#status){display:none}
+.grab{display:block}
+input[type=text],input[type=number],select{font-size:16px;padding:9px 10px}
+button{min-height:40px;padding:8px 12px}
+label.ck{margin:9px 0}summary{padding:6px 0}
+.lbl{font-size:10px}.arptag{font-size:11px}
+.pinleg{margin-left:0}
+}
+.grab{display:none;position:sticky;top:0;z-index:2;width:100%;height:30px;margin:0 0 4px;padding:0;border:0;background:var(--panel);border-radius:14px 14px 0 0}
+.grab::before{content:'';display:block;width:44px;height:5px;border-radius:3px;background:#5c6e85;margin:0 auto}
 </style>
 </head>
 <body>
@@ -55,15 +72,23 @@ input[type=range]{width:100%}
 <div id="alert" role="alert" hidden><span id="alertmsg"></span><button id="alertx" aria-label="Cerrar aviso">×</button></div>
 
 <aside id="panel">
+  <button id="grab" class="grab" aria-label="Subir o bajar el panel" title="Subir o bajar el panel"></button>
   <h1>PERISEI</h1>
   <p class="sub">Perímetro de Operaciones del Servicio de Extinción de Incendios · análisis geográfico aeroportuario</p>
 
-  <div class="row">
+  <div class="row srch">
     <input id="code" class="grow" type="text" value="SKYP" placeholder="Código OACI (SKYP) o lat, lon" aria-label="Código OACI o coordenadas">
     <input id="rad" type="number" min="2" max="25" step="1" value="10" style="width:64px" aria-label="Radio en km" title="Radio (km)">
     <button id="go" class="pri">Cargar</button>
   </div>
   <div id="info" class="info mut">Sin aeródromo cargado.</div>
+
+  <details open>
+    <summary>Ubicar coordenada</summary>
+    <div class="row"><input id="loctxt" class="grow" type="text" autocomplete="off" spellcheck="false" placeholder="Coordenada de la baliza o la torre" aria-label="Coordenada a ubicar"><button id="locgo" class="pri">Ubicar</button></div>
+    <div class="mut" style="font-size:11px">Acepta decimal, grados-min-seg, grados y minutos decimales y formato AIP (051908N 0722303W). Hemisferio con N, S, E, W (O = oeste) o con signo.</div>
+    <div id="locres" class="info" hidden></div>
+  </details>
 
   <details open>
     <summary>Relieve</summary>
@@ -461,7 +486,7 @@ function addStack() {
   map.addSource('sat', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagen: Esri, Maxar, Earthstar Geographics' });
   map.addSource('osmr', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '© OpenStreetMap contributors' });
   map.addSource('slopesrc', slopeSrcDef());
-  for (const id of ['rings', 'axes', 'ticks', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'mine']) map.addSource(id, { type: 'geojson', data: FC([]) });
+  for (const id of ['rings', 'axes', 'ticks', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'mine', 'locline']) map.addSource(id, { type: 'geojson', data: FC([]) });
 
   map.addLayer({ id: 'base-sat', type: 'raster', source: 'sat' });
   map.addLayer({ id: 'base-osm', type: 'raster', source: 'osmr', layout: { visibility: 'none' } });
@@ -481,10 +506,12 @@ function addStack() {
   map.addLayer({ id: 'ticks', type: 'circle', source: 'ticks', paint: { 'circle-radius': 3, 'circle-color': '#ff6a00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } });
   for (const [k, d] of Object.entries(PINS)) if (!map.hasImage('pin-' + k)) map.addImage('pin-' + k, pinImage(d), { pixelRatio: 2 });
   map.addLayer({ id: 'pois', type: 'symbol', source: 'pois', layout: {
-    'icon-image': ['concat', 'pin-', ['get', 'kind']], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
+    'icon-image': ['concat', 'pin-', ['get', 'kind']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 13, 0.75, 16, 1], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
   map.addLayer({ id: 'mine', type: 'circle', source: 'mine', paint: {
     'circle-radius': 7, 'circle-stroke-color': '#111', 'circle-stroke-width': 2,
     'circle-color': ['match', ['get', 'tipo'], ...Object.entries(PT_TYPES).flat(), '#e5e7eb'] } });
+
+  map.addLayer({ id: 'locline', type: 'line', source: 'locline', paint: { 'line-color': '#ff2d55', 'line-width': 2, 'line-dasharray': [2, 2] } });
 
   map.setTerrain({ source: 'dem', exaggeration: +$('exag').value });
 }
@@ -496,6 +523,11 @@ const aipRunways = A => (A.runways || []).filter(r => r.ends && r.ends.length ==
   .map(r => ({ ref: r.ref,   // si hay umbral desplazado se dibuja la pista física (r.fisica), no solo entre umbrales
     a: r.fisica ? [r.fisica.a.lat, r.fisica.a.lon] : [r.ends[0].lat, r.ends[0].lon],
     b: r.fisica ? [r.fisica.b.lat, r.fisica.b.lon] : [r.ends[1].lat, r.ends[1].lon] }));
+const aipMagVar = A => {                      // variación magnética (° al W positiva) = rumbo magnético − rumbo geográfico declarados en AD 2.12; ±1° por redondeo del AIP
+  const d = [];
+  for (const r of A.runways || []) for (const e of r.ends || []) if (e.brg_geo != null && e.brg_mag != null) d.push(((e.brg_mag - e.brg_geo + 540) % 360) - 180);
+  return d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) : null;
+};
 const aipNota = A => (A.runways || []).filter(r => r.desplazado && r.desplazado.length)
   .map(r => `umbral desplazado ${r.desplazado.map(d => `${d.cabecera} ${d.m} m`).join(', ')}`).join('; ');
 
@@ -505,7 +537,7 @@ async function resolveAirport(txt) {
   if (coords) return { key: `${(+coords[1]).toFixed(4)},${(+coords[2]).toFixed(4)}`, code: 'PUNTO', name: 'Punto personalizado', lat: +coords[1], lon: +coords[2], runways: [] };
   if (!/^[A-Z]{4}$/.test(t)) throw new Error('Escribe un código OACI de 4 letras o "lat, lon".');
   const aip = await loadAIP(), A = aip && aip.aerodromes && aip.aerodromes[t];
-  if (A && A.arp) return { key: t, code: t, name: A.name || t, lat: A.arp.lat, lon: A.arp.lon, runways: aipRunways(A), aip: { ciclo: aip.ciclo, estado: A.estado, nota: aipNota(A) } };
+  if (A && A.arp) return { key: t, code: t, name: A.name || t, lat: A.arp.lat, lon: A.arp.lon, runways: aipRunways(A), magvar: aipMagVar(A), aip: { ciclo: aip.ciclo, estado: A.estado, nota: aipNota(A) } };
   if (AIRPORTS[t]) return { key: t, code: t, ...AIRPORTS[t] };
   let j;
   try { j = await overpass(`[out:json][timeout:30];nwr["icao"="${t}"];out center 1;`, { nonEmpty: true, label: `Búsqueda de ${t}` }); }
@@ -573,7 +605,7 @@ function applyOSM(rec, which) {
   const o = classify(rec.data);
   if (which === 'base') {
     map.getSource('vias').setData(FC(o.vias)); map.getSource('aguaLin').setData(FC(o.aguaLin)); map.getSource('aguaPol').setData(FC(o.aguaPol));
-    map.getSource('pois').setData(FC(o.pois)); map.getSource('aero').setData(FC(o.aero));
+    map.getSource('pois').setData(FC(o.pois)); map.getSource('aero').setData(FC(o.aero)); cur.pois = o.pois;
     placeMarkers.forEach(m => m.remove()); placeMarkers = [];
     o.lugares.filter(f => f.properties.name).forEach(f => {
       const el = Object.assign(document.createElement('div'), { className: 'lbl', textContent: f.properties.name });
@@ -588,7 +620,7 @@ function applyOSM(rec, which) {
       cur.rwSource = osmRw.length ? 'OSM' : (cur.runways.length ? 'referencia aproximada' : 'sin datos');
       if (osmRw.length) cur.runways = osmRw;
     }
-    rebuildGeometry();
+    rebuildGeometry(); if (loc) renderLoc();
     cur.counts = { vias: o.vias.length, agua: o.aguaLin.length + o.aguaPol.length, pois: o.pois.length, lugares: o.lugares.length };
   } else {
     map.getSource('calles').setData(FC(o.calles)); cur.counts.calles = o.calles.length;
@@ -608,14 +640,15 @@ async function loadAirport(force = false) {
   if (loading) return;
   loading = true;
   const btn = $('go'); btn.disabled = true; $('refresh').disabled = true;
+  if (isMobile()) sheet('min');
   hideAlert();
   try {
     const a = await resolveAirport($('code').value);
     const R = Math.min(25, Math.max(2, +$('rad').value || 10));
     cur = { ...a, R, counts: {}, rwSource: (a.aip && a.runways && a.runways.length) ? `AIP ${a.aip.ciclo}${a.aip.estado === 'por_revisar' ? ' (por revisar)' : ''}${a.aip.nota ? ' · ' + a.aip.nota : ''}` : '', runways: (a.runways || []).map(r => ({ ...r })) };
-    map.jumpTo({ center: [cur.lon, cur.lat], zoom: Math.max(8, 12.2 - Math.log2(R / 5)), pitch: 55, bearing: 0 });
+    map.jumpTo({ center: [cur.lon, cur.lat], zoom: Math.max(8, 12.2 - Math.log2(R / 5)), pitch: 55, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     ['vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero'].forEach(s => map.getSource(s).setData(FC([])));
-    rebuildGeometry(); renderMine(); renderInfo();
+    rebuildGeometry(); renderMine(); renderInfo(); if (loc) renderLoc();
     sampleDEM(cur.lat, cur.lon).then(s => { if (s && cur) { cur.elev = s.elev; renderInfo(); } });
     setStatus('Descargando datos de OpenStreetMap…');
     const rec = await getOSM('base', force);
@@ -645,6 +678,236 @@ const ptKey = () => `puntos:${cur.key}`;
 const getPts = () => { try { return JSON.parse(localStorage.getItem(ptKey()) || '[]'); } catch { return []; } };
 const setPts = a => { try { localStorage.setItem(ptKey(), JSON.stringify(a)); } catch { setStatus('No se pudo guardar en este navegador.', 'err'); } renderMine(); };
 function renderMine() { map.getSource('mine').setData(FC(getPts())); }
+
+/* ---------- Panel en móvil: asa para plegar / desplegar ---------- */
+const isMobile = () => matchMedia('(max-width:700px)').matches;
+function sheet(state) {                       // 'min' | 'mid' | 'max'
+  const p = $('panel'); p.classList.toggle('min', state === 'min'); p.classList.toggle('max', state === 'max');
+  setTimeout(() => map && map.resize(), 230);
+}
+const sheetState = () => $('panel').classList.contains('min') ? 'min' : $('panel').classList.contains('max') ? 'max' : 'mid';
+const sheetPad = () => isMobile() ? { bottom: Math.round($('panel').getBoundingClientRect().height) + 10, top: 10, left: 10, right: 10 } : { top: 10, bottom: 10, left: 350, right: 10 };
+
+/* ---------- Ubicar coordenada (baliza ELT / torre de control) ---------- */
+/*PURE-START*/
+const HEM = { N: ['lat', 1], S: ['lat', -1], E: ['lon', 1], W: ['lon', -1] };
+function tokenizeCoord(raw) {
+  let s = String(raw || '').toUpperCase().replace(/[−–—]/g, '-');
+  s = s.replace(/\b(LATITUDE|LATITUD|LAT|LONGITUDE|LONGITUD|LONG|LON|LNG|COORDENADAS|COORDENADA|COORD)\b\.?:?/g, ' ')
+    .replace(/\b(NORTE|NORTH)\b/g, ' N ').replace(/\b(SUR|SOUTH)\b/g, ' S ')
+    .replace(/\b(ESTE|EAST)\b/g, ' E ').replace(/\b(OESTE|WEST)\b/g, ' W ')
+    .replace(/(?<![A-Z])O(?![A-Z])/g, ' W ');
+  if (!s.includes('.')) {                                   // coma decimal: "5,3191 -72,3842"
+    const n = (s.match(/(?<=\d),(?=\d)/g) || []).length;
+    if (n >= 2 || (n === 1 && s.includes(';'))) s = s.replace(/(?<=\d),(?=\d)/g, '.');
+  }
+  s = s.replace(/[;,|\/]/g, ' ; ');
+  if (/[NSEW]/.test(s)) s = s.replace(/(?<=\d)-(?=\d)/g, ' ');   // 72-23-28W
+  s = s.replace(/[°º˚'′’‘´`"″”“]/g, ' ');
+  const toks = [], bad = [], re = /([+-]?\d+(?:\.\d+)?)|([NSEW])|(;)|(\s+)|(.)/g;
+  let m;
+  while ((m = re.exec(s))) {
+    if (m[1] != null) toks.push({ t: 'n', raw: m[1] });
+    else if (m[2]) toks.push({ t: 'h', v: m[2] });
+    else if (m[3]) toks.push({ t: 's' });
+    else if (m[5]) bad.push(m[5]);
+  }
+  if (bad.length) throw new Error(`No entiendo «${bad.join('')}» en la coordenada.`);
+  return toks;
+}
+function coordUnits(nums, axis) {
+  const raws = nums.map(t => t.raw);
+  if (raws.slice(1).some(r => /^[+-]/.test(r))) throw new Error(`Signo en medio de una coordenada («${raws.join(' ')}»).`);
+  const neg = raws[0].startsWith('-'), body = raws.map(r => r.replace(/^[+-]/, '')), frac = b => b.includes('.');
+  let d, m = 0, sec = 0, fmt;
+  if (body.length === 1) {
+    const [ip, fp] = body[0].split('.'), L = ip.length;
+    if (L <= 3) { d = +body[0]; fmt = 'grados decimales'; }
+    else {
+      const sp = { lat: { 4: [2, 2], 5: [1, 2, 2], 6: [2, 2, 2] }, lon: { 5: [3, 2], 6: [2, 2, 2], 7: [3, 2, 2] } }[axis][L];
+      if (!sp) throw new Error(`«${body[0]}» no corresponde a un formato compacto de ${axis === 'lat' ? 'latitud (GGMM, GGMMSS)' : 'longitud (GGGMM, GGGMMSS)'}.`);
+      let p = 0;
+      const u = sp.map(n => { const x = ip.slice(p, p + n); p += n; return x; });
+      u[u.length - 1] += fp ? '.' + fp : '';
+      d = +u[0]; m = +(u[1] || 0); sec = +(u[2] || 0);
+      fmt = sp.length === 2 ? 'compacto AIP (grados y minutos)' : 'compacto AIP (grados, min y seg)';
+    }
+  } else if (body.length === 2) {
+    if (frac(body[0])) throw new Error(`Grados con decimales seguidos de minutos («${body.join(' ')}»).`);
+    d = +body[0]; m = +body[1]; fmt = 'grados y minutos decimales';
+  } else {
+    if (frac(body[0]) || frac(body[1])) throw new Error(`Grados o minutos con decimales antes de los segundos («${body.join(' ')}»).`);
+    d = +body[0]; m = +body[1]; sec = +body[2]; fmt = 'grados, minutos y segundos';
+  }
+  if (m >= 60 || sec >= 60) throw new Error(`Minutos o segundos mayores o iguales a 60 («${body.join(' ')}»).`);
+  return { abs: d + m / 60 + sec / 3600, neg, fmt };
+}
+function parseCoord(raw, ref) {                              // ref {lat, lon}: hemisferio por defecto (aeródromo cargado); sin ref: Colombia (N, W)
+  const toks = tokenizeCoord(raw), clean = toks.filter(t => t.t !== 's'), seps = toks.length - clean.length;
+  const nn = clean.filter(t => t.t === 'n').length;
+  if (!nn) throw new Error('No hay números en la coordenada.');
+  if (seps > 1) throw new Error('Hay más de una coma o punto y coma. Deje una sola entre latitud y longitud.');
+  let g;
+  if (seps === 1) { const i = toks.findIndex(t => t.t === 's'); g = [toks.slice(0, i), toks.slice(i + 1)]; }
+  else {
+    const hs = clean.map((t, i) => t.t === 'h' ? i : -1).filter(i => i >= 0);
+    if (hs.length > 2) throw new Error('Hay más de dos letras de hemisferio (N, S, E, W).');
+    if (hs.length === 2) g = hs[0] === 0 ? [clean.slice(0, hs[1]), clean.slice(hs[1])] : [clean.slice(0, hs[0] + 1), clean.slice(hs[0] + 1)];
+    else {
+      if (nn % 2 || nn > 6) throw new Error(`No pude separar latitud de longitud (hay ${nn} número${nn === 1 ? '' : 's'}). Escriba una coma entre las dos.`);
+      let cut = clean.indexOf(clean.filter(t => t.t === 'n')[nn / 2 - 1]) + 1;
+      if (hs.length === 1 && hs[0] === cut && cut !== 0) cut++;
+      g = [clean.slice(0, cut), clean.slice(cut)];
+    }
+  }
+  if (g.some(x => !x.some(t => t.t === 'n'))) throw new Error('Falta la latitud o la longitud.');
+  const info = g.map(x => ({ nums: x.filter(t => t.t === 'n'), hems: x.filter(t => t.t === 'h').map(t => t.v) }));
+  if (info.some(i => i.hems.length > 1 || i.nums.length > 3)) throw new Error('No pude separar latitud de longitud. Escriba una coma entre las dos.');
+  const noHem = info.every(i => !i.hems.length), signedPair = noHem && info.some(i => i.nums.some(t => /^[+-]/.test(t.raw)));
+  const build = axes => {
+    const out = { notes: [], fmt: {} }, assumed = [];
+    info.forEach((inf, i) => {
+      const axis = axes[i], u = coordUnits(inf.nums, axis), hem = inf.hems[0], name = axis === 'lat' ? 'latitud' : 'longitud';
+      let sign;
+      if (hem) {
+        if (HEM[hem][0] !== axis) throw new Error(`La letra ${hem} no corresponde a la ${name}.`);
+        if (u.neg && HEM[hem][1] > 0) throw new Error(`Signo negativo junto a ${hem}: es contradictorio.`);
+        sign = HEM[hem][1];
+      } else if (u.neg) sign = -1;
+      else if (signedPair) sign = 1;                         // par con signos ("-33.85, 151.2"): sin signo = positivo
+      else {
+        const r = ref ? (axis === 'lat' ? ref.lat : ref.lon) : (axis === 'lat' ? 1 : -1);
+        sign = r < 0 ? -1 : 1;
+        assumed.push(`${name} ${hemOf(sign, axis)}`);
+      }
+      if (u.abs > (axis === 'lat' ? 90 : 180)) throw new Error(`La ${name} ${u.abs.toFixed(4)}° está fuera de rango.`);
+      out[axis] = sign * u.abs; out.fmt[axis] = u.fmt;
+    });
+    if (assumed.length) out.notes.push(`Sin hemisferio: se asumió ${assumed.join(' y ')} (${ref ? 'igual que el aeródromo cargado' : 'Colombia'}). Confirme con quien la transmitió.`);
+    return out;
+  };
+  const dup = (a0, a1) => a0 === a1;
+  let ax = info.map(i => i.hems[0] ? HEM[i.hems[0]][0] : null);
+  if (ax[0] && !ax[1]) ax[1] = ax[0] === 'lat' ? 'lon' : 'lat';
+  else if (ax[1] && !ax[0]) ax[0] = ax[1] === 'lat' ? 'lon' : 'lat';
+  else if (!ax[0] && !ax[1]) ax = ['lat', 'lon'];
+  if (dup(ax[0], ax[1])) throw new Error(`Las dos partes son ${ax[0] === 'lat' ? 'latitud (N/S)' : 'longitud (E/W)'}. Revise las letras N, S, E, W.`);
+  try { return build(ax); }
+  catch (e) {
+    if (noHem) { try { const r = build(['lon', 'lat']); r.notes.unshift('El primer valor no cabe como latitud: se leyó como longitud y el segundo como latitud.'); return r; } catch { /* se informa el error original */ } }
+    throw e;
+  }
+}
+const pad = (n, w) => String(n).padStart(w, '0');
+function dmsParts(abs, dec) {
+  const k = 10 ** dec;
+  let t = Math.round(abs * 3600 * k);
+  const s = t % (60 * k); t = (t - s) / (60 * k);
+  return { d: Math.floor(t / 60), m: t % 60, s: s / k };
+}
+function dmParts(abs, dec) {
+  const k = 10 ** dec, t = Math.round(abs * 60 * k), m = t % (60 * k);
+  return { d: (t - m) / (60 * k), m: m / k };
+}
+const hemOf = (v, axis) => axis === 'lat' ? (v < 0 ? 'S' : 'N') : (v < 0 ? 'W' : 'E');
+function fmtDec(lat, lon) { return `${lat.toFixed(6)}, ${lon.toFixed(6)}`; }
+function fmtDMS(lat, lon) {
+  const f = (v, axis) => { const p = dmsParts(Math.abs(v), 1); return `${pad(p.d, axis === 'lat' ? 2 : 3)}°${pad(p.m, 2)}'${p.s.toFixed(1).padStart(4, '0')}"${hemOf(v, axis)}`; };
+  return `${f(lat, 'lat')} ${f(lon, 'lon')}`;
+}
+function fmtDM(lat, lon) {
+  const f = (v, axis) => { const p = dmParts(Math.abs(v), 3); return `${pad(p.d, axis === 'lat' ? 2 : 3)}°${p.m.toFixed(3).padStart(6, '0')}'${hemOf(v, axis)}`; };
+  return `${f(lat, 'lat')} ${f(lon, 'lon')}`;
+}
+function fmtAIP(lat, lon) {
+  const f = (v, axis) => { const p = dmsParts(Math.abs(v), 2); return `${pad(p.d, axis === 'lat' ? 2 : 3)}${pad(p.m, 2)}${p.s.toFixed(2).padStart(5, '0')}${hemOf(v, axis)}`; };
+  return `${f(lat, 'lat')} ${f(lon, 'lon')}`;
+}
+const normDeg = x => ((x % 360) + 360) % 360;
+const deg3 = x => pad(Math.round(normDeg(x)) % 360, 3) + '°';
+const brgTxt = (t, mv) => mv == null ? `${deg3(t)} V` : `${deg3(t + mv)} M (${deg3(t)} V)`;   // mv: variación al W positiva (M = V + mv)
+/*PURE-END*/
+
+let loc = null, locMarker = null;
+function locate() {
+  const txt = $('loctxt').value.trim();
+  if (!txt) return;
+  try {
+    const r = parseCoord(txt, cur ? { lat: cur.lat, lon: cur.lon } : null);
+    loc = { lat: r.lat, lon: r.lon, notes: r.notes, fmt: r.fmt, raw: txt };
+  } catch (e) {
+    const box = $('locres'); box.hidden = false; box.innerHTML = `<span class="lerr">${esc(e.message)}</span>`;
+    return;
+  }
+  if (locMarker) locMarker.remove();
+  locMarker = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'loc' }), anchor: 'center' }).setLngLat([loc.lon, loc.lat]).addTo(map);
+  renderLoc();
+  if (isMobile()) { if (sheetState() !== 'mid') sheet('mid'); $('locres').scrollIntoView({ block: 'nearest' }); }
+  setTimeout(() => {                          // tras plegar/desplegar, deja el punto visible fuera del panel
+    if (cur && distance(cur.lat, cur.lon, loc.lat, loc.lon) > cur.R * 1000) {
+      const b = new maplibregl.LngLatBounds([cur.lon, cur.lat], [cur.lon, cur.lat]).extend([loc.lon, loc.lat]);
+      map.fitBounds(b, { padding: isMobile() ? sheetPad() : 90, maxZoom: 14, duration: 900 });
+    } else map.easeTo({ center: [loc.lon, loc.lat], zoom: Math.max(map.getZoom(), 13), padding: sheetPad(), duration: 900 });
+  }, isMobile() ? 240 : 0);
+}
+function clearLoc() {
+  if (locMarker) locMarker.remove();
+  locMarker = null; loc = null;
+  if (map.getSource('locline')) map.getSource('locline').setData(FC([]));
+  $('locres').hidden = true;
+}
+function renderLoc() {
+  const box = $('locres');
+  if (!loc) { box.hidden = true; return; }
+  const { lat, lon } = loc, mine = loc;
+  map.getSource('locline').setData(FC(cur ? [feat({ type: 'LineString', coordinates: [[cur.lon, cur.lat], [lon, lat]] }, {})] : []));
+  const mv = cur && cur.magvar != null ? cur.magvar : null;
+  let h = `<b>Punto ubicado</b><br>`;
+  h += loc.notes.map(n => `<div class="lnote">⚠ ${esc(n)}</div>`).join('');
+  h += `<span class="mut">Leído como: latitud ${esc(loc.fmt.lat)} · longitud ${esc(loc.fmt.lon)}</span>`;
+  h += `<code>${esc(fmtDec(lat, lon))}\n${esc(fmtDMS(lat, lon))}\n${esc(fmtDM(lat, lon))}\nAIP ${esc(fmtAIP(lat, lon))}</code>`;
+  if (cur) {
+    const d = distance(cur.lat, cur.lon, lat, lon);
+    h += `<div>Desde ARP ${esc(cur.code)}: <b>${(d / 1852).toFixed(2)} NM</b> · ${(d / 1000).toFixed(2)} km · rumbo ${brgTxt(bearing(cur.lat, cur.lon, lat, lon), mv)}</div>`;
+    for (const rw of cur.runways || []) {
+      const ids = String(rw.ref || '').split('/');
+      [[ids[0], rw.a], [ids[1], rw.b]].forEach(([id, p]) => {
+        if (!id || !p) return;
+        const dd = distance(p[0], p[1], lat, lon);
+        h += `<div class="mut">Desde cabecera ${esc(id)}: ${(dd / 1852).toFixed(2)} NM · radial ${brgTxt(bearing(p[0], p[1], lat, lon), mv)}</div>`;
+      });
+    }
+    h += mv != null
+      ? `<div class="mut">Variación magnética ≈ ${Math.abs(mv)}°${mv >= 0 ? 'W' : 'E'}, derivada de los rumbos del AIP (±1–2°). M = magnético, V = verdadero.</div>`
+      : `<div class="mut">Sin variación magnética para este punto: rumbos verdaderos (V).</div>`;
+    if (d > cur.R * 1000) h += `<div class="lnote">⚠ Fuera del radio cargado (${cur.R} km): aquí no hay capas de OSM. Suba el radio y pulse Cargar si lo necesita.</div>`;
+    if (d > 200000) h += `<div class="lnote">⚠ Está a ${(d / 1000).toFixed(0)} km del aeródromo cargado. Revise que latitud y longitud no estén invertidas o sin hemisferio.</div>`;
+    const near = {};
+    for (const f of cur.pois || []) {
+      const c = f.geometry.coordinates, dd = distance(lat, lon, c[1], c[0]), k = f.properties.kind;
+      if (!near[k] || dd < near[k].d) near[k] = { d: dd, f, c };
+    }
+    const list = Object.values(near).sort((a, b) => a.d - b.d).slice(0, 4);
+    if (list.length) h += `<div style="margin-top:4px"><span class="mut">Servicios más cercanos (según OSM, puede estar incompleto):</span>${list.map(n => `<br>${esc(n.f.properties.name || POI_NAMES[n.f.properties.kind])} — ${(n.d / 1000).toFixed(1)} km`).join('')}</div>`;
+  }
+  h += `<div id="locel" class="mut" style="margin-top:4px">Elevación: …</div>`;
+  h += `<div class="row"><button id="lc">Centrar</button><button id="ls"${cur ? '' : ' disabled'}>Guardar punto</button><button id="lq">Quitar</button></div>`;
+  h += `<div class="mut" style="font-size:11px">Es la coordenada tal como se escribió: confírmela con la torre o la baliza. Herramienta de planeación, no de navegación.</div>`;
+  box.hidden = false; box.innerHTML = h;
+  box.querySelector('#lc').onclick = () => map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 14), padding: sheetPad(), duration: 700 });
+  box.querySelector('#lq').onclick = clearLoc;
+  box.querySelector('#ls').onclick = () => {
+    if (!cur) return;
+    const pts = getPts();
+    pts.push(feat({ type: 'Point', coordinates: [lon, lat] }, { id: Date.now().toString(36), tipo: 'otro', nombre: `Coordenada reportada ${fmtDec(lat, lon)}`, creado: new Date().toISOString() }));
+    setPts(pts); setStatus('Punto guardado en "Mis puntos".', 'ok');
+  };
+  sampleDEM(lat, lon).then(s => {
+    if (loc !== mine) return;
+    const n = $('locel');
+    if (n) n.textContent = s ? `Elevación del terreno: ${s.elev.toFixed(0)} m · pendiente local ${s.slope.toFixed(1)}°` : 'Elevación: sin datos';
+  });
+}
 
 /* ---------- Interacción ---------- */
 function showPopup(lngLat, html, onOpen) {
@@ -688,6 +951,9 @@ const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings']
 
 function bindUI() {
   $('alertx').onclick = hideAlert;
+  $('grab').onclick = () => sheet({ min: 'mid', mid: 'max', max: 'min' }[sheetState()]);
+  $('locgo').onclick = locate;
+  $('loctxt').addEventListener('keydown', e => { if (e.key === 'Enter') locate(); });
   $('go').onclick = () => loadAirport(false);
   $('code').addEventListener('keydown', e => { if (e.key === 'Enter') loadAirport(false); });
   $('refresh').onclick = () => cur && loadAirport(true);
