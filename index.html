@@ -38,6 +38,8 @@ input[type=range]{width:100%}
 .pp button.sec{background:#eee;border-color:#bbb;font-weight:400}
 .maplibregl-popup-close-button{color:#111;background:transparent;border:0;border-radius:0 6px 0 6px;width:28px;height:28px;padding:0;font-size:22px;line-height:1}
 .maplibregl-popup-close-button:hover{background:#eee;color:#000}
+.pinleg{display:flex;flex-wrap:wrap;gap:3px 12px;margin:0 0 6px 24px;font-size:11.5px;color:var(--mut)}
+.pinleg i{display:inline-block;width:15px;height:15px;border-radius:50%;text-align:center;font:700 9px/15px system-ui;color:#fff;font-style:normal;margin-right:4px;vertical-align:-3px}
 .lbl{color:#fff;font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap;pointer-events:none}
 .ringlbl{color:#ffb77a;font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
 .arp{width:22px;height:22px;border:3px solid #fff;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #000}
@@ -90,7 +92,8 @@ input[type=range]{width:100%}
     <label class="ck"><input type="checkbox" data-l="vias" checked> Vías y caminos</label>
     <label class="ck"><input type="checkbox" data-l="calles"> Calles urbanas (descarga más datos)</label>
     <label class="ck"><input type="checkbox" data-l="agua" checked> Ríos, quebradas y cuerpos de agua</label>
-    <label class="ck"><input type="checkbox" data-l="pois" checked> Salud, bomberos y policía</label>
+    <label class="ck"><input type="checkbox" data-l="pois" checked> Emergencias y seguridad (pines)</label>
+    <div class="pinleg"><span><i style="background:#e5322d">H</i>Hospital</span><span><i style="background:#ff7a8a">+</i>Clínica</span><span><i style="background:#ff8a00">B</i>Bomberos</span><span><i style="background:#3d7bff">P</i>Policía</span><span><i style="background:#fff;color:#e5322d">+</i>Cruz Roja</span><span><i style="background:#2fb36b">DC</i>Def. Civil</span><span><i style="background:#5b6b2e">★</i>Ejército</span></div>
     <label class="ck"><input type="checkbox" data-l="lugares" checked> Nombres de poblados</label>
     <label class="ck"><input type="checkbox" data-l="mine" checked> Mis puntos</label>
   </details>
@@ -321,7 +324,7 @@ const qBaseParts = (lat, lon, r) => {          // 4 consultas livianas en vez de
   const A = around(r, lat, lon), h = '[out:json][timeout:35];';
   return [
     { name: 'pista y rodajes', q: `${h}(way${A}["aeroway"~"^(runway|taxiway|apron)$"];node${A}["aeroway"="helipad"];);out geom;` },
-    { name: 'salud y poblados', q: `${h}(nwr${A}["amenity"~"^(hospital|clinic|fire_station|police)$"];node${A}["place"~"^(city|town|village|hamlet|suburb|neighbourhood)$"];);out geom;` },
+    { name: 'salud y poblados', q: `${h}(nwr${A}["amenity"~"^(hospital|clinic|fire_station|police)$"];nwr${A}["healthcare"~"^(hospital|clinic)$"];nwr${A}["military"~"^(barracks|base|naval_base)$"];nwr${A}["name"~"Cruz Roja|Defensa Civil|Ej[eé]rcito|Batall[oó]n|Brigada|Fuerza A[eé]rea|Armada|Polic[ií]a|Bomberos",i];node${A}["place"~"^(city|town|village|hamlet|suburb|neighbourhood)$"];);out geom;` },
     { name: 'agua', q: `${h}(way${A}["waterway"~"^(river|stream|canal)$"];way${A}["natural"="water"];);out geom qt;` },
     { name: 'vías', q: `${h}way${A}["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|track)$"];out geom qt;` }
   ];
@@ -340,27 +343,55 @@ const idb = (() => {
 const FC = f => ({ type: 'FeatureCollection', features: f });
 const feat = (geometry, properties) => ({ type: 'Feature', geometry, properties });
 const STREET_CLASS = /^(residential|living_street|service)$/;
+/* Servicios de emergencia que se muestran como pines. Todo lo demás de OSM (consultorios sin nombre, droguerías, etc.) se descarta. */
+const RX_CR = /cruz roja/i, RX_DC = /defensa civil/i, RX_BOM = /bomberos/i, RX_POL = /polic[ií]a/i, RX_MIL = /ej[eé]rcito|batall[oó]n|brigada|fuerza a[eé]rea|armada|base militar/i;
+const NO_POR_NOMBRE = /^(pharmacy|restaurant|cafe|fast_food|bar|bank|marketplace|parking|fuel|school|kindergarten)$/;
+function poiKind(t) {
+  if (t.highway || t.waterway || t.aeroway || t.natural || t.place || t.railway) return null;
+  const nombreOk = !t.shop && !NO_POR_NOMBRE.test(t.amenity || ''), n = nombreOk ? `${t.name || ''} ${t.operator || ''}` : '';
+  if (RX_CR.test(n)) return 'cruzroja';
+  if (RX_DC.test(n)) return 'defensacivil';
+  if (t.amenity === 'hospital' || t.healthcare === 'hospital') return 'hospital';
+  if (t.amenity === 'clinic' || t.healthcare === 'clinic') return t.name ? 'clinica' : null;   // consultorios sin nombre = ruido
+  if (t.amenity === 'fire_station' || RX_BOM.test(n)) return 'bomberos';
+  if (t.amenity === 'police' || RX_POL.test(nombreOk ? t.name || '' : '')) return 'policia';
+  if (/^(barracks|base|naval_base)$/.test(t.military || '') || RX_MIL.test(nombreOk ? t.name || '' : '')) return 'ejercito';
+  return null;
+}
+function dedupePois(list) {   // el mismo edificio llega como nodo y como área: se deja uno por tipo en 80 m
+  const out = [];
+  for (const f of list.sort((a, b) => (b.properties.name ? 1 : 0) - (a.properties.name ? 1 : 0))) {
+    const [x, y] = f.geometry.coordinates;
+    if (out.some(g => g.properties.kind === f.properties.kind && Math.hypot((g.geometry.coordinates[0] - x) * 111320 * Math.cos(y * Math.PI / 180), (g.geometry.coordinates[1] - y) * 111320) < 80)) continue;
+    out.push(f);
+  }
+  return out;
+}
 function classify(osm) {
   const o = { vias: [], calles: [], aguaLin: [], aguaPol: [], pois: [], aero: [], lugares: [] };
   const centroid = cs => [cs.reduce((s, c) => s + c[0], 0) / cs.length, cs.reduce((s, c) => s + c[1], 0) / cs.length];
   for (const e of osm.elements || []) {
     const t = e.tags || {}, props = { name: t.name || '', ref: t.ref || '', highway: t.highway || '', amenity: t.amenity || '', aeroway: t.aeroway || '', place: t.place || '' };
+    const k = poiKind(t);
+    if (k) {
+      const ll = e.type === 'node' ? [e.lon, e.lat]
+        : (e.geometry && e.geometry.length ? centroid(e.geometry.map(p => [p.lon, p.lat])) : (e.bounds ? [(e.bounds.minlon + e.bounds.maxlon) / 2, (e.bounds.minlat + e.bounds.maxlat) / 2] : null));
+      if (ll) o.pois.push(feat({ type: 'Point', coordinates: ll }, { ...props, kind: k }));
+      continue;
+    }
     if (e.type === 'node') {
       if (t.place) o.lugares.push(feat({ type: 'Point', coordinates: [e.lon, e.lat] }, props));
-      else if (t.amenity) o.pois.push(feat({ type: 'Point', coordinates: [e.lon, e.lat] }, props));
       else if (t.aeroway) o.aero.push(feat({ type: 'Point', coordinates: [e.lon, e.lat] }, props));
     } else if (e.type === 'way' && e.geometry && e.geometry.length > 1) {
       const c = e.geometry.map(p => [p.lon, p.lat]);
       const closed = c.length > 3 && c[0][0] === c[c.length - 1][0] && c[0][1] === c[c.length - 1][1];
-      if (t.amenity) o.pois.push(feat({ type: 'Point', coordinates: centroid(c) }, props));
-      else if (t.natural === 'water' && closed) o.aguaPol.push(feat({ type: 'Polygon', coordinates: [c] }, props));
+      if (t.natural === 'water' && closed) o.aguaPol.push(feat({ type: 'Polygon', coordinates: [c] }, props));
       else if (t.waterway) o.aguaLin.push(feat({ type: 'LineString', coordinates: c }, props));
       else if (t.aeroway) o.aero.push(feat({ type: 'LineString', coordinates: c }, props));
       else if (t.highway) (STREET_CLASS.test(t.highway) ? o.calles : o.vias).push(feat({ type: 'LineString', coordinates: c }, props));
-    } else if (e.type === 'relation' && e.bounds && t.amenity) {
-      o.pois.push(feat({ type: 'Point', coordinates: [(e.bounds.minlon + e.bounds.maxlon) / 2, (e.bounds.minlat + e.bounds.maxlat) / 2] }, props));
     }
   }
+  o.pois = dedupePois(o.pois);
   return o;
 }
 
@@ -395,6 +426,27 @@ function retileSlope() {                      // recarga las teselas de pendient
   map.removeLayer('slope'); map.removeSource('slopesrc'); map.addSource('slopesrc', slopeSrcDef());
   map.addLayer({ id: 'slope', type: 'raster', source: 'slopesrc', layout: { visibility: vis }, paint: { 'raster-opacity': op, 'raster-resampling': 'linear' } }, 'hillshade');
 }
+/* Pines: un icono por tipo, dibujado en canvas (el estilo no tiene fuentes para texto en el mapa). */
+const PINS = {
+  hospital:     { bg: '#e5322d', glyph: 'H',  name: 'Hospital' },
+  clinica:      { bg: '#ff7a8a', glyph: '+',  name: 'Clínica / centro de salud' },
+  bomberos:     { bg: '#ff8a00', glyph: 'B',  name: 'Estación de bomberos' },
+  policia:      { bg: '#3d7bff', glyph: 'P',  name: 'Policía' },
+  cruzroja:     { bg: '#ffffff', glyph: '+',  fg: '#e5322d', name: 'Cruz Roja' },
+  defensacivil: { bg: '#2fb36b', glyph: 'DC', name: 'Defensa Civil' },
+  ejercito:     { bg: '#5b6b2e', glyph: '★',  name: 'Ejército / fuerza militar' }
+};
+function pinImage(def) {
+  const W = 56, H = 72, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 5; x.shadowOffsetY = 2;
+  x.beginPath(); x.moveTo(28, 68); x.bezierCurveTo(28, 68, 6, 44, 6, 26); x.arc(28, 26, 22, Math.PI, 0, false); x.bezierCurveTo(50, 44, 28, 68, 28, 68); x.closePath();
+  x.fillStyle = def.bg; x.fill(); x.shadowColor = 'transparent'; x.lineWidth = 3; x.strokeStyle = '#fff'; x.lineJoin = 'round'; x.stroke();
+  x.fillStyle = def.fg || '#fff';
+  if (def.glyph === '+') { x.fillRect(23.5, 13, 9, 26); x.fillRect(15, 21.5, 26, 9); }
+  else { x.font = `bold ${def.glyph.length > 1 ? 19 : 25}px Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(def.glyph, 28, 27); }
+  return x.getImageData(0, 0, W, H);
+}
 function addStack() {
   const demTiles = [DEM_URL('{z}', '{x}', '{y}')];
   const dem = { type: 'raster-dem', tiles: demTiles, encoding: 'terrarium', tileSize: 256, maxzoom: DEM_MAXZ, attribution: 'Elevación: AWS Terrain Tiles (SRTM y otras fuentes)' };
@@ -420,9 +472,9 @@ function addStack() {
   map.addLayer({ id: 'rings', type: 'line', source: 'rings', paint: { 'line-color': '#ff6a00', 'line-width': ['case', ['get', 'main'], 2.5, 1.2], 'line-dasharray': [3, 2] } });
   map.addLayer({ id: 'axes', type: 'line', source: 'axes', paint: { 'line-color': '#ff6a00', 'line-width': 2, 'line-dasharray': [4, 2] } });
   map.addLayer({ id: 'ticks', type: 'circle', source: 'ticks', paint: { 'circle-radius': 3, 'circle-color': '#ff6a00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } });
-  map.addLayer({ id: 'pois', type: 'circle', source: 'pois', paint: {
-    'circle-radius': 7, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5,
-    'circle-color': ['match', ['get', 'amenity'], 'hospital', '#ff3b3b', 'clinic', '#ff9aa2', 'fire_station', '#ff8a00', 'police', '#4d8bff', '#ffffff'] } });
+  for (const [k, d] of Object.entries(PINS)) if (!map.hasImage('pin-' + k)) map.addImage('pin-' + k, pinImage(d), { pixelRatio: 2 });
+  map.addLayer({ id: 'pois', type: 'symbol', source: 'pois', layout: {
+    'icon-image': ['concat', 'pin-', ['get', 'kind']], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
   map.addLayer({ id: 'mine', type: 'circle', source: 'mine', paint: {
     'circle-radius': 7, 'circle-stroke-color': '#111', 'circle-stroke-width': 2,
     'circle-color': ['match', ['get', 'tipo'], ...Object.entries(PT_TYPES).flat(), '#e5e7eb'] } });
@@ -459,7 +511,7 @@ async function resolveAirport(txt) {
 }
 
 async function getOSM(kind, force) {
-  const key = `osm:${cur.key}:${cur.R}:${kind}`;
+  const key = `osm2:${cur.key}:${cur.R}:${kind}`;
   const hasData = r => !!(r && r.data && r.data.elements && r.data.elements.length);
   if (!force) { const c = await idb.get(key); if (hasData(c)) return c; }   // un caché vacío (versiones anteriores) se ignora
   if (!isOnline()) throw new Error('Sin conexión y sin datos guardados de este aeródromo.');
@@ -541,7 +593,7 @@ function renderInfo(extra = '') {
   $('info').innerHTML = `<b>${esc(cur.code)} · ${esc(cur.name)}</b><br>
     ARP ${cur.lat.toFixed(5)}, ${cur.lon.toFixed(5)}${cur.elev != null ? ` · ${cur.elev.toFixed(0)} m` : ''}<br>
     Radio ${cur.R} km · Pista: ${esc(cur.rwSource || '—')}<br>
-    <span class="mut">${c.vias ?? 0} vías · ${c.agua ?? 0} tramos de agua · ${c.pois ?? 0} puntos de emergencia/salud${c.calles != null ? ` · ${c.calles} calles` : ''}</span>${extra}`;
+    <span class="mut">${c.vias ?? 0} vías · ${c.agua ?? 0} tramos de agua · ${c.pois ?? 0} servicios de emergencia${c.calles != null ? ` · ${c.calles} calles` : ''}</span>${extra}`;
 }
 
 let loading = false;
@@ -594,14 +646,14 @@ function showPopup(lngLat, html, onOpen) {
   if (onOpen) onOpen(popup.getElement());
 }
 addEventListener('keydown', e => { if (e.key === 'Escape' && popup) { popup.remove(); popup = null; } });
-const POI_NAMES = { hospital: 'Hospital', clinic: 'Clínica / centro de salud', fire_station: 'Estación de bomberos', police: 'Policía' };
+const POI_NAMES = Object.fromEntries(Object.entries(PINS).map(([k, d]) => [k, d.name]));
 
 const bindMapClick = () => map.on('click', async e => {
   if (!cur) return;
   const hit = map.queryRenderedFeatures(e.point, { layers: ['pois', 'mine'] })[0];
   if (hit && hit.layer.id === 'pois') {
     const p = hit.properties, c = hit.geometry.coordinates;
-    return showPopup(c, `<b>${esc(p.name || POI_NAMES[p.amenity] || 'Punto')}</b><br>${esc(POI_NAMES[p.amenity] || p.amenity)}<br>Desde ARP: ${(distance(cur.lat, cur.lon, c[1], c[0]) / 1000).toFixed(2)} km · ${bearing(cur.lat, cur.lon, c[1], c[0]).toFixed(0)}°`);
+    return showPopup(c, `<b>${esc(p.name || POI_NAMES[p.kind] || 'Punto')}</b><br>${esc(POI_NAMES[p.kind] || p.kind)}<br>Desde ARP: ${(distance(cur.lat, cur.lon, c[1], c[0]) / 1000).toFixed(2)} km · ${bearing(cur.lat, cur.lon, c[1], c[0]).toFixed(0)}°`);
   }
   if (hit && hit.layer.id === 'mine') {
     const p = hit.properties, c = hit.geometry.coordinates;
