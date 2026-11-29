@@ -320,13 +320,14 @@ async function overpass(query, { nonEmpty = false, label = 'OpenStreetMap' } = {
   throw new Error(`${label}: no se pudo descargar. ${fails.join(' · ')}`);
 }
 const around = (r, lat, lon) => `(around:${Math.round(r)},${lat},${lon})`;
-const qBaseParts = (lat, lon, r) => {          // 4 consultas livianas en vez de una pesada
+const qBaseParts = (lat, lon, r) => {          // 5 consultas livianas en vez de una pesada
   const A = around(r, lat, lon), h = '[out:json][timeout:35];';
   return [
     { name: 'pista y rodajes', q: `${h}(way${A}["aeroway"~"^(runway|taxiway|apron)$"];node${A}["aeroway"="helipad"];);out geom;` },
-    { name: 'salud y poblados', q: `${h}(nwr${A}["amenity"~"^(hospital|clinic|fire_station|police)$"];nwr${A}["healthcare"~"^(hospital|clinic)$"];nwr${A}["military"~"^(barracks|base|naval_base)$"];nwr${A}["name"~"Cruz Roja|Defensa Civil|Ej[eé]rcito|Batall[oó]n|Brigada|Fuerza A[eé]rea|Armada|Polic[ií]a|Bomberos",i];node${A}["place"~"^(city|town|village|hamlet|suburb|neighbourhood)$"];);out geom;` },
+    { name: 'salud y poblados', q: `${h}(nwr${A}["amenity"~"^(hospital|clinic|fire_station|police)$"];nwr${A}["healthcare"~"^(hospital|clinic)$"];nwr${A}["military"~"^(barracks|base|naval_base)$"];node${A}["place"~"^(city|town|village|hamlet|suburb|neighbourhood)$"];);out geom;` },
     { name: 'agua', q: `${h}(way${A}["waterway"~"^(river|stream|canal)$"];way${A}["natural"="water"];);out geom qt;` },
-    { name: 'vías', q: `${h}way${A}["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|track)$"];out geom qt;` }
+    { name: 'vías', q: `${h}way${A}["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|track)$"];out geom qt;` },
+    { name: 'emergencias por nombre', q: `${h}(nwr${A}["amenity"]["name"~"Cruz Roja|Defensa Civil|Ej[eé]rcito|Batall[oó]n|Brigada|Fuerza A[eé]rea|Armada|Polic[ií]a|Bomberos",i];nwr${A}["office"]["name"~"Cruz Roja|Defensa Civil|Ej[eé]rcito|Batall[oó]n|Brigada|Fuerza A[eé]rea|Armada|Polic[ií]a|Bomberos",i];nwr${A}["emergency"]["name"~"Cruz Roja|Defensa Civil|Ej[eé]rcito|Batall[oó]n|Brigada|Fuerza A[eé]rea|Armada|Polic[ií]a|Bomberos",i];);out geom;` }
   ];
 };
 const qStreets = (lat, lon, r) => `[out:json][timeout:120];way${around(r, lat, lon)}["highway"~"^(residential|living_street|service)$"];out geom qt;`;
@@ -531,7 +532,7 @@ async function getOSM(kind, force) {
   if (!els.size && missing.length) throw lastErr;
   if (!els.size) throw new Error(`OpenStreetMap devolvió 0 elementos en ${cur.R} km alrededor de ${cur.code}. Puede ser una falla temporal: pulse "Actualizar OSM" en unos minutos.`);
   const rec = { t: Date.now(), data: { elements: [...els.values()] }, missing };
-  if (!missing.length) await idb.set(key, rec);                            // solo se cachea si llegaron las 4 partes
+  if (!missing.length) await idb.set(key, rec);                            // solo se cachea si llegaron todas las partes
   return rec;
 }
 const fmtAge = t => { const m = Math.round((Date.now() - t) / 60000); return m < 90 ? `hace ${m} min` : m < 2880 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; };
