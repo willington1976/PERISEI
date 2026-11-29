@@ -3,7 +3,7 @@
 Plataforma de análisis geográfico aeroportuario para bomberos SEI (UAEAC, Colombia). Proyecto independiente: no está ligado a ARFF Station Manager ni a otros repos.
 
 ## Stack
-HTML único (`index.html`) + `sw.js`, sin build. MapLibre GL JS 5.24.1 (unpkg), DEM Terrarium (AWS), OSM vía Overpass, imagen Esri. Despliegue previsto: Vercel estático.
+HTML único (`index.html`) + `sw.js`, sin build, más una Vercel Function `api/overpass.js` (proxy a Overpass) con `vercel.json`. MapLibre GL JS 5.24.1 (unpkg), DEM Terrarium (AWS), OSM vía Overpass, imagen Esri. Despliegue previsto: Vercel estático.
 
 ## Reglas de trabajo
 - Español. Entregar archivos completos, cambios quirúrgicos que no rompan lo que funciona.
@@ -16,6 +16,8 @@ Probado por el usuario con datos reales en SKYP: terreno, anillos y ejes OK.
 Implementado 2026-11-29, SIN probar con datos reales (verificar en SKYP y SKMD):
 - `overpass()`: 0 elementos = fallo en la consulta base → siguiente espejo; timeout 90 s por espejo; error con detalle por espejo. `getOSM` no cachea vacíos e ignora cachés vacíos viejos. Errores en aviso rojo sobre el mapa + panel de info. Bloqueo de cargas simultáneas.
 - Exageración por defecto 1.5× y opacidad de pendiente 55 %.
+
+Hallazgo 2026-11-29 (consola, origen persei-ten.vercel.app): overpass-api.de responde 406 y overpass.openstreetmap.fr 403 a peticiones del navegador (sin CORS en el error, se ve como "Failed to fetch"). Causa: Overpass endureció reglas en abril 2026 y exige User-Agent descriptivo, que el navegador no puede fijar. Solución en curso: proxy `api/overpass.js` con User-Agent + reintento en cliente. SIN probar en producción.
 
 ## Pendiente (en orden)
 1. Probar lo anterior en SKYP y SKMD (incluida la recuperación de un caché vacío viejo).
