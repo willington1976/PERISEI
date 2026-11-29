@@ -1,4 +1,8 @@
-# Entorno del aeródromo · visor de terreno
+# PERISEI
+
+**Perímetro de Operaciones del Servicio de Extinción de Incendios** · plataforma de análisis geográfico aeroportuario.
+
+Concepto: delimitación, visualización y análisis del entorno geográfico y los radios de operación de los servicios SEI aeroportuarios. Proyecto independiente de los demás desarrollos del autor.
 
 Prototipo para estudiar el entorno geográfico (radio de 10 km por defecto) alrededor de un aeródromo. Aeródromo de prueba: **SKYP (Yopal)**. Es un solo HTML sin build: `index.html` + `sw.js`.
 
@@ -16,7 +20,7 @@ Prototipo para estudiar el entorno geográfico (radio de 10 km por defecto) alre
 ## Cómo abrirlo
 
 ```bash
-cd entorno-aeropuertos
+cd PERISEI
 python3 -m http.server 8080
 ```
 
