@@ -70,7 +70,10 @@ input[type=range]{width:100%}
     </div>
     <label class="sl"><span>Opacidad de pendiente: <b id="exs">55</b>%</span>
       <input id="slop" type="range" min="0" max="100" step="5" value="55"></label>
+    <label class="sl"><span>Suavizado de pendiente: <b id="exm">70</b> m</span>
+      <input id="smo" type="range" min="0" max="150" step="10" value="70"></label>
     <div class="legend" id="legend"></div>
+    <div class="mut" style="font-size:11.5px;margin-top:4px">Pendiente sobre un DEM de 30 m suavizado: no detecta taludes, zanjas ni muros pequeños.</div>
   </details>
 
   <details open>
@@ -198,37 +201,55 @@ async function loadTile(z, x, y) {
 }
 const mkCanvas = (w, h) => (typeof OffscreenCanvas !== 'undefined') ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
 
-async function demGrid(z, x, y) {             // rejilla 258×258 (256 + 1 px de borde con los vecinos)
-  const N = 256, S = 258, max = 2 ** z;
+const DEM_B = 5;                               // borde de 5 px con los vecinos: el suavizado necesita margen para no dejar costuras entre teselas
+let slopeSmoothM = 70;                         // metros de suavizado del DEM antes de calcular la pendiente (el DEM de 30 m trae ruido de ±1–5 m)
+
+async function demGrid(z, x, y) {             // rejilla (256+2·DEM_B)²: la tesela central más DEM_B px de cada vecino
+  const N = 256, B = DEM_B, S = N + 2 * B, max = 2 ** z;
   const get = (tx, ty) => (ty < 0 || ty >= max) ? Promise.resolve(null) : loadTile(z, ((tx % max) + max) % max, ty);
   const [c, l, r, t, b, tl, tr, bl, br] = await Promise.all([get(x, y), get(x - 1, y), get(x + 1, y), get(x, y - 1), get(x, y + 1), get(x - 1, y - 1), get(x + 1, y - 1), get(x - 1, y + 1), get(x + 1, y + 1)]);
   if (!c) return null;
   const ctx = mkCanvas(S, S).getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(c, 1, 1);
-  ctx.drawImage(c, 0, 0, 1, N, 0, 1, 1, N); ctx.drawImage(c, N - 1, 0, 1, N, S - 1, 1, 1, N);
-  ctx.drawImage(c, 0, 0, N, 1, 1, 0, N, 1); ctx.drawImage(c, 0, N - 1, N, 1, 1, S - 1, N, 1);
-  ctx.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1); ctx.drawImage(c, N - 1, 0, 1, 1, S - 1, 0, 1, 1);
-  ctx.drawImage(c, 0, N - 1, 1, 1, 0, S - 1, 1, 1); ctx.drawImage(c, N - 1, N - 1, 1, 1, S - 1, S - 1, 1, 1);
-  if (l) ctx.drawImage(l, N - 1, 0, 1, N, 0, 1, 1, N);
-  if (r) ctx.drawImage(r, 0, 0, 1, N, S - 1, 1, 1, N);
-  if (t) ctx.drawImage(t, 0, N - 1, N, 1, 1, 0, N, 1);
-  if (b) ctx.drawImage(b, 0, 0, N, 1, 1, S - 1, N, 1);
-  if (tl) ctx.drawImage(tl, N - 1, N - 1, 1, 1, 0, 0, 1, 1);
-  if (tr) ctx.drawImage(tr, 0, N - 1, 1, 1, S - 1, 0, 1, 1);
-  if (bl) ctx.drawImage(bl, N - 1, 0, 1, 1, 0, S - 1, 1, 1);
-  if (br) ctx.drawImage(br, 0, 0, 1, 1, S - 1, S - 1, 1, 1);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(c, B, B);
+  // sin vecino: se replica el borde de la tesela central (se sobrescribe abajo si el vecino existe)
+  ctx.drawImage(c, 0, 0, 1, N, 0, B, B, N); ctx.drawImage(c, N - 1, 0, 1, N, S - B, B, B, N);
+  ctx.drawImage(c, 0, 0, N, 1, B, 0, N, B); ctx.drawImage(c, 0, N - 1, N, 1, B, S - B, N, B);
+  ctx.drawImage(c, 0, 0, 1, 1, 0, 0, B, B); ctx.drawImage(c, N - 1, 0, 1, 1, S - B, 0, B, B);
+  ctx.drawImage(c, 0, N - 1, 1, 1, 0, S - B, B, B); ctx.drawImage(c, N - 1, N - 1, 1, 1, S - B, S - B, B, B);
+  if (l) ctx.drawImage(l, N - B, 0, B, N, 0, B, B, N);
+  if (r) ctx.drawImage(r, 0, 0, B, N, S - B, B, B, N);
+  if (t) ctx.drawImage(t, 0, N - B, N, B, B, 0, N, B);
+  if (b) ctx.drawImage(b, 0, 0, N, B, B, S - B, N, B);
+  if (tl) ctx.drawImage(tl, N - B, N - B, B, B, 0, 0, B, B);
+  if (tr) ctx.drawImage(tr, 0, N - B, B, B, S - B, 0, B, B);
+  if (bl) ctx.drawImage(bl, N - B, 0, B, B, 0, S - B, B, B);
+  if (br) ctx.drawImage(br, 0, 0, B, B, S - B, S - B, B, B);
   const d = ctx.getImageData(0, 0, S, S).data, elev = new Float32Array(S * S);
   for (let i = 0; i < S * S; i++) elev[i] = decodeTerrarium(d[4 * i], d[4 * i + 1], d[4 * i + 2]);
   return elev;
 }
 
-async function slopeTilePNG(z, x, y) {
-  const S = 258, N = 256, out = mkCanvas(N, N), octx = out.getContext('2d');
-  const elev = await demGrid(z, x, y);
-  if (elev) {
-    const px = pixelSizeM(z, tileCenterLat(z, y)), img = octx.createImageData(N, N);
+function smoothElev(elev, S, sigma) {         // gaussiana separable; sigma en píxeles. Válida a ≥ R px del borde de la rejilla.
+  if (!(sigma >= 0.3)) return elev;
+  const R = Math.min(DEM_B - 1, Math.ceil(2 * sigma)), k = new Float32Array(2 * R + 1);
+  let sum = 0;
+  for (let i = -R; i <= R; i++) { k[i + R] = Math.exp(-(i * i) / (2 * sigma * sigma)); sum += k[i + R]; }
+  for (let i = 0; i < k.length; i++) k[i] /= sum;
+  const tmp = new Float32Array(S * S), out = new Float32Array(S * S), cl = v => v < 0 ? 0 : v > S - 1 ? S - 1 : v;
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { let a = 0; for (let d = -R; d <= R; d++) a += k[d + R] * elev[j * S + cl(i + d)]; tmp[j * S + i] = a; }
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { let a = 0; for (let d = -R; d <= R; d++) a += k[d + R] * tmp[cl(j + d) * S + i]; out[j * S + i] = a; }
+  return out;
+}
+const smoothSigma = (px, m) => Math.min(2, m / px);
+
+async function slopeTilePNG(z, x, y, smoothM) {
+  const N = 256, B = DEM_B, S = N + 2 * B, out = mkCanvas(N, N), octx = out.getContext('2d');
+  const raw = await demGrid(z, x, y);
+  if (raw) {
+    const px = pixelSizeM(z, tileCenterLat(z, y)), elev = smoothElev(raw, S, smoothSigma(px, smoothM)), img = octx.createImageData(N, N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const col = slopeColor(slopeAt(elev, S, (j + 1) * S + (i + 1), px)), o = 4 * (j * N + i);
+      const col = slopeColor(slopeAt(elev, S, (j + B) * S + (i + B), px)), o = 4 * (j * N + i);
       img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255;
     }
     octx.putImageData(img, 0, 0);
@@ -237,18 +258,19 @@ async function slopeTilePNG(z, x, y) {
   return blob.arrayBuffer();
 }
 
-async function sampleDEM(lat, lon) {          // elevación bilineal y pendiente local en z=12
-  const z = DEM_MAXZ, n = 2 ** z, lr = lat * RAD;
+async function sampleDEM(lat, lon) {          // elevación bilineal (sin suavizar) y pendiente local (suavizada igual que el mapa) en z=12
+  const z = DEM_MAXZ, n = 2 ** z, lr = lat * RAD, B = DEM_B, S = 256 + 2 * B;
   const xf = (lon + 180) / 360 * n, yf = (1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * n;
-  const tx = Math.floor(xf), ty = Math.floor(yf), S = 258;
+  const tx = Math.floor(xf), ty = Math.floor(yf);
   const elev = await demGrid(z, tx, ty);
   if (!elev) return null;
-  const gx = (xf - tx) * 256 + 0.5, gy = (yf - ty) * 256 + 0.5;
+  const px = pixelSizeM(z, lat), sm = smoothElev(elev, S, smoothSigma(px, slopeSmoothM));
+  const gx = (xf - tx) * 256 + B - 0.5, gy = (yf - ty) * 256 + B - 0.5;
   const x0 = Math.min(Math.max(Math.floor(gx), 0), S - 2), y0 = Math.min(Math.max(Math.floor(gy), 0), S - 2), fx = gx - x0, fy = gy - y0;
   const v = (a, b) => elev[b * S + a];
   const e = v(x0, y0) * (1 - fx) * (1 - fy) + v(x0 + 1, y0) * fx * (1 - fy) + v(x0, y0 + 1) * (1 - fx) * fy + v(x0 + 1, y0 + 1) * fx * fy;
   const ix = Math.min(Math.max(Math.round(gx), 1), S - 2), iy = Math.min(Math.max(Math.round(gy), 1), S - 2);
-  return { elev: e, slope: slopeAt(elev, S, iy * S + ix, pixelSizeM(z, lat)) };
+  return { elev: e, slope: slopeAt(sm, S, iy * S + ix, px) };
 }
 
 /* ---------- Overpass / OSM ---------- */
@@ -357,19 +379,27 @@ function initMap(center) {
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
   map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
   maplibregl.addProtocol('slope', async params => {
-    const m = /slope:\/\/(\d+)\/(\d+)\/(\d+)/.exec(params.url);
-    return { data: await slopeTilePNG(+m[1], +m[2], +m[3]) };
+    const m = /slope:\/\/(\d+)\/(\d+)\/(\d+)(?:\?s=(\d+))?/.exec(params.url);
+    return { data: await slopeTilePNG(+m[1], +m[2], +m[3], m[4] != null ? +m[4] : slopeSmoothM) };
   });
   return new Promise(res => map.on('load', res));
 }
 
+const slopeSrcDef = () => ({ type: 'raster', tileSize: 256, maxzoom: DEM_MAXZ, tiles: [`slope://{z}/{x}/{y}?s=${slopeSmoothM}`] });
+function retileSlope() {                      // recarga las teselas de pendiente con el nuevo suavizado
+  const src = map.getSource('slopesrc');
+  if (src && typeof src.setTiles === 'function') { src.setTiles(slopeSrcDef().tiles); return; }
+  const vis = map.getLayoutProperty('slope', 'visibility') || 'visible', op = map.getPaintProperty('slope', 'raster-opacity');   // respaldo: recrear fuente y capa
+  map.removeLayer('slope'); map.removeSource('slopesrc'); map.addSource('slopesrc', slopeSrcDef());
+  map.addLayer({ id: 'slope', type: 'raster', source: 'slopesrc', layout: { visibility: vis }, paint: { 'raster-opacity': op, 'raster-resampling': 'linear' } }, 'hillshade');
+}
 function addStack() {
   const demTiles = [DEM_URL('{z}', '{x}', '{y}')];
   const dem = { type: 'raster-dem', tiles: demTiles, encoding: 'terrarium', tileSize: 256, maxzoom: DEM_MAXZ, attribution: 'Elevación: AWS Terrain Tiles (SRTM y otras fuentes)' };
   map.addSource('dem', dem); map.addSource('dem-hs', dem);
   map.addSource('sat', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagen: Esri, Maxar, Earthstar Geographics' });
   map.addSource('osmr', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '© OpenStreetMap contributors' });
-  map.addSource('slopesrc', { type: 'raster', tileSize: 256, maxzoom: DEM_MAXZ, tiles: ['slope://{z}/{x}/{y}'] });
+  map.addSource('slopesrc', slopeSrcDef());
   for (const id of ['rings', 'axes', 'ticks', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'mine']) map.addSource(id, { type: 'geojson', data: FC([]) });
 
   map.addLayer({ id: 'base-sat', type: 'raster', source: 'sat' });
@@ -594,6 +624,8 @@ function bindUI() {
   $('base').onchange = () => { const v = $('base').value; setVisible(['base-sat'], v === 'sat'); setVisible(['base-osm'], v === 'osm'); };
   $('exag').oninput = () => { const v = +$('exag').value; $('exv').textContent = v; map.setTerrain({ source: 'dem', exaggeration: v }); };
   $('slop').oninput = () => { const v = +$('slop').value; $('exs').textContent = v; map.setPaintProperty('slope', 'raster-opacity', v / 100); };
+  $('smo').oninput = () => { $('exm').textContent = $('smo').value; };
+  $('smo').onchange = () => { slopeSmoothM = +$('smo').value; $('exm').textContent = slopeSmoothM; retileSlope(); };
   $('v3d').onclick = () => map.easeTo({ pitch: 60, duration: 600 });
   $('vtop').onclick = () => map.easeTo({ pitch: 0, bearing: 0, duration: 600 });
   $('vnorth').onclick = () => map.easeTo({ bearing: 0, duration: 400 });
