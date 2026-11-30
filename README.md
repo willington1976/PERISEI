@@ -13,7 +13,7 @@ Prototipo para estudiar el entorno geográfico (radio de 10 km por defecto) alre
 - Terreno en 3D con exageración vertical ajustable (útil en el llano, donde el relieve es suave).
 - Pendiente por colores (6 clases) y sombreado.
 - Cuadrícula geográfica de minutos y segundos (1′, 30″, 15″; celdas "19/23", "19/23-SE"), fija sobre paralelos y meridianos y por tanto igual para todos, y coordenadas UTM en popups y en "Ubicar".
-- Vuelo 3D por la senda de aproximación o salida de cada extremo de pista (senda de referencia de 3° ajustable, altura respecto a la senda ajustable) sobre el relieve real, con franja a cada lado del eje. Referencia de estudio sobre DEM de 30 m; no es análisis de obstáculos ni trayectoria real.
+- Senda de aproximación o salida de cada extremo de pista (referencia de 3° ajustable) con franja en el mapa y descarga de un KML para Google Earth (senda en 3D con cortina al suelo, alturas por km y recorrido animado). Referencia de estudio sobre DEM de 30 m; no es análisis de obstáculos ni trayectoria real.
 - Anillos de distancia, ejes de pista prolongados con marcas cada 1 km.
 - Vías y caminos, calles urbanas (opcional), ríos, quebradas y cuerpos de agua, hospitales, clínicas, bomberos, policía, nombres de poblados (OpenStreetMap).
 - Clic en cualquier punto: coordenadas, distancia y rumbo desde el ARP, elevación y pendiente local.
