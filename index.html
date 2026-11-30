@@ -351,13 +351,14 @@ async function overpass(query, { nonEmpty = false, label = 'OpenStreetMap' } = {
   throw new Error(`${label}: no se pudo descargar. ${fails.join(' · ')}`);
 }
 const around = (r, lat, lon) => `(around:${Math.round(r)},${lat},${lon})`;
-const qBaseParts = (lat, lon, r) => {          // 5 consultas livianas en vez de una pesada
+const qBaseParts = (lat, lon, r) => {          // 6 consultas livianas en vez de una pesada
   const A = around(r, lat, lon), h = '[out:json][timeout:35];';
   return [
     { name: 'pista y rodajes', q: `${h}(way${A}["aeroway"~"^(runway|taxiway|apron)$"];node${A}["aeroway"="helipad"];);out geom;` },
     { name: 'salud y poblados', q: `${h}(nwr${A}["amenity"~"^(hospital|clinic|fire_station|police)$"];nwr${A}["healthcare"~"^(hospital|clinic)$"];nwr${A}["military"~"^(barracks|base|naval_base)$"];node${A}["place"~"^(city|town|village|hamlet|suburb|neighbourhood)$"];);out geom;` },
     { name: 'agua', q: `${h}(way${A}["waterway"~"^(river|stream|canal)$"];way${A}["natural"="water"];);out geom qt;` },
     { name: 'vías', q: `${h}way${A}["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|track)$"];out geom qt;` },
+    { name: 'unidades militares (50 km)', q: `${h}(nwr${around(Math.max(r, 50000), lat, lon)}["military"~"^(barracks|base|naval_base)$"];nwr${around(Math.max(r, 50000), lat, lon)}["name"~"Batall[oó]n|Brigada|Fuerza A[eé]rea|Base A[eé]rea|Comando A[eé]reo|Armada",i]["amenity"!~"^(school|restaurant|cafe|bar|fast_food|pharmacy|bank)$"]["shop"!~"."];);out geom;` },
     { name: 'emergencias por nombre', q: `${h}(nwr${A}["amenity"]["name"~"Cruz Roja|Defensa Civil|Ej[eé]rcito|Batall[oó]n|Brigada|Fuerza A[eé]rea|Armada|Polic[ií]a|Bomberos",i];nwr${A}["office"]["name"~"Cruz Roja|Defensa Civil|Ej[eé]rcito|Batall[oó]n|Brigada|Fuerza A[eé]rea|Armada|Polic[ií]a|Bomberos",i];nwr${A}["emergency"]["name"~"Cruz Roja|Defensa Civil|Ej[eé]rcito|Batall[oó]n|Brigada|Fuerza A[eé]rea|Armada|Polic[ií]a|Bomberos",i];);out geom;` }
   ];
 };
@@ -377,14 +378,16 @@ const feat = (geometry, properties) => ({ type: 'Feature', geometry, properties 
 const STREET_CLASS = /^(residential|living_street|service)$/;
 /* Servicios de emergencia que se muestran como pines. Todo lo demás de OSM (consultorios sin nombre, droguerías, etc.) se descarta. */
 const RX_CR = /cruz roja/i, RX_DC = /defensa civil/i, RX_BOM = /bomberos/i, RX_POL = /polic[ií]a/i, RX_MIL = /ej[eé]rcito|batall[oó]n|brigada|fuerza a[eé]rea|armada|base militar/i;
+const NO_SALUD = /veterinar|droguer|farmac|naturist|natural|est[eé]tic|spa\b|cosm[eé]t|[oó]ptic|odontol|dental|belleza|masaj|nutric|suplement|tienda|productos|mascota|laboratorio|rayos|ecograf|consultorio/i;   // lo que no sirve para llevar un herido
 const NO_POR_NOMBRE = /^(pharmacy|restaurant|cafe|fast_food|bar|bank|marketplace|parking|fuel|school|kindergarten)$/;
 function poiKind(t) {
   if (t.highway || t.waterway || t.aeroway || t.natural || t.place || t.railway) return null;
   const nombreOk = !t.shop && !NO_POR_NOMBRE.test(t.amenity || ''), n = nombreOk ? `${t.name || ''} ${t.operator || ''}` : '';
   if (RX_CR.test(n)) return 'cruzroja';
   if (RX_DC.test(n)) return 'defensacivil';
-  if (t.amenity === 'hospital' || t.healthcare === 'hospital') return 'hospital';
-  if (t.amenity === 'clinic' || t.healthcare === 'clinic') return t.name ? 'clinica' : null;   // consultorios sin nombre = ruido
+  const salud = !t.shop && t.name && !NO_SALUD.test(`${t.name} ${t.operator || ''} ${t.healthcare_speciality || ''}`);   // salud: solo con nombre y sin comercios / veterinarias / consultorios
+  if (t.amenity === 'hospital' || t.healthcare === 'hospital') return salud ? 'hospital' : null;
+  if (t.amenity === 'clinic' || t.healthcare === 'clinic') return salud ? 'clinica' : null;
   if (t.amenity === 'fire_station' || RX_BOM.test(n)) return 'bomberos';
   if (t.amenity === 'police' || RX_POL.test(nombreOk ? t.name || '' : '')) return 'policia';
   if (/^(barracks|base|naval_base)$/.test(t.military || '') || RX_MIL.test(nombreOk ? t.name || '' : '')) return 'ejercito';
@@ -550,7 +553,7 @@ async function resolveAirport(txt) {
 }
 
 async function getOSM(kind, force) {
-  const key = `osm2:${cur.key}:${cur.R}:${kind}`;
+  const key = `osm3:${cur.key}:${cur.R}:${kind}`;
   const hasData = r => !!(r && r.data && r.data.elements && r.data.elements.length);
   if (!force) { const c = await idb.get(key); if (hasData(c)) return c; }   // un caché vacío (versiones anteriores) se ignora
   if (!isOnline()) throw new Error('Sin conexión y sin datos guardados de este aeródromo.');
@@ -831,7 +834,7 @@ const brgTxt = (t, mv) => mv == null ? `${deg3(t)} V` : `${deg3(t + mv)} M (${de
 let loc = null, locMarker = null;
 function locate() {
   const txt = $('loctxt').value.trim();
-  if (!txt) return;
+  if (!txt) { clearLoc(); return; }                          // campo vacío + Ubicar = quitar la mira
   try {
     const r = parseCoord(txt, cur ? { lat: cur.lat, lon: cur.lon } : null);
     loc = { lat: r.lat, lon: r.lon, notes: r.notes, fmt: r.fmt, raw: txt };
@@ -840,7 +843,12 @@ function locate() {
     return;
   }
   if (locMarker) locMarker.remove();
-  locMarker = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'loc' }), anchor: 'center' }).setLngLat([loc.lon, loc.lat]).addTo(map);
+  const mel = Object.assign(document.createElement('div'), { className: 'loc' });
+  mel.addEventListener('click', ev => {                       // tocar la mira abre un cuadro para quitarla
+    ev.stopPropagation();
+    showPopup([loc.lon, loc.lat], `<b>Coordenada ubicada</b><br>${esc(fmtDec(loc.lat, loc.lon))}<br><button id="lq2">Quitar mira</button>`, el => { el.querySelector('#lq2').onclick = () => { popup.remove(); popup = null; clearLoc(); }; });
+  });
+  locMarker = new maplibregl.Marker({ element: mel, anchor: 'center' }).setLngLat([loc.lon, loc.lat]).addTo(map);
   renderLoc();
   if (isMobile()) { if (sheetState() !== 'mid') sheet('mid'); $('locres').scrollIntoView({ block: 'nearest' }); }
   setTimeout(() => {                          // tras plegar/desplegar, deja el punto visible fuera del panel
@@ -923,7 +931,7 @@ const bindMapClick = () => map.on('click', async e => {
   const hit = map.queryRenderedFeatures(e.point, { layers: ['pois', 'mine'] })[0];
   if (hit && hit.layer.id === 'pois') {
     const p = hit.properties, c = hit.geometry.coordinates;
-    return showPopup(c, `<b>${esc(p.name || POI_NAMES[p.kind] || 'Punto')}</b><br>${esc(POI_NAMES[p.kind] || p.kind)}<br>Desde ARP: ${(distance(cur.lat, cur.lon, c[1], c[0]) / 1000).toFixed(2)} km · ${bearing(cur.lat, cur.lon, c[1], c[0]).toFixed(0)}°`);
+    return showPopup(c, `<b>${esc(p.name || POI_NAMES[p.kind] || 'Punto')}</b><br>${esc(POI_NAMES[p.kind] || p.kind)}<br>Desde ARP: ${(distance(cur.lat, cur.lon, c[1], c[0]) / 1000).toFixed(2)} km · ${bearing(cur.lat, cur.lon, c[1], c[0]).toFixed(0)}°<br><span style="color:#777;font-size:11px">Fuente: OpenStreetMap (voluntarios), sin verificar. Confirme capacidad y servicio antes de trasladar un herido.</span>`);
   }
   if (hit && hit.layer.id === 'mine') {
     const p = hit.properties, c = hit.geometry.coordinates;
