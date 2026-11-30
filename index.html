@@ -90,6 +90,8 @@ label.ck{margin:9px 0}summary{padding:6px 0}
 .g-btn-go{background:var(--g-az-d);color:var(--g-paper);margin-top:14px}.g-btn-go:hover{background:var(--g-ink)}
 .g-welcome .g-btn{max-width:260px}
 .g-fine{margin:auto 0 0;padding-top:14px;font-size:12px;color:var(--g-mut);max-width:30ch}
+.g-by{margin:12px 0 0;font-size:12px;text-align:center;color:var(--g-mut)}.g-by b{font-weight:600}
+.g-form .g-by{margin-top:auto;padding-top:14px;color:rgba(255,255,255,.7)}
 .fld{display:flex;align-items:center;gap:10px;border:1.5px solid var(--g-line);border-radius:999px;padding:0 16px;margin:0 0 11px;height:46px;transition:border-color .15s,background-color .15s}
 .fld:focus-within{border-color:var(--g-paper);background:rgba(255,255,255,.08)}
 .fld .ic{width:18px;height:18px;flex:none;stroke:var(--g-az-l);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -160,6 +162,7 @@ label.ck{margin:9px 0}summary{padding:6px 0}
   <button class="g-btn g-btn-az" type="button" data-go="register">Crear cuenta</button>
   <button class="g-btn g-btn-or" type="button" data-go="login">Ingresar</button>
   <p class="g-fine">Solo para personal con correo institucional @aerocivil.gov.co</p>
+  <p class="g-by">Desarrollado por <b>Willington Peña Montenegro</b></p>
 </section>
 
 <section class="g-form" aria-label="Acceso">
@@ -178,7 +181,7 @@ label.ck{margin:9px 0}summary{padding:6px 0}
         <path class="s" d="M127 30h6"/>
       </g>
     </svg>
-    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="lg-mail" type="email" inputmode="email" autocomplete="username" placeholder="Correo institucional" aria-label="Correo institucional" required></label>
+    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="lg-mail" type="email" inputmode="email" autocomplete="username" placeholder="willington.pena@aerocivil.gov.co" aria-label="Correo institucional" required></label>
     <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="lg-pass" type="password" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña" required></label>
     <label class="g-ck"><input id="lg-keep" type="checkbox" checked> Mantener la sesión en este equipo</label>
     <p class="g-msg" role="alert" aria-live="polite"></p>
@@ -190,7 +193,7 @@ label.ck{margin:9px 0}summary{padding:6px 0}
     <h2 class="g-h2">Crear cuenta</h2>
     <label class="fld"><svg class="ic"><use href="#i-user"/></svg><input id="rg-name" type="text" autocomplete="name" placeholder="Nombre completo" aria-label="Nombre completo" required></label>
     <label class="fld"><svg class="ic"><use href="#i-pin"/></svg><input id="rg-st" type="text" autocomplete="off" placeholder="Estación o aeropuerto (ej. SKYP)" aria-label="Estación o aeropuerto" maxlength="40"></label>
-    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="rg-mail" type="email" inputmode="email" autocomplete="email" placeholder="Correo @aerocivil.gov.co" aria-label="Correo institucional" required></label>
+    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="rg-mail" type="email" inputmode="email" autocomplete="email" placeholder="willington.pena@aerocivil.gov.co" aria-label="Correo institucional" required></label>
     <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="rg-pass" type="password" autocomplete="new-password" placeholder="Contraseña (mínimo 8)" aria-label="Contraseña" required></label>
     <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="rg-pass2" type="password" autocomplete="new-password" placeholder="Repita la contraseña" aria-label="Repita la contraseña" required></label>
     <label class="g-ck"><input id="rg-ok" type="checkbox"> Entiendo que PERISEI es una herramienta de estudio y planeación, no de navegación operativa.</label>
@@ -212,7 +215,7 @@ label.ck{margin:9px 0}summary{padding:6px 0}
       <path class="s" d="M10 160h240"/>
     </svg>
     <p class="g-note">Escriba su correo institucional y le enviaremos un enlace para crear una contraseña nueva.</p>
-    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="rc-mail" type="email" inputmode="email" autocomplete="username" placeholder="Correo institucional" aria-label="Correo institucional" required></label>
+    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="rc-mail" type="email" inputmode="email" autocomplete="username" placeholder="willington.pena@aerocivil.gov.co" aria-label="Correo institucional" required></label>
     <p class="g-msg" role="alert" aria-live="polite"></p>
     <button class="g-btn g-btn-go" type="submit">Enviar enlace</button>
     <div class="g-links"><button class="g-link" type="button" data-go="login">Volver a ingresar</button></div>
@@ -232,6 +235,7 @@ label.ck{margin:9px 0}summary{padding:6px 0}
     <button class="g-btn g-btn-go" type="button" id="vf-check">Ya verifiqué mi correo</button>
     <div class="g-links"><button class="g-link" type="button" id="vf-resend">Reenviar correo</button><button class="g-link" type="button" id="vf-out">Usar otra cuenta</button></div>
   </div>
+  <p class="g-by">Desarrollado por <b>Willington Peña Montenegro</b></p>
 </section>
 </div>
 </div>
