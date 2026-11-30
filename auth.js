@@ -21,6 +21,7 @@ async function boot() {
   const say = (pane, t, ok) => { const m = msgOf(pane); m.textContent = t || ''; m.classList.toggle('ok', !!ok); };
   const show = (form, view) => { gate.dataset.form = form; gate.dataset.view = view || 'form'; gate.querySelectorAll('.g-msg').forEach(m => m.textContent = ''); };
   gate.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
+    try { localStorage.setItem('perisei:visto', '1'); } catch { /* sin almacenamiento */ }
     const g = b.dataset.go; if (g === 'welcome') show(gate.dataset.form, 'welcome'); else show(g, 'form');
     const f = gate.querySelector(`[data-pane="${g}"] input`); if (f && matchMedia('(min-width:701px)').matches) f.focus();
   }));
@@ -104,7 +105,8 @@ async function boot() {
   const out = async () => { stopPoll(); try { await A.signOut(auth); } catch { /* sigue */ } location.reload(); };
   $('vf-out').addEventListener('click', out);
   const so = $('signout'); if (so) so.addEventListener('click', out);
-  if (matchMedia('(max-width:700px)').matches === false) show('login', 'form');
+  let visto = false; try { visto = !!localStorage.getItem('perisei:visto'); } catch { /* primera vez */ }
+  show('login', visto ? 'form' : 'welcome');                    // la bienvenida solo la primera vez
 }
 
 if (!configured) {
