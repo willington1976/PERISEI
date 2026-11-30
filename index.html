@@ -378,7 +378,7 @@ const feat = (geometry, properties) => ({ type: 'Feature', geometry, properties 
 const STREET_CLASS = /^(residential|living_street|service)$/;
 /* Servicios de emergencia que se muestran como pines. Todo lo demás de OSM (consultorios sin nombre, droguerías, etc.) se descarta. */
 const RX_CR = /cruz roja/i, RX_DC = /defensa civil/i, RX_BOM = /bomberos/i, RX_POL = /polic[ií]a/i, RX_MIL = /ej[eé]rcito|batall[oó]n|brigada|fuerza a[eé]rea|armada|base militar/i;
-const NO_SALUD = /veterinar|droguer|farmac|naturist|natural|est[eé]tic|spa\b|cosm[eé]t|[oó]ptic|odontol|dental|belleza|masaj|nutric|suplement|tienda|productos|mascota|laboratorio|rayos|ecograf|consultorio/i;   // lo que no sirve para llevar un herido
+const NO_SALUD = /veterinar|droguer|farmac|naturist|natural|est[eé]tic|spa\b|cosm[eé]t|[oó]ptic|odontol|dental|belleza|masaj|nutric|suplement|tienda|productos|mascota|laboratorio|rayos|ecograf|consultorio|\bIPS\b|\bEPS(S)?\b|sisb[eé]n|punto de atenci[oó]n|oficina|alcald[ií]a|secretar[ií]a|afiliaci/i;   // lo que no sirve para llevar un herido
 const NO_POR_NOMBRE = /^(pharmacy|restaurant|cafe|fast_food|bar|bank|marketplace|parking|fuel|school|kindergarten)$/;
 function poiKind(t) {
   if (t.highway || t.waterway || t.aeroway || t.natural || t.place || t.railway) return null;
