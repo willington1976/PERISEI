@@ -1,12 +1,12 @@
 /* Configuración web de Firebase (Consola > Configuración del proyecto > Tus apps > Web).
    Estos valores NO son secretos: identifican el proyecto; la seguridad está en Auth y en firestore.rules.
-   Mientras apiKey diga PEGAR_AQUI, PERISEI abre sin pedir inicio de sesión. */
+   Si apiKey dijera PEGAR_AQUI, PERISEI abriría sin pedir inicio de sesión. */
 window.PERISEI_FIREBASE = {
-  apiKey: 'PEGAR_AQUI',
-  authDomain: 'PEGAR_AQUI.firebaseapp.com',
-  projectId: 'PEGAR_AQUI',
-  storageBucket: 'PEGAR_AQUI.firebasestorage.app',
-  messagingSenderId: 'PEGAR_AQUI',
-  appId: 'PEGAR_AQUI'
+  apiKey: 'AIzaSyDSSmt7RhQ8mwWY2KhZG45EMuY4YMTh02c',
+  authDomain: 'studio-4995135505-1bdf2.firebaseapp.com',
+  projectId: 'studio-4995135505-1bdf2',
+  storageBucket: 'studio-4995135505-1bdf2.firebasestorage.app',
+  messagingSenderId: '127475015683',
+  appId: '1:127475015683:web:4a9b92ccac223f08216e36'
 };
 window.PERISEI_DOMAINS = ['aerocivil.gov.co'];   // dominios de correo permitidos (exactos, sin subdominios)
