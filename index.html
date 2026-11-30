@@ -67,6 +67,8 @@ input[type=range]{width:100%}
 .pinleg span{display:flex;align-items:center;gap:8px}.pinleg img{width:14px;height:18px;flex:none}
 .lbl{color:#fff;font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap;pointer-events:none}
 .ringlbl{color:#ffb77a;font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
+.gedge{color:#fff;font:700 11px var(--mono);text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
+.gcell{color:rgba(255,255,255,.85);font:600 12px var(--mono);text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
 .arp{width:22px;height:22px;border:3px solid #fff;border-radius:50%;background:#ff6a00;box-shadow:0 0 0 2px #000}
 .arptag{position:absolute;left:26px;top:-2px;color:#fff;font-weight:700;font-size:12px;text-shadow:0 0 3px #000,0 0 3px #000}
 #alert{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:10;max-width:min(560px,calc(100% - 24px));background:#3a1616;color:#ffd6d6;border:1px solid #a33;border-radius:8px;padding:10px 34px 10px 12px;font-size:12.5px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
@@ -309,6 +311,8 @@ label.ck{margin:12px 0}summary{padding:6px 0}
     <label class="ck"><input type="checkbox" data-l="hillshade" checked> Sombreado del relieve</label>
     <label class="ck"><input type="checkbox" data-l="rings" checked> Anillos de distancia</label>
     <label class="ck"><input type="checkbox" data-l="axes" checked> Ejes de pista prolongados</label>
+    <label class="ck"><input type="checkbox" data-l="grid"> Cuadrícula de referencia</label>
+    <div class="row"><select id="gsz" class="grow" aria-label="Tamaño de celda"><option value="60" selected>Celda 1′ (≈1.8 km)</option><option value="30">Celda 30″ (≈0.9 km)</option><option value="15">Celda 15″ (≈0.46 km)</option></select></div>
     <label class="ck"><input type="checkbox" data-l="aero" checked> Pistas y calles de rodaje</label>
     <label class="ck"><input type="checkbox" data-l="vias" checked> Vías y caminos</label>
     <label class="ck"><input type="checkbox" data-l="calles"> Calles urbanas (descarga más datos)</label>
@@ -713,7 +717,7 @@ function addStack() {
   map.addSource('sat', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagen: Esri, Maxar, Earthstar Geographics' });
   map.addSource('osmr', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '© OpenStreetMap contributors' });
   map.addSource('slopesrc', slopeSrcDef());
-  for (const id of ['rings', 'axes', 'ticks', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'mine', 'locline']) map.addSource(id, { type: 'geojson', data: FC([]) });
+  for (const id of ['rings', 'axes', 'ticks', 'grid', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'mine', 'locline']) map.addSource(id, { type: 'geojson', data: FC([]) });
 
   map.addLayer({ id: 'base-sat', type: 'raster', source: 'sat' });
   map.addLayer({ id: 'base-osm', type: 'raster', source: 'osmr', layout: { visibility: 'none' } });
@@ -728,6 +732,7 @@ function addStack() {
     'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 15, 2.4] } });
   map.addLayer({ id: 'aero', type: 'line', source: 'aero', filter: ['==', ['geometry-type'], 'LineString'], paint: {
     'line-color': '#ffffff', 'line-width': ['match', ['get', 'aeroway'], 'runway', 5, 2] } });
+  map.addLayer({ id: 'grid', type: 'line', source: 'grid', layout: { visibility: 'none' }, paint: { 'line-color': '#ffffff', 'line-opacity': 0.6, 'line-width': ['case', ['get', 'major'], 1.3, 0.6] } });
   map.addLayer({ id: 'rings', type: 'line', source: 'rings', paint: { 'line-color': '#ff6a00', 'line-width': ['case', ['get', 'main'], 2.5, 1.2], 'line-dasharray': [3, 2] } });
   map.addLayer({ id: 'axes', type: 'line', source: 'axes', paint: { 'line-color': '#ff6a00', 'line-width': 2, 'line-dasharray': [4, 2] } });
   map.addLayer({ id: 'ticks', type: 'circle', source: 'ticks', paint: { 'circle-radius': 3, 'circle-color': '#ff6a00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } });
@@ -802,6 +807,97 @@ async function getOSM(kind, force) {
 }
 const fmtAge = t => { const m = Math.round((Date.now() - t) / 60000); return m < 90 ? `hace ${m} min` : m < 2880 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; };
 
+/* ---------- Cuadrícula geográfica y UTM ---------- */
+// Retícula fija sobre paralelos y meridianos (WGS-84): es la misma para todos, sin depender del aeropuerto, del radio ni del dispositivo.
+// Celda de 1′ = "MM/mm": minuto de latitud / minuto de longitud (valor absoluto, dentro de su grado), p. ej. 19/23.
+// 30″ y 15″ la subdividen en cuadrantes: "19/23-SE" (30″) y "19/23-SE-NW" (15″). Una celda incluye su borde más cercano al ecuador y a Greenwich.
+const GSTEPS = { 60: 1, 30: 0.5, 15: 0.25 };         // segundos de arco → minutos de arco
+let gridMarkers = [], gridCellMarkers = [];
+const gridOn = () => document.querySelector('[data-l=grid]').checked;
+function gridCellName(lat, lon, sec) {
+  const la = Math.abs(lat) * 60 + 1e-9, lo = Math.abs(lon) * 60 + 1e-9, mi = Math.floor(la), mj = Math.floor(lo);
+  let t = `${pad(mi % 60, 2)}/${pad(mj % 60, 2)}`, fa = la - mi, fo = lo - mj;
+  for (let n = sec === 30 ? 1 : sec === 15 ? 2 : 0; n > 0; n--) {
+    const hi = fa >= 0.5, hj = fo >= 0.5;           // mitad de mayor magnitud: al sur si lat < 0, al norte si lat ≥ 0 (igual para lon)
+    t += '-' + ((lat >= 0) === hi ? 'N' : 'S') + ((lon >= 0) === hj ? 'E' : 'W');
+    fa = (fa * 2) % 1; fo = (fo * 2) % 1;
+  }
+  return t;
+}
+const gridDeg = (lat, lon) => `${Math.floor(Math.abs(lat))}°${lat >= 0 ? 'N' : 'S'} ${Math.floor(Math.abs(lon))}°${lon >= 0 ? 'E' : 'W'}`;
+const secTxt = sec => sec === 60 ? '1′' : `${sec}″`;
+function gridLabelFor(lat, lon) {                // texto para popups; '' si la cuadrícula está apagada
+  if (!cur || !gridOn()) return '';
+  const sec = +$('gsz').value;
+  return `${gridCellName(lat, lon, sec)} (celda de ${secTxt(sec)}, ${gridDeg(lat, lon)})`;
+}
+function gridRanges(m) {                         // índices de línea (múltiplos del paso) que cubren el radio
+  const R = cur.R * 1000, ky = ER * RAD, kx = ER * Math.cos(cur.lat * RAD) * RAD, k = m / 60;
+  return { R, ky, kx, k, y0: Math.floor((cur.lat - R / ky) / k), y1: Math.ceil((cur.lat + R / ky) / k), x0: Math.floor((cur.lon - R / kx) / k), x1: Math.ceil((cur.lon + R / kx) / k) };
+}
+function buildGrid() {
+  if (!map || !cur || !map.getSource('grid')) return;
+  const m = GSTEPS[+$('gsz').value], { R, ky, kx, k, y0, y1, x0, x1 } = gridRanges(m), lines = [];
+  const whole = i => Number.isInteger(+(i * m).toFixed(6));
+  for (let iy = y0; iy <= y1; iy++) {
+    const lat = iy * k, dy = (lat - cur.lat) * ky; if (Math.abs(dy) >= R) continue;
+    const dx = Math.sqrt(R * R - dy * dy) / kx;
+    lines.push(feat({ type: 'LineString', coordinates: [[cur.lon - dx, lat], [cur.lon + dx, lat]] }, { major: whole(iy) }));
+  }
+  for (let ix = x0; ix <= x1; ix++) {
+    const lon = ix * k, dx = (lon - cur.lon) * kx; if (Math.abs(dx) >= R) continue;
+    const dy = Math.sqrt(R * R - dx * dx) / ky;
+    lines.push(feat({ type: 'LineString', coordinates: [[lon, cur.lat - dy], [lon, cur.lat + dy]] }, { major: whole(ix) }));
+  }
+  map.getSource('grid').setData(FC(lines));
+  gridMarkers.forEach(mk => mk.remove()); gridMarkers = [];
+  const on = gridOn(), out = R + 650;
+  const add = (txt, lon, lat) => {
+    const el = Object.assign(document.createElement('div'), { className: 'gedge', textContent: txt }); el.style.display = on ? '' : 'none';
+    gridMarkers.push(new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map));
+  };
+  const minute = v => pad(Math.floor(Math.abs(v) * 60 + 1e-9) % 60, 2);
+  for (let j = Math.floor((cur.lon - R / kx) * 60); j <= Math.ceil((cur.lon + R / kx) * 60); j++) {     // columnas de 1′: minuto de longitud
+    const lon = (j + 0.5) / 60, dx = (lon - cur.lon) * kx; if (Math.abs(dx) >= out) continue;
+    const dy = Math.sqrt(out * out - dx * dx) / ky; add(minute(lon), lon, cur.lat + dy); add(minute(lon), lon, cur.lat - dy);
+  }
+  for (let i = Math.floor((cur.lat - R / ky) * 60); i <= Math.ceil((cur.lat + R / ky) * 60); i++) {     // filas de 1′: minuto de latitud
+    const lat = (i + 0.5) / 60, dy = (lat - cur.lat) * ky; if (Math.abs(dy) >= out) continue;
+    const dx = Math.sqrt(out * out - dy * dy) / kx; add(minute(lat), cur.lon - dx, lat); add(minute(lat), cur.lon + dx, lat);
+  }
+}
+function drawGridCells() {                       // rótulo dentro de cada celda visible, solo si cabe y son ≤ 400
+  gridCellMarkers.forEach(mk => mk.remove()); gridCellMarkers = [];
+  if (!map || !cur || !gridOn()) return;
+  const sec = +$('gsz').value, m = GSTEPS[sec], { R, ky, kx, k, y0, y1, x0, x1 } = gridRanges(m);
+  const len = sec === 60 ? 5 : sec === 30 ? 8 : 11, cellPx = m * 1845 / (156543.03 * Math.cos(cur.lat * RAD) / 2 ** map.getZoom());
+  if (cellPx < len * 7.5 + 6) return;            // zoom muy alejado: los rótulos no caben, quedan solo los de borde
+  const b = map.getBounds(), cells = [];
+  for (let iy = y0; iy < y1; iy++) for (let ix = x0; ix < x1; ix++) {
+    const lat = (iy + 0.5) * k, lon = (ix + 0.5) * k;
+    if (Math.hypot((lat - cur.lat) * ky, (lon - cur.lon) * kx) > R || lon < b.getWest() || lon > b.getEast() || lat < b.getSouth() || lat > b.getNorth()) continue;
+    if (cells.push([gridCellName(lat, lon, sec), lon, lat]) > 400) return;
+  }
+  cells.forEach(([txt, lon, lat]) => {
+    const el = Object.assign(document.createElement('div'), { className: 'gcell', textContent: txt });
+    gridCellMarkers.push(new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map));
+  });
+}
+
+// UTM (WGS84, series de Krüger de 3 términos; error de milímetros dentro de la zona)
+function toUTM(lat, lon) {
+  const a = 6378137, f = 1 / 298.257223563, n = f / (2 - f), k0 = 0.9996, c = 2 * Math.sqrt(n) / (1 + n);
+  const zone = Math.min(60, Math.floor((lon + 180) / 6) + 1), dλ = lon * RAD - (zone * 6 - 183) * RAD, φ = lat * RAD;
+  const A = a / (1 + n) * (1 + n * n / 4 + n ** 4 / 64);
+  const al = [n / 2 - 2 * n * n / 3 + 5 * n ** 3 / 16, 13 * n * n / 48 - 3 * n ** 3 / 5, 61 * n ** 3 / 240];
+  const t = Math.sinh(Math.atanh(Math.sin(φ)) - c * Math.atanh(c * Math.sin(φ)));
+  const ξ = Math.atan2(t, Math.cos(dλ)), η = Math.atanh(Math.sin(dλ) / Math.sqrt(1 + t * t));
+  let E = η, N = ξ;
+  al.forEach((x, j) => { const m = 2 * (j + 1); E += x * Math.cos(m * ξ) * Math.sinh(m * η); N += x * Math.sin(m * ξ) * Math.cosh(m * η); });
+  return { zone, hem: lat >= 0 ? 'N' : 'S', e: 500000 + k0 * A * E, n: (lat >= 0 ? 0 : 1e7) + k0 * A * N };
+}
+const fmtUTM = (lat, lon) => { const u = toUTM(lat, lon); return `UTM ${u.zone}${u.hem} E ${Math.round(u.e)} N ${Math.round(u.n)}`; };
+
 function rebuildGeometry() {
   const { lat, lon, R } = cur, rings = [];
   const steps = R >= 10 ? [R / 4, R / 2, R] : [R / 2, R];
@@ -826,6 +922,7 @@ function rebuildGeometry() {
   const el = document.createElement('div'); el.className = 'arp';
   el.insertAdjacentHTML('beforeend', `<span class="arptag">${esc(cur.code)}</span>`);
   arpMarker = new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map);
+  buildGrid(); drawGridCells();
 }
 
 function applyOSM(rec, which) {
@@ -1100,10 +1197,11 @@ function renderLoc() {
   let h = `<b>Punto ubicado</b><br>`;
   h += loc.notes.map(n => `<div class="lnote">${esc(n)}</div>`).join('');
   h += `<span class="mut">Leído como: latitud ${esc(loc.fmt.lat)} · longitud ${esc(loc.fmt.lon)}</span>`;
-  h += `<code>${esc(fmtDec(lat, lon))}\n${esc(fmtDMS(lat, lon))}\n${esc(fmtDM(lat, lon))}\nAIP ${esc(fmtAIP(lat, lon))}</code>`;
+  h += `<code>${esc(fmtDec(lat, lon))}\n${esc(fmtDMS(lat, lon))}\n${esc(fmtDM(lat, lon))}\nAIP ${esc(fmtAIP(lat, lon))}\n${esc(fmtUTM(lat, lon))}</code>`;
   if (cur) {
     const d = distance(cur.lat, cur.lon, lat, lon);
     h += `<div class="res"><span class="n">${(d / 1852).toFixed(2)} NM</span><span>${(d / 1000).toFixed(2)} km · rumbo ${brgTxt(bearing(cur.lat, cur.lon, lat, lon), mv)}</span></div><div class="mut">desde el ARP ${esc(cur.code)}</div>`;
+    const gl = gridLabelFor(lat, lon); if (gl) h += `<div class="mut">Cuadrícula: <b>${esc(gl)}</b></div>`;
     for (const rw of cur.runways || []) {
       const ids = String(rw.ref || '').split('/');
       [[ids[0], rw.a], [ids[1], rw.b]].forEach(([id, p]) => {
@@ -1169,6 +1267,7 @@ const bindMapClick = () => map.on('click', async e => {
   const { lat, lng } = e.lngLat;
   showPopup(e.lngLat, `<b>Punto</b><br>${lat.toFixed(5)}, ${lng.toFixed(5)}<br>
     Desde ARP: ${(distance(cur.lat, cur.lon, lat, lng) / 1000).toFixed(2)} km · rumbo ${bearing(cur.lat, cur.lon, lat, lng).toFixed(0)}°<br>
+    ${gridLabelFor(lat, lng) ? `Cuadrícula: <b>${esc(gridLabelFor(lat, lng))}</b><br>` : ''}<span style="font:11px var(--mono)">${esc(fmtUTM(lat, lng))}</span><br>
     <span id="el">Elevación: …</span><hr>
     <select id="tp">${Object.entries(PT_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
     <input id="nm" type="text" placeholder="Nombre u observación"><button id="sv">Guardar punto</button>`, el => {
@@ -1182,7 +1281,7 @@ const bindMapClick = () => map.on('click', async e => {
 });
 
 function setVisible(ids, on) { ids.forEach(id => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')); }
-const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings'], axes: ['axes', 'ticks'], aero: ['aero'], vias: ['vias'], calles: ['calles'], agua: ['agua-pol', 'agua-lin'], pois: ['pois'], mine: ['mine'] };
+const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings'], axes: ['axes', 'ticks'], grid: ['grid'], aero: ['aero'], vias: ['vias'], calles: ['calles'], agua: ['agua-pol', 'agua-lin'], pois: ['pois'], mine: ['mine'] };
 
 function bindUI() {
   $('alertx').onclick = hideAlert;
@@ -1196,9 +1295,12 @@ function bindUI() {
     const k = ck.dataset.l;
     if (k === 'lugares') { document.querySelectorAll('.lbl').forEach(n => n.style.display = ck.checked ? '' : 'none'); return; }
     if (k === 'rings') ringMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none');
+    if (k === 'grid') { gridMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none'); drawGridCells(); }
     setVisible(LAYER_MAP[k], ck.checked);
     if (k === 'calles' && ck.checked && cur && !loading && !(cur.counts && cur.counts.calles != null)) { try { await ensureStreets(false); } catch (e) { showError(e.message); } }
   }));
+  $('gsz').onchange = () => { buildGrid(); drawGridCells(); };
+  map.on('moveend', drawGridCells);
   $('base').onchange = () => { const v = $('base').value; setVisible(['base-sat'], v === 'sat'); setVisible(['base-osm'], v === 'osm'); };
   $('exag').oninput = () => { const v = +$('exag').value; $('exv').textContent = v; map.setTerrain({ source: 'dem', exaggeration: v }); };
   $('slop').oninput = () => { const v = +$('slop').value; $('exs').textContent = v; map.setPaintProperty('slope', 'raster-opacity', v / 100); };
