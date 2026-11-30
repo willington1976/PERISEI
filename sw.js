@@ -1,4 +1,4 @@
-const CACHE = 'entorno-aeropuertos-v1';
+const CACHE = 'entorno-aeropuertos-v2';
 
 self.addEventListener('install', e => { self.skipWaiting(); });
 
@@ -11,7 +11,7 @@ self.addEventListener('activate', e => {
 });
 
 function isStaticCdn(u) {
-  return u.hostname === 'unpkg.com' || (u.hostname === 's3.amazonaws.com' && u.pathname.startsWith('/elevation-tiles-prod/'));
+  return u.hostname === 'unpkg.com' || (u.hostname === 'www.gstatic.com' && u.pathname.startsWith('/firebasejs/')) || (u.hostname === 's3.amazonaws.com' && u.pathname.startsWith('/elevation-tiles-prod/'));
 }
 
 self.addEventListener('fetch', e => {

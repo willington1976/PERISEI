@@ -65,9 +65,182 @@ label.ck{margin:9px 0}summary{padding:6px 0}
 }
 .grab{display:none;position:sticky;top:0;z-index:2;width:100%;height:30px;margin:0 0 4px;padding:0;border:0;background:var(--panel);border-radius:14px 14px 0 0}
 .grab::before{content:'';display:block;width:44px;height:5px;border-radius:3px;background:#5c6e85;margin:0 auto}
+/* ---------- Acceso (Firebase Auth) ---------- */
+:root{--g-bg:#dde5ef;--g-paper:#ffffff;--g-ink:#0b2447;--g-mut:#4a5d78;--g-az:#1b4f9c;--g-az-d:#123a78;--g-az-l:#cfe0f5;--g-or:#ff6a00;--g-err:#ffd7c4;--g-err-l:#a8330a;--g-line:#8fb0e0;--g-serif:Georgia,"Times New Roman",serif;--g-sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#gate{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:var(--g-bg);color:var(--g-ink);font-family:var(--g-sans);overflow:auto;padding:24px}
+#gate[hidden]{display:none}
+#gate *{box-sizing:border-box}
+.g-stage{position:relative;width:min(700px,100%);height:600px;flex:none}
+.g-welcome,.g-form{position:absolute;border-radius:22px;box-shadow:0 12px 34px rgba(11,36,71,.18)}
+.g-welcome{left:0;top:26px;width:340px;height:540px;background:var(--g-paper);padding:34px 58px 24px 28px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.g-form{right:0;top:0;width:370px;min-height:600px;background:var(--g-az);color:var(--g-paper);padding:30px 30px 26px;display:flex;flex-direction:column}
+.g-title{font:600 30px/1.1 var(--g-serif);margin:0 0 6px;letter-spacing:.02em}
+.g-sub{margin:0 0 6px;color:var(--g-mut);font-size:13px;max-width:24ch}
+.g-art{width:100%;height:auto;display:block}
+.g-welcome .g-art{margin:8px 0 14px}
+.g-form .g-art{width:78%;margin:0 auto 6px}
+.g-h2{font:600 26px/1.15 var(--g-serif);margin:0 0 10px;text-align:center}
+.g-btn{display:block;width:100%;border:0;border-radius:999px;padding:13px 16px;font:600 15px/1.2 var(--g-sans);cursor:pointer;transition:background-color .15s,transform .15s}
+.g-btn+.g-btn{margin-top:12px}
+.g-btn:active{transform:translateY(1px)}
+.g-btn[disabled]{opacity:.6;cursor:default}
+.g-btn-az{background:var(--g-az);color:var(--g-paper)}.g-btn-az:hover{background:var(--g-az-d)}
+.g-btn-or{background:var(--g-or);color:var(--g-ink)}.g-btn-or:hover{background:#ff7d22}
+.g-btn-go{background:var(--g-az-d);color:var(--g-paper);margin-top:14px}.g-btn-go:hover{background:var(--g-ink)}
+.g-welcome .g-btn{max-width:260px}
+.g-fine{margin:auto 0 0;padding-top:14px;font-size:12px;color:var(--g-mut);max-width:30ch}
+.fld{display:flex;align-items:center;gap:10px;border:1.5px solid var(--g-line);border-radius:999px;padding:0 16px;margin:0 0 11px;height:46px;transition:border-color .15s,background-color .15s}
+.fld:focus-within{border-color:var(--g-paper);background:rgba(255,255,255,.08)}
+.fld .ic{width:18px;height:18px;flex:none;stroke:var(--g-az-l);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#gate .fld input{flex:1 1 auto;min-width:0;width:100%;height:100%;border:0;outline:0;background:transparent;color:var(--g-paper);font:15px var(--g-sans);padding:0}
+#gate .fld input::placeholder{color:var(--g-az-l);opacity:.9}
+.g-ck{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.35;margin:4px 4px 6px;color:var(--g-paper);cursor:pointer}
+.g-ck input{margin-top:2px;width:16px;height:16px;flex:none;accent-color:var(--g-or)}
+.g-msg{min-height:20px;margin:4px 6px 0;font-size:13px;line-height:1.35;color:var(--g-err);text-align:center}
+.g-msg.ok{color:var(--g-paper)}
+.g-links{margin-top:auto;padding-top:14px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px}
+#gate .g-link{background:none;border:0;color:var(--g-az-l);font:13px var(--g-sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px}
+#gate .g-link:hover{color:var(--g-paper)}
+.g-back{display:none;align-self:flex-start;margin:-8px 0 4px -8px}
+.g-note{font-size:13px;line-height:1.45;text-align:center;margin:0 6px 8px;color:var(--g-paper)}
+#gate :focus-visible{outline:3px solid var(--g-or);outline-offset:2px}
+#gate .fld input:focus-visible{outline:0}
+.g-pane{display:flex;flex-direction:column;flex:1}
+#gate:not([data-form="login"]) [data-pane="login"],#gate:not([data-form="register"]) [data-pane="register"],#gate:not([data-form="recover"]) [data-pane="recover"],#gate:not([data-form="verify"]) [data-pane="verify"]{display:none}
+.s{stroke:var(--g-ink);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;fill:none}
+.f-w{fill:var(--g-paper)}.f-b{fill:var(--g-az)}.f-l{fill:var(--g-az-l)}.f-o{fill:var(--g-or)}.f-k{fill:var(--g-ink)}
+.s-th{stroke-width:1.6}.s-w{stroke:var(--g-paper)}.s-l{stroke:var(--g-line)}.s-o{stroke:var(--g-or)}.dash{stroke-dasharray:5 6}
+@media(max-width:700px){
+#gate{align-items:flex-start;padding:16px}
+.g-stage{height:auto;width:min(400px,100%);margin:auto}
+.g-welcome,.g-form{position:relative;inset:auto;width:100%;height:auto;min-height:0}
+.g-welcome{padding:34px 28px 22px}
+#gate[data-view="welcome"] .g-form,#gate[data-view="form"] .g-welcome{display:none}
+.g-back{display:inline-block}
+}
+@media(prefers-reduced-motion:reduce){#gate *{transition:none!important}}
+.who{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:10px;font-size:12px;color:var(--mut)}
+.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who button{padding:4px 10px;min-height:0}
 </style>
 </head>
 <body>
+<div id="gate" data-view="welcome" data-form="login">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.5 20c.8-4 3.8-5.8 7.5-5.8s6.7 1.8 7.5 5.8"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6.5-6 6.5-11A6.5 6.5 0 0 0 5.5 10c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+</defs></svg>
+<div class="g-stage">
+
+<section class="g-welcome" aria-label="Bienvenida">
+  <h1 class="g-title">PERISEI</h1>
+  <p class="g-sub">El entorno del aeropuerto, antes de la emergencia</p>
+  <svg class="g-art" viewBox="0 0 300 200" role="img" aria-label="Carro de bomberos aeronáuticos junto a la torre de control">
+    <path class="s s-th s-l" d="M26 52a9 9 0 0 1 17-5 11 11 0 0 1 21 2 8 8 0 0 1 1 16H30a8 8 0 0 1-4-13z"/>
+    <path class="s s-th s-l" d="M214 34a7 7 0 0 1 13-3 9 9 0 0 1 17 2 6 6 0 0 1 0 12h-28a6 6 0 0 1-2-11z"/>
+    <rect class="f-o" x="104" y="22" width="5" height="5" transform="rotate(45 106.500 24.500)"/><rect class="f-l" x="70" y="84" width="5" height="5" transform="rotate(45 72.500 86.500)"/><rect class="f-l" x="262" y="96" width="5" height="5" transform="rotate(45 264.500 98.500)"/><circle class="f-l" cx="158" cy="50" r="2.500"/><circle class="f-l" cx="42" cy="110" r="2.500"/>
+    <polygon class="s f-w" points="236,176 262,176 258,108 240,108"/>
+    <path class="s f-l" d="M226 108h42l-8-20h-26z"/>
+    <rect class="s f-b" x="231" y="76" width="32" height="12" rx="2"/>
+    <rect class="s f-w" x="236" y="92" width="22" height="10" rx="1"/>
+    <path class="s" d="M247 76V58"/><circle class="s f-o" cx="247" cy="55" r="4"/>
+    <path class="s" d="M10 176h284"/>
+    <path class="s s-th dash" d="M16 190h272"/>
+    <rect class="s f-w" x="44" y="106" width="88" height="30" rx="14"/>
+    <path class="s" d="M60 106v30M88 106v30" stroke-width="1.800"/>
+    <rect class="s f-o" x="44" y="130" width="130" height="32" rx="4"/>
+    <polygon class="s f-o" points="132,130 132,104 154,104 176,132"/>
+    <polygon class="s f-l" points="138,110 152,110 166,128 138,128"/>
+    <rect class="s f-b" x="142" y="98" width="12" height="6" rx="2"/>
+    <rect class="s f-k" x="86" y="100" width="12" height="6"/>
+    <path class="s" stroke-width="5" d="M92 100 120 84"/>
+    <path class="s s-th s-l dash" d="M122 82C156 58 200 66 210 118"/>
+    <circle class="f-l" cx="170" cy="66" r="2.500"/><circle class="f-l" cx="196" cy="84" r="2.500"/><circle class="f-l" cx="206" cy="104" r="2.500"/>
+    <circle class="s f-k" cx="64" cy="164" r="12"/><circle class="f-w" cx="64" cy="164" r="4.500"/>
+    <circle class="s f-k" cx="104" cy="164" r="12"/><circle class="f-w" cx="104" cy="164" r="4.500"/>
+    <circle class="s f-k" cx="152" cy="164" r="12"/><circle class="f-w" cx="152" cy="164" r="4.500"/>
+  </svg>
+  <button class="g-btn g-btn-az" type="button" data-go="register">Crear cuenta</button>
+  <button class="g-btn g-btn-or" type="button" data-go="login">Ingresar</button>
+  <p class="g-fine">Solo para personal con correo institucional @aerocivil.gov.co</p>
+</section>
+
+<section class="g-form" aria-label="Acceso">
+  <button class="g-link g-back" type="button" data-go="welcome">Volver</button>
+
+  <form class="g-pane" data-pane="login" novalidate>
+    <h2 class="g-h2">Ingresar</h2>
+    <svg class="g-art" viewBox="0 0 260 150" role="img" aria-label="Avión con anillos de distancia">
+      <circle class="s s-th s-w dash" cx="130" cy="75" r="30"/><circle class="s s-th s-w dash" cx="130" cy="75" r="52"/><circle class="s s-th s-w dash" cx="130" cy="75" r="72"/>
+      <circle class="s f-o" cx="196" cy="42" r="5"/><circle class="s f-w" cx="64" cy="116" r="4"/>
+      <g transform="rotate(-38 130 75)">
+        <polygon class="s f-w" points="123,64 52,98 52,108 123,92"/><polygon class="s f-w" points="137,64 208,98 208,108 137,92"/>
+        <ellipse class="s f-o" cx="92" cy="86" rx="5" ry="9" transform="rotate(-27 92 86)"/><ellipse class="s f-o" cx="168" cy="86" rx="5" ry="9" transform="rotate(27 168 86)"/>
+        <polygon class="s f-w" points="123,112 104,126 104,132 123,126"/><polygon class="s f-w" points="137,112 156,126 156,132 137,126"/>
+        <path class="s f-w" d="M130 20c7 6 7 16 7 26v70c0 8-3 14-7 20-4-6-7-12-7-20V46c0-10 0-20 7-26z"/>
+        <path class="s" d="M127 30h6"/>
+      </g>
+    </svg>
+    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="lg-mail" type="email" inputmode="email" autocomplete="username" placeholder="Correo institucional" aria-label="Correo institucional" required></label>
+    <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="lg-pass" type="password" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña" required></label>
+    <label class="g-ck"><input id="lg-keep" type="checkbox" checked> Mantener la sesión en este equipo</label>
+    <p class="g-msg" role="alert" aria-live="polite"></p>
+    <button class="g-btn g-btn-go" type="submit">Ingresar</button>
+    <div class="g-links"><button class="g-link" type="button" data-go="recover">¿Olvidó su contraseña?</button><button class="g-link" type="button" data-go="register">Crear cuenta</button></div>
+  </form>
+
+  <form class="g-pane" data-pane="register" novalidate>
+    <h2 class="g-h2">Crear cuenta</h2>
+    <label class="fld"><svg class="ic"><use href="#i-user"/></svg><input id="rg-name" type="text" autocomplete="name" placeholder="Nombre completo" aria-label="Nombre completo" required></label>
+    <label class="fld"><svg class="ic"><use href="#i-pin"/></svg><input id="rg-st" type="text" autocomplete="off" placeholder="Estación o aeropuerto (ej. SKYP)" aria-label="Estación o aeropuerto" maxlength="40"></label>
+    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="rg-mail" type="email" inputmode="email" autocomplete="email" placeholder="Correo @aerocivil.gov.co" aria-label="Correo institucional" required></label>
+    <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="rg-pass" type="password" autocomplete="new-password" placeholder="Contraseña (mínimo 8)" aria-label="Contraseña" required></label>
+    <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="rg-pass2" type="password" autocomplete="new-password" placeholder="Repita la contraseña" aria-label="Repita la contraseña" required></label>
+    <label class="g-ck"><input id="rg-ok" type="checkbox"> Entiendo que PERISEI es una herramienta de estudio y planeación, no de navegación operativa.</label>
+    <p class="g-msg" role="alert" aria-live="polite"></p>
+    <button class="g-btn g-btn-go" type="submit">Crear cuenta</button>
+    <div class="g-links"><button class="g-link" type="button" data-go="login">Ya tengo cuenta</button></div>
+  </form>
+
+  <form class="g-pane" data-pane="recover" novalidate>
+    <h2 class="g-h2">Recuperar contraseña</h2>
+    <svg class="g-art" viewBox="0 0 260 170" role="img" aria-label="Baliza de emergencia emitiendo señal">
+      <path class="s s-th s-l" d="M14 160 48 122 82 160M176 160 212 128 246 160"/>
+      <path class="s s-th s-w" d="M114.800 54.800A16 16 0 0 1 145.200 54.800M107 45.500A30 30 0 0 1 153 45.500M99.500 37A44 44 0 0 1 160.500 37" transform="translate(0 10)"/>
+      <rect class="s f-w" x="126" y="72" width="8" height="26"/>
+      <circle class="s f-o" cx="130" cy="66" r="6"/>
+      <rect class="s f-w" x="104" y="96" width="52" height="60" rx="9"/>
+      <circle class="s f-o" cx="130" cy="122" r="11"/>
+      <path class="s" d="M114 143h32"/>
+      <path class="s" d="M10 160h240"/>
+    </svg>
+    <p class="g-note">Escriba su correo institucional y le enviaremos un enlace para crear una contraseña nueva.</p>
+    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="rc-mail" type="email" inputmode="email" autocomplete="username" placeholder="Correo institucional" aria-label="Correo institucional" required></label>
+    <p class="g-msg" role="alert" aria-live="polite"></p>
+    <button class="g-btn g-btn-go" type="submit">Enviar enlace</button>
+    <div class="g-links"><button class="g-link" type="button" data-go="login">Volver a ingresar</button></div>
+  </form>
+
+  <div class="g-pane" data-pane="verify">
+    <h2 class="g-h2">Revise su correo</h2>
+    <svg class="g-art" viewBox="0 0 260 150" role="img" aria-label="Sobre con marca de verificación">
+      <rect class="s f-w" x="62" y="44" width="136" height="88" rx="8"/>
+      <path class="s" d="M64 50l66 48 66-48"/>
+      <path class="s s-th" d="M64 128l48-40M196 128l-48-40"/>
+      <circle class="s f-o" cx="196" cy="44" r="17"/><path class="s" d="m188 44 6 6 11-12"/>
+      <circle class="s f-w" cx="40" cy="32" r="4"/><circle class="s f-w" cx="226" cy="116" r="3.500"/>
+    </svg>
+    <p class="g-note">Enviamos un enlace de verificación a <b id="vf-mail"></b>. Ábralo y vuelva aquí; esta pantalla avanza sola.</p>
+    <p class="g-msg" role="alert" aria-live="polite"></p>
+    <button class="g-btn g-btn-go" type="button" id="vf-check">Ya verifiqué mi correo</button>
+    <div class="g-links"><button class="g-link" type="button" id="vf-resend">Reenviar correo</button><button class="g-link" type="button" id="vf-out">Usar otra cuenta</button></div>
+  </div>
+</section>
+</div>
+</div>
+
 <div id="map"></div>
 <div id="alert" role="alert" hidden><span id="alertmsg"></span><button id="alertx" aria-label="Cerrar aviso">×</button></div>
 
@@ -130,10 +303,12 @@ label.ck{margin:9px 0}summary{padding:6px 0}
       <input id="file" type="file" accept=".geojson,.json,application/geo+json" hidden></div>
   </details>
 
+  <div class="who" id="who" hidden><span id="whoname"></span><button id="signout" type="button" class="sec">Salir</button></div>
   <div id="status"></div>
   <div class="warn">Herramienta de estudio y planeación, no de navegación operativa. El modelo de elevación tiene ~30 m de resolución y OpenStreetMap puede estar incompleto en zona rural: verifique en campo.</div>
 </aside>
 
+<script src="firebase-config.js"></script>
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script>
 'use strict';
@@ -378,14 +553,15 @@ const feat = (geometry, properties) => ({ type: 'Feature', geometry, properties 
 const STREET_CLASS = /^(residential|living_street|service)$/;
 /* Servicios de emergencia que se muestran como pines. Todo lo demás de OSM (consultorios sin nombre, droguerías, etc.) se descarta. */
 const RX_CR = /cruz roja/i, RX_DC = /defensa civil/i, RX_BOM = /bomberos/i, RX_POL = /polic[ií]a/i, RX_MIL = /ej[eé]rcito|batall[oó]n|brigada|fuerza a[eé]rea|armada|base militar/i;
-const NO_SALUD = /veterinar|droguer|farmac|naturist|natural|est[eé]tic|spa\b|cosm[eé]t|[oó]ptic|odontol|dental|belleza|masaj|nutric|suplement|tienda|productos|mascota|laboratorio|rayos|ecograf|consultorio|\bIPS\b|\bEPS(S)?\b|sisb[eé]n|punto de atenci[oó]n|oficina|alcald[ií]a|secretar[ií]a|afiliaci/i;   // lo que no sirve para llevar un herido
+const NO_SALUD = /veterinar|droguer|farmac|naturist|natural|est[eé]tic|spa\b|cosm[eé]t|[oó]ptic|odontol|dental|belleza|masaj|nutric|suplement|tienda|productos|mascota|laboratorio|rayos|ecograf|consultorio|\bIPS\b|\bEPS(S)?\b|sisb[eé]n|punto de atenci[oó]n|oficina|alcald[ií]a|secretar[ií]a|afiliaci|corporaci[oó]n/i;   // lo que no sirve para llevar un herido
+const NO_SALUD_MAYUS = /IPS|EPS|ESE\b(?=.*(oficina|punto))/;                  // siglas pegadas a otra palabra ("corporacionIPS"): solo en mayúsculas para no tocar palabras normales
 const NO_POR_NOMBRE = /^(pharmacy|restaurant|cafe|fast_food|bar|bank|marketplace|parking|fuel|school|kindergarten)$/;
 function poiKind(t) {
   if (t.highway || t.waterway || t.aeroway || t.natural || t.place || t.railway) return null;
   const nombreOk = !t.shop && !NO_POR_NOMBRE.test(t.amenity || ''), n = nombreOk ? `${t.name || ''} ${t.operator || ''}` : '';
   if (RX_CR.test(n)) return 'cruzroja';
   if (RX_DC.test(n)) return 'defensacivil';
-  const salud = !t.shop && t.name && !NO_SALUD.test(`${t.name} ${t.operator || ''} ${t.healthcare_speciality || ''}`);   // salud: solo con nombre y sin comercios / veterinarias / consultorios
+  const salud = !t.shop && t.name && !NO_SALUD_MAYUS.test(t.name) && !NO_SALUD.test(`${t.name} ${t.operator || ''} ${t.healthcare_speciality || ''}`);   // salud: solo con nombre y sin comercios / veterinarias / consultorios
   if (t.amenity === 'hospital' || t.healthcare === 'hospital') return salud ? 'hospital' : null;
   if (t.amenity === 'clinic' || t.healthcare === 'clinic') return salud ? 'clinica' : null;
   if (t.amenity === 'fire_station' || RX_BOM.test(n)) return 'bomberos';
@@ -1018,12 +1194,15 @@ async function saveOffline() {
   finally { btn.disabled = false; }
 }
 
-(async () => {
+let started = false;
+window.PERISEI_START = async () => {           // lo llama auth.js cuando hay sesión válida (o si Firebase no está configurado)
+  if (started) return; started = true;
   await initMap([AIRPORTS.SKYP.lon, AIRPORTS.SKYP.lat]);
   addStack(); bindUI(); bindMapClick();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   loadAirport(false);
-})();
+};
 </script>
+<script type="module" src="auth.js"></script>
 </body>
 </html>

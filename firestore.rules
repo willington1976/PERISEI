@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Cuenta con correo institucional y verificado
+    function institucional() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.matches('.*@aerocivil[.]gov[.]co');
+    }
+    function perfilValido() {
+      return request.resource.data.keys().hasOnly(['nombre', 'estacion', 'email', 'creado', 'ultimoAcceso'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 120
+        && request.resource.data.estacion is string && request.resource.data.estacion.size() <= 40;
+    }
+
+    // Perfil propio: cada usuario solo lee y escribe el suyo
+    match /usuarios/{uid} {
+      allow read: if institucional() && request.auth.uid == uid;
+      allow create, update: if institucional() && request.auth.uid == uid && perfilValido();
+      allow delete: if false;
+    }
+
+    // Todo lo demás, cerrado
+    match /{document=**} { allow read, write: if false; }
+  }
+}
