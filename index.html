@@ -328,18 +328,13 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 
   <!-- CORREDOR (módulo aislado; ver bloque CORREDOR en el script) -->
   <details id="corrbox">
-    <summary>Senda en Google Earth</summary>
-    <div class="mut" id="corrhint" style="font-size:11.5px">1) Marca la capa "Corredor de aproximación y salida". 2) Elige el extremo y descarga el archivo KML. 3) Ábrelo en Google Earth: trae la senda en 3D con cortina al suelo, la franja, las alturas por km y un recorrido animado.</div>
-    <div class="row"><select id="cend" class="grow" aria-label="Extremo de pista"></select></div>
-    <div class="row"><span class="mut">Ángulo:</span><select id="cang" class="grow"><option value="2.5">2.5°</option><option value="3" selected>3° (referencia)</option><option value="4">4°</option><option value="5">5°</option></select>
-      <span class="mut">Franja:</span><select id="cw" class="grow"><option value="0.5">±0.5 km</option><option value="1" selected>±1 km</option><option value="2">±2 km</option><option value="3">±3 km</option></select></div>
-    <div class="row"><select id="fmode" class="grow"><option value="arr">Recorrido de llegada</option><option value="dep">Recorrido de salida</option></select>
-      <select id="fspd" class="grow"><option value="1">Lento</option><option value="2" selected>Normal</option><option value="4">Rápido</option></select></div>
-    <label class="sl"><span>Cámara respecto a la senda: <b id="fofv">0</b> m (negativo = por debajo)</span>
-      <input id="fof" type="range" min="-300" max="300" step="10" value="0"></label>
-    <div class="row"><button id="kmlgo" disabled>Descargar KML para Google Earth</button></div>
+    <summary>Sendas de las cabeceras (Google Earth)</summary>
+    <div class="mut" id="corrhint" style="font-size:11.5px">Marca "Corredor de aproximación y salida" en Capas para habilitar el botón.</div>
+    <div class="row"><button id="kmlgo" disabled>Descargar sendas para Google Earth</button></div>
     <div class="mut" id="corrinfo" style="font-size:11.5px;margin-top:4px"></div>
-    <div class="mut" style="font-size:11.5px;margin-top:4px">La senda es una línea ideal de referencia desde el umbral, no la trayectoria real ni un análisis de franqueamiento de obstáculos. Las alturas del archivo salen del DEM de 30 m de PERISEI (incluye copas y construcciones); Google Earth dibuja su propio terreno, así que pueden diferir unos metros.</div>
+    <div class="mut" style="font-size:11.5px;margin-top:4px">Abre el archivo en Google Earth: se ven las dos cabeceras con su senda de 3° (referencia) y sus alturas por km. Para el recorrido animado, doble clic en "Recorrido" en el panel izquierdo. En el celular: abrir el archivo con la app Google Earth.<br>
+    Mover la vista (PC): clic y arrastrar · rueda = zoom · Mayús + arrastrar = inclinar · Ctrl + rueda = girar.</div>
+    <div class="mut" style="font-size:11.5px;margin-top:4px">Referencia de estudio, no es la trayectoria real ni análisis de obstáculos. Alturas del DEM de 30 m (incluye copas y construcciones); Google Earth usa su propio terreno y pueden diferir unos metros.</div>
   </details>
 
   <details>
@@ -1283,6 +1278,7 @@ async function elevAt(lat, lon) {
   const v = (a, b) => elev[b * S + a];
   return v(x0, y0) * (1 - fx) * (1 - fy) + v(x0 + 1, y0) * fx * (1 - fy) + v(x0, y0 + 1) * (1 - fx) * fy + v(x0 + 1, y0 + 1) * fx * fy;
 }
+const CORR_ANG = 3, CORR_W = 1000, CORR_CAM = 120;   // parámetros fijos: senda 3° (referencia), franja ±1 km, cámara del recorrido 120 m sobre la senda
 let corrOn = false, corrTok = 0, corrData = [];
 function corrEnds() {                          // un corredor por extremo: llegada a X = salida desde el otro extremo
   const out = [];
@@ -1297,11 +1293,11 @@ function corrEnds() {                          // un corredor por extremo: llega
   return out;
 }
 function corrClear() { corrData = []; if (map.getSource('corr')) map.getSource('corr').setData(FC([])); }
-function corrReset() { corrTok++; corrClear(); $('cend').innerHTML = ''; flyUI(); if (corrOn) corrBuild(); }
+function corrReset() { corrTok++; corrClear(); flyUI(); if (corrOn) corrBuild(); }
 function corrToggle(on) { corrOn = on; if (on && !corrData.length) corrBuild(); flyUI(); }
 async function corrBuild() {
   if (!corrOn || !cur || !cur.runways || !cur.runways.length) { if (corrOn) $('corrinfo').textContent = 'Este aeródromo no tiene pista cargada: no hay eje del cual partir.'; return; }
-  const tok = ++corrTok, ang = +$('cang').value, w = +$('cw').value * 1000, L = Math.max(1, Math.min(cur.R, 20)) * 1000, STEP = 200;
+  const tok = ++corrTok, ang = CORR_ANG, w = CORR_W, L = Math.max(1, Math.min(cur.R, 20)) * 1000, STEP = 200;
   const ends = corrEnds(), feats = [], res = [];
   $('corrinfo').textContent = 'Calculando terreno bajo la senda…';
   try {
@@ -1325,13 +1321,10 @@ async function corrBuild() {
   } catch (err) { if (tok === corrTok) $('corrinfo').textContent = 'No se pudo calcular el terreno: ' + (err.message || err); return; }
   if (tok !== corrTok) return;
   corrData = res; map.getSource('corr').setData(FC(feats));
-  const sel = $('cend'), prev = sel.value;
-  sel.innerHTML = res.map((r, i) => `<option value="${i}">Llegada a ${esc(r.id)} / salida de ${esc(r.otro)}</option>`).join('');
-  if (prev && sel.querySelector(`option[value="${prev}"]`)) sel.value = prev;
   $('corrinfo').textContent = res.length ? 'Listo para descargar.' : 'No hubo elevación para este aeródromo.';
   flyUI();
 }
-/* ---- exportar a Google Earth (KML) ---- */
+/* ---- exportar a Google Earth (KML): un archivo con todas las cabeceras ---- */
 const xmlEsc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function flyUI() {
   const has = corrOn && corrData.length > 0;
@@ -1342,48 +1335,49 @@ function terrainAtD(r, d) {                    // terreno del eje (DEM) interpol
   if (!a && !b) return null; const A = a || b, B = b || a;
   return A.c + (B.c - A.c) * k;
 }
-function buildKml(r, mode, spd, off) {
+function endKml(r, n) {                        // una cabecera: senda, franja, eje, alturas por km y recorrido de llegada
   const tan = Math.tan(r.ang * RAD), ll = (p, alt) => `${p[0].toFixed(6)},${p[1].toFixed(6)},${Math.round(alt)}`;
   const at = d => dest(r.thr[0], r.thr[1], r.dir, d), h = d => r.te + d * tan;
-  const arr = mode === 'arr', title = `${cur.code} · ${arr ? 'llegada a ' + r.id : 'salida de ' + r.otro}`;
   const lft = p => dest(p[1], p[0], (r.dir + 270) % 360, r.w), rgt = p => dest(p[1], p[0], (r.dir + 90) % 360, r.w);
-  const c0 = [r.thr[1], r.thr[0]], c1 = at(r.L);
+  const c0 = [r.thr[1], r.thr[0]], c1 = at(r.L), st = n % 2;
   let path = '', marks = '', tour = '';
   for (let d = 0; d <= r.L; d += 500) path += ll(at(d), h(d)) + ' ';
   for (let k = 1; k <= Math.floor(r.L / 1000); k++) {
     const t = terrainAtD(r, k * 1000), hh = t == null ? '' : ` · ${Math.round(h(k * 1000) - t)} m sobre el terreno (DEM)`;
     marks += `<Placemark><name>${k} km</name><description>${xmlEsc(`Senda de referencia de ${r.ang}°: ${Math.round(h(k * 1000))} m s.n.m.${hh}`)}</description><styleUrl>#pt</styleUrl><Point><altitudeMode>absolute</altitudeMode><coordinates>${ll(at(k * 1000), h(k * 1000))}</coordinates></Point></Placemark>`;
   }
-  const step = 250, dur = step / (70 * spd), heading = arr ? (r.dir + 180) % 360 : r.dir;
+  const step = 250, dur = step / 140, heading = (r.dir + 180) % 360;
   for (let i = 0; i <= r.L / step; i++) {
-    const d = arr ? r.L - i * step : i * step, p = at(d), t = terrainAtD(r, d), alt = Math.max(h(d) + off, (t == null ? -1e9 : t + 8));
-    tour += `<gx:FlyTo><gx:duration>${i ? dur.toFixed(2) : 3}</gx:duration><gx:flyToMode>${i ? 'smooth' : 'bounce'}</gx:flyToMode><Camera><longitude>${p[0].toFixed(6)}</longitude><latitude>${p[1].toFixed(6)}</latitude><altitude>${Math.round(alt)}</altitude><heading>${heading.toFixed(1)}</heading><tilt>82</tilt><roll>0</roll><altitudeMode>absolute</altitudeMode></Camera></gx:FlyTo>`;
+    const d = r.L - i * step, p = at(d), t = terrainAtD(r, d), alt = Math.max(h(d) + CORR_CAM, t == null ? -1e9 : t + 8);
+    tour += `<gx:FlyTo><gx:duration>${i ? dur.toFixed(2) : 3}</gx:duration><gx:flyToMode>${i ? 'smooth' : 'bounce'}</gx:flyToMode><Camera><longitude>${p[0].toFixed(6)}</longitude><latitude>${p[1].toFixed(6)}</latitude><altitude>${Math.round(alt)}</altitude><heading>${heading.toFixed(1)}</heading><tilt>80</tilt><roll>0</roll><altitudeMode>absolute</altitudeMode></Camera></gx:FlyTo>`;
   }
+  const nm = `Llegada a ${r.id} / salida de ${r.otro}`;
+  return `<Folder><name>${xmlEsc(nm)}</name><open>0</open>
+<Placemark><name>Senda ${r.ang}° a ${xmlEsc(r.id)} (referencia)</name><styleUrl>#sd${st}</styleUrl><LineString><extrude>1</extrude><tessellate>1</tessellate><altitudeMode>absolute</altitudeMode><coordinates>${path.trim()}</coordinates></LineString></Placemark>
+<Placemark><name>Franja ±${+(r.w / 1000).toFixed(1)} km</name><styleUrl>#fr${st}</styleUrl><Polygon><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>${[lft(c0), lft(c1), rgt(c1), rgt(c0), lft(c0)].map(q => `${q[0].toFixed(6)},${q[1].toFixed(6)},0`).join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
+<Folder><name>Alturas por km</name><visibility>1</visibility>${marks}</Folder>
+<gx:Tour><name>Recorrido: llegada a ${xmlEsc(r.id)}</name><gx:Playlist>${tour}</gx:Playlist></gx:Tour></Folder>`;
+}
+function buildKml() {
+  const r0 = corrData[0], L = r0.L, name = `${cur.code} · sendas de aproximación`;
+  const look = `<LookAt><longitude>${cur.lon.toFixed(6)}</longitude><latitude>${cur.lat.toFixed(6)}</latitude><altitude>${Math.round(cur.elev || r0.te)}</altitude><heading>${((r0.dir + 90) % 360).toFixed(1)}</heading><tilt>55</tilt><range>${Math.round(L * 2.4)}</range><altitudeMode>absolute</altitudeMode></LookAt>`;
+  const stl = (id, c1, c2, w) => `<Style id="${id}"><LineStyle><color>${c1}</color><width>${w}</width></LineStyle><PolyStyle><color>${c2}</color></PolyStyle></Style>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Document><name>${xmlEsc(title)} (PERISEI)</name>
-<description>${xmlEsc(`Senda de referencia de ${r.ang}° desde el umbral ${r.id} (${Math.round(r.te)} m, AIP). Referencia de estudio: no es la trayectoria real ni un análisis de obstáculos.`)}</description>
-<Style id="sd"><LineStyle><color>ff006aff</color><width>4</width></LineStyle><PolyStyle><color>5500a5ff</color></PolyStyle></Style>
-<Style id="fr"><LineStyle><color>ff006aff</color><width>1.5</width></LineStyle><PolyStyle><color>2200a5ff</color></PolyStyle></Style>
-<Style id="ej"><LineStyle><color>ffffffff</color><width>3</width></LineStyle></Style>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Document><name>${xmlEsc(name)} (PERISEI)</name>
+<description>${xmlEsc(`Senda de referencia de ${r0.ang}° desde cada umbral (elevación del AIP). Referencia de estudio: no es la trayectoria real ni un análisis de obstáculos. Vista: clic y arrastrar mueve; rueda = zoom; Mayús + arrastrar = inclinar; Ctrl + rueda = girar. Recorrido animado: doble clic en "Recorrido" en el panel Lugares.`)}</description>
+${look}
+${stl('sd0', 'ff006aff', '5500a5ff', 4)}${stl('sd1', 'ffffd24a', '55ffd24a', 4)}${stl('fr0', 'ff006aff', '2200a5ff', 1.5)}${stl('fr1', 'ffffd24a', '22ffd24a', 1.5)}
 <Style id="pt"><IconStyle><scale>0.6</scale></IconStyle><LabelStyle><scale>0.9</scale></LabelStyle></Style>
-<Placemark><name>Senda ${r.ang}° (referencia)</name><styleUrl>#sd</styleUrl><LineString><extrude>1</extrude><tessellate>1</tessellate><altitudeMode>absolute</altitudeMode><coordinates>${path.trim()}</coordinates></LineString></Placemark>
-<Placemark><name>Franja ±${+(r.w / 1000).toFixed(1)} km</name><styleUrl>#fr</styleUrl><Polygon><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>${[lft(c0), lft(c1), rgt(c1), rgt(c0), lft(c0)].map(q => `${q[0].toFixed(6)},${q[1].toFixed(6)},0`).join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
-<Placemark><name>Eje desde el umbral ${xmlEsc(r.id)}</name><styleUrl>#ej</styleUrl><LineString><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode><coordinates>${c0[0].toFixed(6)},${c0[1].toFixed(6)},0 ${c1[0].toFixed(6)},${c1[1].toFixed(6)},0</coordinates></LineString></Placemark>
-<Folder><name>Alturas por km</name>${marks}</Folder>
-<gx:Tour><name>Recorrido ${arr ? 'de llegada' : 'de salida'}</name><gx:Playlist>${tour}</gx:Playlist></gx:Tour>
+${corrData.map((r, i) => endKml(r, i)).join('\n')}
 </Document></kml>`;
 }
 function kmlDownload() {
-  const r = corrData[+$('cend').value || 0]; if (!r) return;
-  const mode = $('fmode').value, kml = buildKml(r, mode, +$('fspd').value, +$('fof').value);
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' })), download: `PERISEI_${cur.code}_${mode === 'arr' ? 'llegada' : 'salida'}_${mode === 'arr' ? r.id : r.otro}.kml` });
+  if (!corrData.length) return;
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([buildKml()], { type: 'application/vnd.google-earth.kml+xml' })), download: `PERISEI_${cur.code}_sendas.kml` });
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  $('corrinfo').textContent = 'Descargado. En Google Earth Pro: doble clic al archivo. En Google Earth web: menú → Proyectos → Importar archivo KML. El recorrido está en el panel izquierdo (botón de reproducir).';
+  $('corrinfo').textContent = 'Descargado. Ábrelo con Google Earth (doble clic).';
 }
-function flyBind() {
-  $('kmlgo').onclick = kmlDownload;
-  $('fof').oninput = () => { $('fofv').textContent = $('fof').value; };
-}
+function flyBind() { $('kmlgo').onclick = kmlDownload; }
 /* ===== fin CORREDOR ===== */
 
 /* ---------- Interacción ---------- */
@@ -1445,7 +1439,6 @@ function bindUI() {
     if (k === 'calles' && ck.checked && cur && !loading && !(cur.counts && cur.counts.calles != null)) { try { await ensureStreets(false); } catch (e) { showError(e.message); } }
   }));
   $('gsz').onchange = () => { buildGrid(); drawGridCells(); };
-  ['cang', 'cw'].forEach(i => $(i).onchange = () => corrBuild());   // CORREDOR
   flyBind();
   map.on('moveend', drawGridCells);
   $('base').onchange = () => { const v = $('base').value; setVisible(['base-sat'], v === 'sat'); setVisible(['base-osm'], v === 'osm'); };
