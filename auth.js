@@ -28,6 +28,16 @@ async function boot() {
   const busy = (form, on, label) => { const b = form.querySelector('button[type=submit]'); if (!b) return; if (on) { b.dataset.t = b.textContent; b.textContent = label || 'Un momento…'; } else if (b.dataset.t) b.textContent = b.dataset.t; b.disabled = on; };
 
   let A, F, auth, db;
+  // Correos de acceso: primero por /api/correo (Resend, dominio propio); si falla, el envío nativo de Firebase.
+  const mandar = async (tipo, user, mail) => {
+    try {
+      const h = { 'Content-Type': 'application/json' };
+      if (tipo === 'verificar') h.Authorization = 'Bearer ' + await user.getIdToken();
+      const r = await fetch('/api/correo', { method: 'POST', headers: h, body: JSON.stringify({ tipo, email: mail }) });
+      if (r.ok) return;
+    } catch { /* cae al envío de Firebase */ }
+    if (tipo === 'verificar') await A.sendEmailVerification(user); else await A.sendPasswordResetEmail(auth, mail);
+  };
   try {
     const [app, au, fs] = await Promise.all([import(CDN + 'firebase-app.js'), import(CDN + 'firebase-auth.js'), import(CDN + 'firebase-firestore.js')]);
     A = au; F = fs; auth = A.getAuth(app.initializeApp(cfg)); db = F.getFirestore(app.getApp()); auth.languageCode = 'es';
@@ -87,20 +97,20 @@ async function boot() {
       const cr = await A.createUserWithEmailAndPassword(auth, mail, p1);
       try { localStorage.setItem('perisei:pend', JSON.stringify({ uid: cr.user.uid, estacion: st })); } catch { /* sin almacenamiento */ }
       await A.updateProfile(cr.user, { displayName: name });
-      await A.sendEmailVerification(cr.user);
+      await mandar('verificar', cr.user);
     } catch (e) { say('register', errTxt(e)); } finally { busy(f, false); }
   });
   gate.querySelector('[data-pane=recover]').addEventListener('submit', async ev => {
     ev.preventDefault(); const f = ev.currentTarget, mail = $('rc-mail').value.trim().toLowerCase();
     if (!emailOk(mail)) return say('recover', `Use su correo institucional (@${DOMS[0]}).`);
     busy(f, true, 'Enviando…');
-    try { await A.sendPasswordResetEmail(auth, mail); } catch (e) { if (e.code && !/user-not-found/.test(e.code)) { say('recover', errTxt(e)); busy(f, false); return; } }
+    try { await mandar('recuperar', null, mail); } catch (e) { if (e.code && !/user-not-found/.test(e.code)) { say('recover', errTxt(e)); busy(f, false); return; } }
     say('recover', 'Si el correo tiene cuenta, recibirá un enlace en unos minutos. Revise también el correo no deseado.', true); busy(f, false);
   });
   $('vf-check').addEventListener('click', async () => { try { await auth.currentUser.reload(); } catch (e) { return say('verify', errTxt(e)); } auth.currentUser.emailVerified ? handle(auth.currentUser) : say('verify', 'Aún no aparece verificado. Abra el enlace del correo y pruebe de nuevo.'); });
   $('vf-resend').addEventListener('click', async ev => {
     if (Date.now() < cool) return say('verify', `Espere ${Math.ceil((cool - Date.now()) / 1000)} s para reenviar.`);
-    try { await A.sendEmailVerification(auth.currentUser); cool = Date.now() + 60000; say('verify', 'Correo reenviado.', true); } catch (e) { say('verify', errTxt(e)); }
+    try { await mandar('verificar', auth.currentUser); cool = Date.now() + 60000; say('verify', 'Correo reenviado.', true); } catch (e) { say('verify', errTxt(e)); }
   });
   const out = async () => { stopPoll(); try { await A.signOut(auth); } catch { /* sigue */ } location.reload(); };
   $('vf-out').addEventListener('click', out);
