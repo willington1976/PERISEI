@@ -66,6 +66,8 @@ input[type=range]{width:100%}
 .pinleg{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:4px 0 12px 26px;font-size:12px;color:var(--mut)}
 .pinleg span{display:flex;align-items:center;gap:8px}.pinleg img{width:14px;height:18px;flex:none}
 .lbl{color:#fff;font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap;pointer-events:none}
+.corrlbl{color:#fff;background:rgba(196,78,0,.9);font-size:10.5px;padding:0 4px;border-radius:3px;white-space:nowrap;pointer-events:none}.corrlbl.neg{background:rgba(180,35,24,.95)}
+#corrcv{width:100%;height:150px;display:block;margin-top:6px;border:1px solid var(--line);border-radius:6px;background:var(--field)}
 .ringlbl{color:#ffb77a;font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
 .gedge{color:#fff;font:700 11px var(--mono);text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
 .gcell{color:rgba(255,255,255,.85);font:600 12px var(--mono);text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
@@ -313,6 +315,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
     <label class="ck"><input type="checkbox" data-l="axes" checked> Ejes de pista prolongados</label>
     <label class="ck"><input type="checkbox" data-l="grid"> Cuadrícula de referencia</label>
     <div class="row"><select id="gsz" class="grow" aria-label="Tamaño de celda"><option value="60" selected>Celda 1′ (≈1.8 km)</option><option value="30">Celda 30″ (≈0.9 km)</option><option value="15">Celda 15″ (≈0.46 km)</option></select></div>
+    <label class="ck"><input type="checkbox" data-l="corr"> Corredor de aproximación y salida</label>
     <label class="ck"><input type="checkbox" data-l="aero" checked> Pistas y calles de rodaje</label>
     <label class="ck"><input type="checkbox" data-l="vias" checked> Vías y caminos</label>
     <label class="ck"><input type="checkbox" data-l="calles"> Calles urbanas (descarga más datos)</label>
@@ -321,6 +324,18 @@ label.ck{margin:12px 0}summary{padding:6px 0}
     <div class="pinleg" id="pinleg"></div>
     <label class="ck"><input type="checkbox" data-l="lugares" checked> Nombres de poblados</label>
     <label class="ck"><input type="checkbox" data-l="mine" checked> Mis puntos</label>
+  </details>
+
+  <!-- CORREDOR (módulo aislado; ver bloque CORREDOR en el script) -->
+  <details id="corrbox">
+    <summary>Senda y perfil del terreno</summary>
+    <div class="mut" style="font-size:11.5px">Activa la capa "Corredor de aproximación y salida". Franja simple a cada lado del eje, sin probabilidades.</div>
+    <div class="row"><span class="mut">Ángulo:</span><select id="cang" class="grow"><option value="2.5">2.5°</option><option value="3" selected>3° (referencia)</option><option value="4">4°</option><option value="5">5°</option></select>
+      <span class="mut">Ancho:</span><select id="cw" class="grow"><option value="0.5">±0.5 km</option><option value="1" selected>±1 km</option><option value="2">±2 km</option><option value="3">±3 km</option></select></div>
+    <div class="row"><select id="cend" class="grow" aria-label="Extremo de pista"></select></div>
+    <canvas id="corrcv" width="600" height="300"></canvas>
+    <div class="mut" id="corrinfo" style="font-size:11.5px;margin-top:4px">Sin datos: activa la capa y carga un aeródromo con pista.</div>
+    <div class="mut" style="font-size:11.5px;margin-top:4px">La senda es una línea ideal de referencia desde el umbral, no la trayectoria real ni un análisis de franqueamiento de obstáculos. Terreno sobre DEM de 30 m (incluye copas y construcciones).</div>
   </details>
 
   <details>
@@ -717,7 +732,7 @@ function addStack() {
   map.addSource('sat', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagen: Esri, Maxar, Earthstar Geographics' });
   map.addSource('osmr', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '© OpenStreetMap contributors' });
   map.addSource('slopesrc', slopeSrcDef());
-  for (const id of ['rings', 'axes', 'ticks', 'grid', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'mine', 'locline']) map.addSource(id, { type: 'geojson', data: FC([]) });
+  for (const id of ['rings', 'axes', 'ticks', 'grid', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'mine', 'locline', 'corr']) map.addSource(id, { type: 'geojson', data: FC([]) });
 
   map.addLayer({ id: 'base-sat', type: 'raster', source: 'sat' });
   map.addLayer({ id: 'base-osm', type: 'raster', source: 'osmr', layout: { visibility: 'none' } });
@@ -732,6 +747,8 @@ function addStack() {
     'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 15, 2.4] } });
   map.addLayer({ id: 'aero', type: 'line', source: 'aero', filter: ['==', ['geometry-type'], 'LineString'], paint: {
     'line-color': '#ffffff', 'line-width': ['match', ['get', 'aeroway'], 'runway', 5, 2] } });
+  map.addLayer({ id: 'corr-fill', type: 'fill', source: 'corr', layout: { visibility: 'none' }, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#ff6a00', 'fill-opacity': 0.14 } });
+  map.addLayer({ id: 'corr-line', type: 'line', source: 'corr', layout: { visibility: 'none' }, paint: { 'line-color': '#ff6a00', 'line-width': ['case', ['==', ['geometry-type'], 'LineString'], 2, 1], 'line-dasharray': [3, 2] } });
   map.addLayer({ id: 'grid', type: 'line', source: 'grid', layout: { visibility: 'none' }, paint: { 'line-color': '#ffffff', 'line-opacity': 0.6, 'line-width': ['case', ['get', 'major'], 1.3, 0.6] } });
   map.addLayer({ id: 'rings', type: 'line', source: 'rings', paint: { 'line-color': '#ff6a00', 'line-width': ['case', ['get', 'main'], 2.5, 1.2], 'line-dasharray': [3, 2] } });
   map.addLayer({ id: 'axes', type: 'line', source: 'axes', paint: { 'line-color': '#ff6a00', 'line-width': 2, 'line-dasharray': [4, 2] } });
@@ -752,7 +769,10 @@ function addStack() {
 let aipP = null;                              // data/aerodromes.json (generado por ingestion/aip-a-json.mjs desde el eAIP)
 const loadAIP = () => aipP || (aipP = fetch('data/aerodromes.json').then(r => r.ok ? r.json() : null).catch(() => null));
 const aipRunways = A => (A.runways || []).filter(r => r.ends && r.ends.length === 2 && r.ends.every(e => e.lat != null))
-  .map(r => ({ ref: r.ref,   // si hay umbral desplazado se dibuja la pista física (r.fisica), no solo entre umbrales
+  .map(r => ({ ref: r.ref, ids: [r.ends[0].id, r.ends[1].id],
+    thr: [[r.ends[0].lat, r.ends[0].lon], [r.ends[1].lat, r.ends[1].lon]],      // umbrales reales (para la senda)
+    thrElev: r.ends.map(e => e.elev_ft != null ? e.elev_ft * 0.3048 : null),
+    // si hay umbral desplazado se dibuja la pista física (r.fisica), no solo entre umbrales
     a: r.fisica ? [r.fisica.a.lat, r.fisica.a.lon] : [r.ends[0].lat, r.ends[0].lon],
     b: r.fisica ? [r.fisica.b.lat, r.fisica.b.lon] : [r.ends[1].lat, r.ends[1].lon] }));
 const aipMagVar = A => {                      // variación magnética (° al W positiva) = rumbo magnético − rumbo geográfico declarados en AD 2.12; ±1° por redondeo del AIP
@@ -923,6 +943,7 @@ function rebuildGeometry() {
   el.insertAdjacentHTML('beforeend', `<span class="arptag">${esc(cur.code)}</span>`);
   arpMarker = new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map);
   buildGrid(); drawGridCells();
+  corrReset();   // CORREDOR
 }
 
 function applyOSM(rec, which) {
@@ -1242,6 +1263,111 @@ function renderLoc() {
   });
 }
 
+/* ===== CORREDOR de aproximación y salida + perfil vertical (módulo aislado) =====
+   Se quita borrando este bloque, el <details id="corrbox">, el checkbox data-l="corr", la fuente/capas 'corr',
+   LAYER_MAP.corr, las 3 líneas marcadas "CORREDOR" y los campos ids/thr/thrElev de aipRunways. Nada más depende de él. */
+const corrDem = new Map();                    // tesela z12 → Promise<rejilla>; sin suavizar (solo elevación)
+async function elevAt(lat, lon) {
+  const z = DEM_MAXZ, n = 2 ** z, lr = lat * RAD, B = DEM_B, S = 256 + 2 * B;
+  const xf = (lon + 180) / 360 * n, yf = (1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * n;
+  const tx = Math.floor(xf), ty = Math.floor(yf), key = `${tx}/${ty}`;
+  if (!corrDem.has(key)) corrDem.set(key, demGrid(z, tx, ty));
+  const elev = await corrDem.get(key);
+  if (!elev) return null;
+  const gx = (xf - tx) * 256 + B - 0.5, gy = (yf - ty) * 256 + B - 0.5;
+  const x0 = Math.min(Math.max(Math.floor(gx), 0), S - 2), y0 = Math.min(Math.max(Math.floor(gy), 0), S - 2), fx = gx - x0, fy = gy - y0;
+  const v = (a, b) => elev[b * S + a];
+  return v(x0, y0) * (1 - fx) * (1 - fy) + v(x0 + 1, y0) * fx * (1 - fy) + v(x0, y0 + 1) * (1 - fx) * fy + v(x0 + 1, y0 + 1) * fx * fy;
+}
+let corrOn = false, corrTok = 0, corrMarkers = [], corrData = [];
+function corrEnds() {                          // un corredor por extremo: llegada a X = salida desde el otro extremo
+  const out = [];
+  for (const rw of cur.runways) {
+    const brg = bearing(rw.a[0], rw.a[1], rw.b[0], rw.b[1]);
+    const m = /(\d{2}[LRC]?)\s*[\/-]\s*(\d{2}[LRC]?)/.exec(rw.ref || '');
+    const ids = rw.ids || (m ? [m[1], m[2]] : ['A', 'B']);
+    const thr = rw.thr || [rw.a, rw.b], te = rw.thrElev || [null, null];
+    out.push({ id: ids[0], otro: ids[1], thr: thr[0], dir: (brg + 180) % 360, elev: te[0] });
+    out.push({ id: ids[1], otro: ids[0], thr: thr[1], dir: brg, elev: te[1] });
+  }
+  return out;
+}
+function corrClear() { corrMarkers.forEach(m => m.remove()); corrMarkers = []; corrData = []; if (map.getSource('corr')) map.getSource('corr').setData(FC([])); }
+function corrReset() { corrTok++; corrClear(); $('cend').innerHTML = ''; corrDraw(); if (corrOn) corrBuild(); }
+function corrToggle(on) {
+  corrOn = on; corrMarkers.forEach(m => m.getElement().style.display = on ? '' : 'none');
+  if (on && !corrData.length) corrBuild();
+}
+async function corrBuild() {
+  if (!corrOn || !cur || !cur.runways || !cur.runways.length) { if (corrOn) $('corrinfo').textContent = 'Este aeródromo no tiene pista cargada: no hay eje del cual partir.'; return; }
+  const tok = ++corrTok, ang = +$('cang').value, w = +$('cw').value * 1000, L = Math.max(1, Math.min(cur.R, 20)) * 1000, STEP = 200;
+  const ends = corrEnds(), feats = [], res = [];
+  $('corrinfo').textContent = 'Calculando perfil…';
+  try {
+    for (const e of ends) {
+      const [la, lo] = e.thr, te = e.elev != null ? e.elev : await elevAt(la, lo);
+      if (te == null) continue;
+      const c0 = [lo, la], cEnd = dest(la, lo, e.dir, L);
+      const lft = p => dest(p[1], p[0], (e.dir + 270) % 360, w), rgt = p => dest(p[1], p[0], (e.dir + 90) % 360, w);
+      feats.push(feat({ type: 'Polygon', coordinates: [[lft(c0), lft(cEnd), rgt(cEnd), rgt(c0), lft(c0)]] }, { id: e.id }));
+      feats.push(feat({ type: 'LineString', coordinates: [c0, cEnd] }, { id: e.id }));
+      const pts = [];
+      for (let d = 0; d <= L; d += STEP) {
+        const p = dest(la, lo, e.dir, d), offs = [-w, -w / 2, 0, w / 2, w];
+        const hs = await Promise.all(offs.map(o => o === 0 ? elevAt(p[1], p[0]) : (q => elevAt(q[1], q[0]))(dest(p[1], p[0], (e.dir + (o < 0 ? 270 : 90)) % 360, Math.abs(o)))));
+        const ok = hs.filter(h => h != null); if (!ok.length) continue;
+        pts.push({ d, c: hs[2], max: Math.max(...ok), g: te + d * Math.tan(ang * RAD) });
+      }
+      if (tok !== corrTok) return;
+      res.push({ ...e, te, ang, w, L, pts });
+    }
+  } catch (err) { if (tok === corrTok) $('corrinfo').textContent = 'No se pudo calcular el perfil: ' + (err.message || err); return; }
+  if (tok !== corrTok) return;
+  corrData = res; corrMarkers.forEach(m => m.remove()); corrMarkers = [];
+  map.getSource('corr').setData(FC(feats));
+  for (const r of res) for (let k = 1; k <= Math.floor(L / 1000); k++) {
+    const q = r.pts.find(p => p.d === k * 1000); if (!q || q.c == null) continue;
+    const h = Math.round(q.g - q.c), el = Object.assign(document.createElement('div'), { className: 'corrlbl' + (h < 0 ? ' neg' : ''), textContent: `${k} km · ${h} m` });
+    el.title = `${r.id}: a ${k} km del umbral, la senda de referencia de ${r.ang}° queda ${h} m ${h < 0 ? 'por debajo del' : 'sobre el'} terreno del eje`;
+    el.style.display = corrOn ? '' : 'none';
+    corrMarkers.push(new maplibregl.Marker({ element: el }).setLngLat(dest(r.thr[0], r.thr[1], r.dir, k * 1000)).addTo(map));
+  }
+  const sel = $('cend'), prev = sel.value;
+  sel.innerHTML = res.map((r, i) => `<option value="${i}">Llegada a ${esc(r.id)} / salida de ${esc(r.otro)}</option>`).join('');
+  if (prev && sel.querySelector(`option[value="${prev}"]`)) sel.value = prev;
+  corrDraw();
+}
+function corrDraw() {
+  const cv = $('corrcv'), info = $('corrinfo'), r = corrData[+$('cend').value || 0];
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
+  if (!r) { if (!corrData.length && !corrOn) info.textContent = 'Sin datos: activa la capa y carga un aeródromo con pista.'; return; }
+  const css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim() || '#888';
+  const P = { l: 44, r: 8, t: 10, b: 22 }, pw = W - P.l - P.r, ph = H - P.t - P.b;
+  const vals = r.pts.flatMap(p => [p.c, p.max, p.g]).filter(v => v != null);
+  const lo = Math.floor((Math.min(...vals) - 20) / 50) * 50, hi = Math.ceil((Math.max(...vals) + 20) / 50) * 50;
+  const X = d => P.l + d / r.L * pw, Y = v => P.t + (1 - (v - lo) / (hi - lo)) * ph;
+  g.font = '20px system-ui,sans-serif'; g.lineWidth = 1;
+  g.strokeStyle = col('--line-2'); g.fillStyle = col('--mut');
+  const ystep = (hi - lo) > 600 ? 200 : (hi - lo) > 250 ? 100 : 50;
+  for (let v = lo; v <= hi; v += ystep) { g.beginPath(); g.moveTo(P.l, Y(v)); g.lineTo(W - P.r, Y(v)); g.globalAlpha = .35; g.stroke(); g.globalAlpha = 1; g.textAlign = 'right'; g.fillText(v, P.l - 4, Y(v) + 6); }
+  const kmStep = r.L > 12000 ? 4 : r.L > 6000 ? 2 : 1;
+  g.textAlign = 'center'; for (let k = 0; k * 1000 <= r.L; k += kmStep) g.fillText(k, X(k * 1000), H - 4);
+  g.textAlign = 'right'; g.fillText('km', P.l - 8, H - 4);
+  const pts = r.pts.filter(p => p.c != null);
+  g.beginPath(); g.moveTo(X(pts[0].d), Y(lo)); pts.forEach(p => g.lineTo(X(p.d), Y(p.c))); g.lineTo(X(pts[pts.length - 1].d), Y(lo)); g.closePath();
+  g.fillStyle = col('--btn-h'); g.fill();
+  g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p.d), Y(p.max)) : g.moveTo(X(p.d), Y(p.max))); g.strokeStyle = col('--dim'); g.setLineDash([6, 4]); g.lineWidth = 2; g.stroke();
+  g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p.d), Y(p.c)) : g.moveTo(X(p.d), Y(p.c))); g.setLineDash([]); g.strokeStyle = col('--tx'); g.lineWidth = 2.5; g.stroke();
+  g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(X(p.d), Y(p.g)) : g.moveTo(X(p.d), Y(p.g))); g.strokeStyle = col('--acc'); g.lineWidth = 3; g.stroke();
+  let mx = pts[0], mn = pts[0];
+  mn = pts.find(p => p.d >= 500) || pts[0];   // los primeros 500 m se omiten: ahí la diferencia AIP–DEM del umbral domina
+  for (const p of pts) { if (p.max > mx.max) mx = p; if (p.d >= 500 && p.g - p.c < mn.g - mn.c) mn = p; }
+  const km = d => (d / 1000).toFixed(1);
+  info.innerHTML = `Eje ${esc(r.id)}: línea continua = terreno del eje; discontinua = punto más alto a ±${+(r.w / 1000).toFixed(1)} km; naranja = senda de referencia de ${r.ang}° desde el umbral (${Math.round(r.te)} m). ` +
+    `Terreno más alto en la franja: <b>${Math.round(mx.max)} m</b> a ${km(mx.d)} km. Altura de la senda sobre el terreno del eje: mínima <b>${Math.round(mn.g - mn.c)} m</b> a ${km(mn.d)} km (desde 0.5 km).`;
+}
+/* ===== fin CORREDOR ===== */
+
 /* ---------- Interacción ---------- */
 function showPopup(lngLat, html, onOpen) {
   if (popup) popup.remove();
@@ -1281,7 +1407,7 @@ const bindMapClick = () => map.on('click', async e => {
 });
 
 function setVisible(ids, on) { ids.forEach(id => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')); }
-const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings'], axes: ['axes', 'ticks'], grid: ['grid'], aero: ['aero'], vias: ['vias'], calles: ['calles'], agua: ['agua-pol', 'agua-lin'], pois: ['pois'], mine: ['mine'] };
+const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings'], axes: ['axes', 'ticks'], grid: ['grid'], corr: ['corr-fill', 'corr-line'], aero: ['aero'], vias: ['vias'], calles: ['calles'], agua: ['agua-pol', 'agua-lin'], pois: ['pois'], mine: ['mine'] };
 
 function bindUI() {
   $('alertx').onclick = hideAlert;
@@ -1296,10 +1422,13 @@ function bindUI() {
     if (k === 'lugares') { document.querySelectorAll('.lbl').forEach(n => n.style.display = ck.checked ? '' : 'none'); return; }
     if (k === 'rings') ringMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none');
     if (k === 'grid') { gridMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none'); drawGridCells(); }
+    if (k === 'corr') corrToggle(ck.checked);
     setVisible(LAYER_MAP[k], ck.checked);
     if (k === 'calles' && ck.checked && cur && !loading && !(cur.counts && cur.counts.calles != null)) { try { await ensureStreets(false); } catch (e) { showError(e.message); } }
   }));
   $('gsz').onchange = () => { buildGrid(); drawGridCells(); };
+  ['cang', 'cw'].forEach(i => $(i).onchange = () => corrBuild());   // CORREDOR
+  $('cend').onchange = () => corrDraw();
   map.on('moveend', drawGridCells);
   $('base').onchange = () => { const v = $('base').value; setVisible(['base-sat'], v === 'sat'); setVisible(['base-osm'], v === 'osm'); };
   $('exag').oninput = () => { const v = +$('exag').value; $('exv').textContent = v; map.setTerrain({ source: 'dem', exaggeration: v }); };
