@@ -16,6 +16,11 @@
    "elev_ft": 3976,
    "elev_m": 1212,
    "var_mag": 5.6,
+   "declinacion": {
+    "grados": 7,
+    "anio": 2022,
+    "cambio_min": 10
+   },
    "runways": [
     {
      "ref": "02/20",
@@ -71,6 +76,11 @@
    "elev_ft": 813,
    "elev_m": 248,
    "var_mag": 5.1,
+   "declinacion": {
+    "grados": 5,
+    "anio": 2017,
+    "cambio_min": 19
+   },
    "runways": [
     {
      "ref": "01/19",
@@ -126,6 +136,11 @@
    "elev_ft": 3901,
    "elev_m": 1189,
    "var_mag": 8.5,
+   "declinacion": {
+    "grados": 9,
+    "anio": 2020,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "17/35",
@@ -181,6 +196,11 @@
    "elev_ft": 8358,
    "elev_m": 2548,
    "var_mag": 7.8,
+   "declinacion": {
+    "grados": 9,
+    "anio": 2025,
+    "cambio_min": 11
+   },
    "runways": [
     {
      "ref": "14L/32R",
@@ -273,6 +293,11 @@
    "elev_ft": 95,
    "elev_m": 29,
    "var_mag": 7.9,
+   "declinacion": {
+    "grados": 8,
+    "anio": 2021,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "05/23",
@@ -328,6 +353,11 @@
    "elev_ft": 79,
    "elev_m": 24,
    "var_mag": 4.6,
+   "declinacion": {
+    "grados": 5,
+    "anio": 2013,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "18/36",
@@ -383,6 +413,11 @@
    "elev_ft": 44,
    "elev_m": 13,
    "var_mag": 3.1,
+   "declinacion": {
+    "grados": 5,
+    "anio": 2013,
+    "cambio_min": 9
+   },
    "runways": [
     {
      "ref": "09/27",
@@ -438,6 +473,11 @@
    "elev_ft": 1089,
    "elev_m": 332,
    "var_mag": 8.6,
+   "declinacion": {
+    "grados": 10,
+    "anio": 2026,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "03/21",
@@ -530,6 +570,11 @@
    "elev_ft": 7,
    "elev_m": 2,
    "var_mag": 7.7,
+   "declinacion": {
+    "grados": 8,
+    "anio": 2025,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "01/19",
@@ -585,6 +630,11 @@
    "elev_ft": 3162,
    "elev_m": 964,
    "var_mag": 5.2,
+   "declinacion": {
+    "grados": 6,
+    "anio": 2022,
+    "cambio_min": 10
+   },
    "runways": [
     {
      "ref": "02/20",
@@ -640,6 +690,11 @@
    "elev_ft": 20,
    "elev_m": 6,
    "var_mag": 5.1,
+   "declinacion": {
+    "grados": 5,
+    "anio": 2022,
+    "cambio_min": 10
+   },
    "runways": [
     {
      "ref": "06/24",
@@ -698,6 +753,11 @@
    "elev_ft": 525,
    "elev_m": 160,
    "var_mag": 7.8,
+   "declinacion": {
+    "grados": 8,
+    "anio": 2025,
+    "cambio_min": 10
+   },
    "runways": [
     {
      "ref": "03/21",
@@ -753,6 +813,11 @@
    "elev_ft": 413.68,
    "elev_m": 126,
    "var_mag": 9.2,
+   "declinacion": {
+    "grados": 8,
+    "anio": 2021,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "04/22",
@@ -808,6 +873,11 @@
    "elev_ft": 792,
    "elev_m": 241.5,
    "var_mag": 6.2,
+   "declinacion": {
+    "grados": 7,
+    "anio": 2022,
+    "cambio_min": 6
+   },
    "runways": [
     {
      "ref": "12/30",
@@ -863,6 +933,11 @@
    "elev_ft": 902,
    "elev_m": 275,
    "var_mag": 6.5,
+   "declinacion": {
+    "grados": 7,
+    "anio": 2018,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "02/20",
@@ -918,6 +993,11 @@
    "elev_ft": 2981,
    "elev_m": 909,
    "var_mag": 6.2,
+   "declinacion": {
+    "grados": 6,
+    "anio": 2016,
+    "cambio_min": 9
+   },
    "runways": [
     {
      "ref": "01/19",
@@ -973,6 +1053,11 @@
    "elev_ft": 32,
    "elev_m": 9.75,
    "var_mag": 3,
+   "declinacion": {
+    "grados": 5,
+    "anio": 2021,
+    "cambio_min": 16
+   },
    "runways": [
     {
      "ref": "02/20",
@@ -1028,6 +1113,11 @@
    "elev_ft": 8389,
    "elev_m": 2557,
    "var_mag": 7.6,
+   "declinacion": {
+    "grados": 8,
+    "anio": 2022,
+    "cambio_min": 1
+   },
    "runways": [
     {
      "ref": "11/29",
@@ -1083,6 +1173,11 @@
    "elev_ft": 3041,
    "elev_m": 927,
    "var_mag": 5,
+   "declinacion": {
+    "grados": 7,
+    "anio": 2022,
+    "cambio_min": 9
+   },
    "runways": [
     {
      "ref": "14/32",
@@ -1140,6 +1235,11 @@
    "elev_ft": 9760,
    "elev_m": 2975,
    "var_mag": 4.5,
+   "declinacion": {
+    "grados": 5,
+    "anio": 2023,
+    "cambio_min": 9
+   },
    "runways": [
     {
      "ref": "08/26",
@@ -1195,6 +1295,11 @@
    "elev_ft": 52,
    "elev_m": 16,
    "var_mag": 4,
+   "declinacion": {
+    "grados": 7,
+    "anio": 2025,
+    "cambio_min": 10
+   },
    "runways": [
     {
      "ref": "15/33",
@@ -1250,6 +1355,11 @@
    "elev_ft": 271,
    "elev_m": 83,
    "var_mag": 8.3,
+   "declinacion": {
+    "grados": 10,
+    "anio": 2024,
+    "cambio_min": null
+   },
    "runways": [
     {
      "ref": "03/21",
@@ -1305,6 +1415,11 @@
    "elev_ft": 4922,
    "elev_m": 1500,
    "var_mag": 7.3,
+   "declinacion": {
+    "grados": 7,
+    "anio": 2021,
+    "cambio_min": 10
+   },
    "runways": [
     {
      "ref": "02/20",
@@ -1360,6 +1475,11 @@
    "elev_ft": 41,
    "elev_m": 12,
    "var_mag": 7.1,
+   "declinacion": {
+    "grados": 7,
+    "anio": 2025,
+    "cambio_min": 10
+   },
    "runways": [
     {
      "ref": "14/32",
@@ -1415,6 +1535,11 @@
    "elev_ft": 557,
    "elev_m": 170,
    "var_mag": 9.8,
+   "declinacion": {
+    "grados": 10,
+    "anio": 2018,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "02/20",
@@ -1470,6 +1595,11 @@
    "elev_ft": 6860,
    "elev_m": 2091,
    "var_mag": 5.4,
+   "declinacion": {
+    "grados": 6,
+    "anio": 2012,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "10/28",
@@ -1525,6 +1655,11 @@
    "elev_ft": 1482,
    "elev_m": 452,
    "var_mag": 5.9,
+   "declinacion": {
+    "grados": 8,
+    "anio": 2026,
+    "cambio_min": null
+   },
    "runways": [
     {
      "ref": "02/20",
@@ -1580,6 +1715,11 @@
    "elev_ft": 177,
    "elev_m": 54,
    "var_mag": 11.8,
+   "declinacion": {
+    "grados": 12,
+    "anio": 2023,
+    "cambio_min": 7
+   },
    "runways": [
     {
      "ref": "07/25",
@@ -1635,6 +1775,11 @@
    "elev_ft": 325,
    "elev_m": 99,
    "var_mag": 10.3,
+   "declinacion": {
+    "grados": 11,
+    "anio": 2017,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "18/36",
@@ -1690,6 +1835,11 @@
    "elev_ft": 4413,
    "elev_m": 1345,
    "var_mag": 7,
+   "declinacion": {
+    "grados": 7,
+    "anio": 2025,
+    "cambio_min": 11
+   },
    "runways": [
     {
      "ref": "08/26",
@@ -1745,6 +1895,12 @@
    "elev_ft": 5687,
    "elev_m": 1733,
    "var_mag": 5.6,
+   "declinacion": {
+    "grados": 9,
+    "anio": 2015,
+    "cambio_min": 8,
+    "descartada": "AD 2.19 declara 6° W para el DVOR PPN y los rumbos de pista dan unos 6° W"
+   },
    "runways": [
     {
      "ref": "08/26",
@@ -1785,7 +1941,9 @@
     }
    ],
    "avisos": [],
-   "notas": [],
+   "notas": [
+    "AD 2.2: declinación \"9° W (2015)/0°8'W\" no se usa: AD 2.19 declara 6° W para el DVOR PPN y los rumbos de pista dan unos 6° W"
+   ],
    "fuente": "https://eaip-colombia.atnaerocivil.gov.co/eaip/A%2073-26_2026_10_01/eAIP/AD%202%20SKPP%20-%20POPAY%C3%81N%20-%20GUILLERMO%20LE%C3%93N%20VALENCIA-es-CO.html"
   },
   "SKPS": {
@@ -1800,6 +1958,11 @@
    "elev_ft": 5958,
    "elev_m": 1816,
    "var_mag": 5.1,
+   "declinacion": {
+    "grados": 6,
+    "anio": 2024,
+    "cambio_min": 10
+   },
    "runways": [
     {
      "ref": "02/20",
@@ -1855,6 +2018,11 @@
    "elev_ft": 16,
    "elev_m": 5,
    "var_mag": 2.9,
+   "declinacion": {
+    "grados": 5,
+    "anio": 2022,
+    "cambio_min": null
+   },
    "runways": [
     {
      "ref": "17/35",
@@ -1912,6 +2080,11 @@
    "elev_ft": 1531,
    "elev_m": 467,
    "var_mag": 6.6,
+   "declinacion": {
+    "grados": 7,
+    "anio": 2013,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "01/19",
@@ -1967,6 +2140,11 @@
    "elev_ft": 7024,
    "elev_m": 2141,
    "var_mag": 7.4,
+   "declinacion": {
+    "grados": 7,
+    "anio": 2025,
+    "cambio_min": 10
+   },
    "runways": [
     {
      "ref": "01/19",
@@ -2022,6 +2200,11 @@
    "elev_ft": 50,
    "elev_m": 15,
    "var_mag": 7.7,
+   "declinacion": {
+    "grados": 9,
+    "anio": 2020,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "10/28",
@@ -2077,6 +2260,11 @@
    "elev_ft": 672,
    "elev_m": 205,
    "var_mag": 7.7,
+   "declinacion": {
+    "grados": 10,
+    "anio": 2021,
+    "cambio_min": 9
+   },
    "runways": [
     {
      "ref": "16/34",
@@ -2150,6 +2338,11 @@
    "elev_ft": 613,
    "elev_m": 187,
    "var_mag": 7.8,
+   "declinacion": {
+    "grados": 8,
+    "anio": 2017,
+    "cambio_min": 19
+   },
    "runways": [
     {
      "ref": "01/19",
@@ -2205,6 +2398,11 @@
    "elev_ft": 22,
    "elev_m": 7,
    "var_mag": 7.2,
+   "declinacion": {
+    "grados": 9,
+    "anio": 2021,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "01/19",
@@ -2260,6 +2458,11 @@
    "elev_ft": 18,
    "elev_m": 5,
    "var_mag": 2.5,
+   "declinacion": {
+    "grados": 4,
+    "anio": 2022,
+    "cambio_min": null
+   },
    "runways": [
     {
      "ref": "06/24",
@@ -2315,6 +2518,11 @@
    "elev_ft": 1241,
    "elev_m": 378,
    "var_mag": 7.9,
+   "declinacion": {
+    "grados": 9,
+    "anio": 2021,
+    "cambio_min": 8
+   },
    "runways": [
     {
      "ref": "07/25",
@@ -2370,6 +2578,11 @@
    "elev_ft": 423,
    "elev_m": 129,
    "var_mag": 8.4,
+   "declinacion": {
+    "grados": 10,
+    "anio": 2021,
+    "cambio_min": 7
+   },
    "runways": [
     {
      "ref": "11/29",
@@ -2425,6 +2638,11 @@
    "elev_ft": 184,
    "elev_m": 56,
    "var_mag": 6.5,
+   "declinacion": {
+    "grados": 6,
+    "anio": 2025,
+    "cambio_min": 10
+   },
    "runways": [
     {
      "ref": "13/31",
@@ -2501,6 +2719,11 @@
    "elev_ft": 485,
    "elev_m": 148,
    "var_mag": 7.2,
+   "declinacion": {
+    "grados": 9,
+    "anio": 2020,
+    "cambio_min": 7
+   },
    "runways": [
     {
      "ref": "02/20",
@@ -2556,6 +2779,11 @@
    "elev_ft": 1381,
    "elev_m": 421,
    "var_mag": 8.5,
+   "declinacion": {
+    "grados": 8,
+    "anio": 2020,
+    "cambio_min": 10
+   },
    "runways": [
     {
      "ref": "05/23",
@@ -2611,6 +2839,11 @@
    "elev_ft": 1025,
    "elev_m": 312,
    "var_mag": 8.2,
+   "declinacion": {
+    "grados": 10,
+    "anio": 2025,
+    "cambio_min": 10
+   },
    "runways": [
     {
      "ref": "05/23",

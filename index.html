@@ -831,10 +831,21 @@ const aipRunways = A => (A.runways || []).filter(r => r.ends && r.ends.length ==
     // si hay umbral desplazado se dibuja la pista física (r.fisica), no solo entre umbrales
     a: r.fisica ? [r.fisica.a.lat, r.fisica.a.lon] : [r.ends[0].lat, r.ends[0].lon],
     b: r.fisica ? [r.fisica.b.lat, r.fisica.b.lon] : [r.ends[1].lat, r.ends[1].lon] }));
-const aipMagVar = A => {                      // variación magnética (° al W positiva) = rumbo magnético − rumbo geográfico declarados en AD 2.12; ±1° por redondeo del AIP
+const aipMagVar = A => {                      // respaldo: variación (° al W positiva) = rumbo magnético del AIP − rumbo verdadero entre umbrales
   const d = [];
   for (const r of A.runways || []) for (const e of r.ends || []) if (e.brg_geo != null && e.brg_mag != null) d.push(((e.brg_mag - e.brg_geo + 540) % 360) - 180);
   return d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) : null;
+};
+// Variación para "Ubicar": la declinación oficial de AD 2.2 llevada al año actual con su cambio anual (sin cambio anual, tal cual).
+// Si el AIP no la trae, o el extractor la marcó como descartada, se usa la derivada de las pistas. Oeste positivo.
+const aipVar = (A, hoy = new Date().getFullYear()) => {
+  const d = A.declinacion;
+  if (d && d.grados != null && !d.descartada) {
+    const c = d.anio != null ? d.cambio_min : null, v = d.grados + (c != null ? (hoy - d.anio) * c / 60 : 0);
+    return { magvar: Math.round(v * 10) / 10, magsrc: `AIP${d.anio != null ? ` ${d.anio}` : ''}${c != null ? `, ${c < 0 ? '−' : '+'}${Math.abs(c)}′/año` : ''}` };
+  }
+  const v = aipMagVar(A);
+  return { magvar: v, magsrc: v == null ? '' : 'estimada con los rumbos de pista' };
 };
 const aipNota = A => (A.runways || []).filter(r => r.desplazado && r.desplazado.length)
   .map(r => `umbral desplazado ${r.desplazado.map(d => `${d.cabecera} ${d.m} m`).join(', ')}`).join('; ');
@@ -845,7 +856,7 @@ async function resolveAirport(txt) {
   if (coords) return { key: `${(+coords[1]).toFixed(4)},${(+coords[2]).toFixed(4)}`, code: 'PUNTO', name: 'Punto personalizado', lat: +coords[1], lon: +coords[2], runways: [] };
   if (!/^[A-Z]{4}$/.test(t)) throw new Error('Escribe un código OACI de 4 letras o "lat, lon".');
   const aip = await loadAIP(), A = aip && aip.aerodromes && aip.aerodromes[t];
-  if (A && A.arp) return { key: t, code: t, name: A.name || t, lat: A.arp.lat, lon: A.arp.lon, runways: aipRunways(A), magvar: aipMagVar(A), aip: { ciclo: aip.ciclo, estado: A.estado, nota: aipNota(A) } };
+  if (A && A.arp) return { key: t, code: t, name: A.name || t, lat: A.arp.lat, lon: A.arp.lon, runways: aipRunways(A), ...aipVar(A), aip: { ciclo: aip.ciclo, estado: A.estado, nota: aipNota(A) } };
   if (AIRPORTS[t]) return { key: t, code: t, ...AIRPORTS[t] };
   let j;
   try { j = await overpass(`[out:json][timeout:30];nwr["icao"="${t}"];out center 1;`, { nonEmpty: true, label: `Búsqueda de ${t}` }); }
@@ -1498,7 +1509,7 @@ function renderLoc() {
       });
     }
     h += mv != null
-      ? `<div class="mut">Variación magnética ≈ ${Math.abs(mv)}°${mv >= 0 ? 'W' : 'E'}, derivada de los rumbos del AIP (±1–2°). M = magnético, V = verdadero.</div>`
+      ? `<div class="mut">Variación ${String(Math.abs(mv)).replace('.', ',')}° ${mv >= 0 ? 'W' : 'E'} (${esc(cur.magsrc)}). M = magnético, V = verdadero.</div>`
       : `<div class="mut">Sin variación magnética para este punto: rumbos verdaderos (V).</div>`;
     if (d > cur.R * 1000) h += `<div class="lnote">Fuera del radio cargado (${cur.R} km): aquí no hay capas de OSM. Suba el radio y pulse Cargar si lo necesita.</div>`;
     if (d > 200000) h += `<div class="lnote">Está a ${(d / 1000).toFixed(0)} km del aeródromo cargado. Revise que latitud y longitud no estén invertidas o sin hemisferio.</div>`;

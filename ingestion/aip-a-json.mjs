@@ -117,6 +117,23 @@ function variacion(runways) {
   return d.length ? dec1(d.reduce((a, b) => a + b, 0) / d.length) : null;
 }
 
+/* ---------- declinación magnética declarada (AD 2.2) ---------- */
+// "10° W (2025)/0°10'W" -> { grados: 10, anio: 2025, cambio_min: 10 }. Oeste positivo, igual que var_mag.
+// El cambio anual puede faltar (cambio_min: null). Devuelve null si el texto no tiene esa forma.
+const DECL = /^(\d+(?:\.\d+)?)\s*°\s*([EW])\s*(?:\((\d{4})\))?\s*(?:\/\s*(\d+)\s*°\s*(\d+(?:\.\d+)?)\s*['’′]\s*([EW]))?$/;
+function parseDeclinacion(txt) {
+  const m = DECL.exec(norm(txt));
+  if (!m) return null;
+  const signo = h => h === 'W' ? 1 : -1;
+  return { grados: signo(m[2]) * +m[1], anio: m[3] ? +m[3] : null, cambio_min: m[5] != null ? signo(m[6]) * (+m[4] * 60 + +m[5]) : null };
+}
+
+// Valores de AD 2.2 bien leídos pero contradichos por el propio AIP: se conservan, marcados, y la app usa la derivada de las pistas.
+// Cada excepción va atada al valor exacto: si el AIP lo cambia, deja de aplicar.
+const DECL_DESCARTADA = {
+  SKPP: { grados: 9, anio: 2015, motivo: 'AD 2.19 declara 6° W para el DVOR PPN y los rumbos de pista dan unos 6° W' }
+};
+
 /* ---------- extracción de una página ---------- */
 // El eAIP deja en la página el texto retirado por la enmienda (tachado): no se debe leer.
 const cargar = html => { const $ = cheerio.load(html); $('.deletedAIRAC').remove(); return $; };
@@ -130,13 +147,13 @@ const filas = ($, raiz) => (raiz || $.root()).find('tr').toArray().map(tr => $(t
 
 function extraer(html, code, nombreMenu) {
   const avisos = [], notas = [];
-  const out = { code, name: nombreMenu || null, estado: 'por_revisar', arp: null, elev_ft: null, elev_m: null, var_mag: null, runways: [], avisos, notas };
+  const out = { code, name: nombreMenu || null, estado: 'por_revisar', arp: null, elev_ft: null, elev_m: null, var_mag: null, declinacion: null, runways: [], avisos, notas };
   if (!out.name) {
     const m = new RegExp(`AD 2 ${code} - ([^"<\\n]*?)_CHARTS_TABLE`).exec(html);
     out.name = m ? norm(m[1]) : code;
   }
 
-  // AD 2.2: ARP y elevación
+  // AD 2.2: ARP, elevación y declinación magnética
   const s22 = seccion(html, code, 2, 3);
   if (!s22) avisos.push('No se encontró la sección AD 2.2');
   else {
@@ -145,8 +162,18 @@ function extraer(html, code, nombreMenu) {
       if (!out.arp && /ARP/i.test(f[1] || '') && /Coordenadas/i.test(f[1] || '')) out.arp = parseCoord(f.slice(2).join(' '));
       const e = /Elev:\s*(\d+(?:\.\d+)?)\s*FT\s*\((\d+(?:\.\d+)?)\s*M\)/i.exec(t);
       if (e && out.elev_ft == null) { out.elev_ft = +e[1]; out.elev_m = +e[2]; }
+      if (!out.declinacion && /Declinaci[oó]n Magn[eé]tica/i.test(t)) {
+        out.declinacion = parseDeclinacion(f.at(-1));
+        if (!out.declinacion) avisos.push(`AD 2.2: declinación magnética ilegible ("${f.at(-1)}")`);
+        const d = out.declinacion, x = DECL_DESCARTADA[code];
+        if (d && x && d.grados === x.grados && d.anio === x.anio) {
+          d.descartada = x.motivo;
+          notas.push(`AD 2.2: declinación "${f.at(-1)}" no se usa: ${x.motivo}`);
+        }
+      }
     }
     if (!out.arp) avisos.push('AD 2.2: no se pudo leer el ARP');
+    if (!out.declinacion && !avisos.some(a => a.includes('declinación'))) avisos.push('AD 2.2: sin declinación magnética (se usará la derivada de las pistas)');
   }
 
   // AD 2.12: umbrales
