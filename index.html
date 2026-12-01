@@ -465,15 +465,21 @@ function slopeAt(elev, S, i, px) {            // Horn, en grados; i = índice en
 }
 function slopeColor(deg) { for (const c of SLOPE_CLASSES) if (deg < c.max) return c.rgb; return SLOPE_CLASSES[SLOPE_CLASSES.length - 1].rgb; }
 
+// Tiempo límite de la carga de archivos propios y teselas (H-04/H-06): al vencer se aborta y cuenta como fallo pasajero (no se guarda, se puede reintentar).
+// El temporizador cubre también la lectura del cuerpo: una conexión que se cuelga a medias no deja la promesa pendiente.
+const FETCH_MS = 20000;
+async function fetchLeer(url, leer, ms = FETCH_MS) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try { return await leer(await fetch(url, { signal: ctl.signal })); } finally { clearTimeout(t); }
+}
 const tileCache = new Map();
 async function loadTile(z, x, y) {
   const key = `${z}/${x}/${y}`;
   if (tileCache.has(key)) return tileCache.get(key);
   const p = (async () => {
     try {
-      const r = await fetch(DEM_URL(z, x, y));
-      if (!r.ok) return null;
-      const blob = await r.blob();
+      const blob = await fetchLeer(DEM_URL(z, x, y), r => r.ok ? r.blob() : null);
+      if (!blob) return null;
       try { return await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); }
       catch { return await createImageBitmap(blob); }
     } catch { return null; }
@@ -836,7 +842,7 @@ function addStack() {
 
 /* ---------- Carga de un aeródromo ---------- */
 let aipP = null;                              // data/aerodromes.json (generado por ingestion/aip-a-json.mjs desde el eAIP)
-const loadAIP = () => aipP || (aipP = fetch('data/aerodromes.json').then(r => r.ok ? r.json() : null).catch(() => null).then(j => { if (!j) aipP = null; return j; }));   // el éxito se guarda; un fallo no: la siguiente petición reintenta
+const loadAIP = () => aipP || (aipP = fetchLeer('data/aerodromes.json', r => r.ok ? r.json() : null).catch(() => null).then(j => { if (!j) aipP = null; return j; }));   // el éxito se guarda; un fallo no: la siguiente petición reintenta
 const aipRunways = A => (A.runways || []).filter(r => r.ends && r.ends.length === 2 && r.ends.every(e => e.lat != null))
   .map(r => ({ ref: r.ref, ids: [r.ends[0].id, r.ends[1].id],
     thr: [[r.ends[0].lat, r.ends[0].lon], [r.ends[1].lat, r.ends[1].lon]],      // umbrales reales (para la senda)

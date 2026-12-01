@@ -12,8 +12,14 @@
   };
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   let listP = null;
-  const load = () => listP || (listP = fetch('data/aerodromes.json').then(r => r.ok ? r.json() : null).catch(() => null).then(j =>
-    Object.values((j && j.aerodromes) || {}).map(a => ({ code: a.code, name: a.name, n: norm(a.code + ' ' + a.name + ' ' + (DEPT[a.code] || '')), nm: norm(a.name) }))));
+  // Con tiempo límite (20 s) y sin guardar el fallo: si la carga falla o se cuelga, la lista queda vacía ahora y el siguiente intento vuelve a pedirla.
+  const load = () => listP || (listP = (async () => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
+    let j = null;
+    try { const r = await fetch('data/aerodromes.json', { signal: ctl.signal }); j = r.ok ? await r.json() : null; } catch { j = null; } finally { clearTimeout(t); }
+    if (!j) listP = null;
+    return Object.values((j && j.aerodromes) || {}).map(a => ({ code: a.code, name: a.name, n: norm(a.code + ' ' + a.name + ' ' + (DEPT[a.code] || '')), nm: norm(a.name) }));
+  })());
   const search = (list, q) => {
     const t = norm(q).split(/\s+/).filter(Boolean); if (!t.length) return [];
     const sc = a => (a.code.toLowerCase().startsWith(t[0]) ? 0 : a.nm.startsWith(t[0]) ? 1 : a.nm.split(/[\s-]+/).some(w => w.startsWith(t[0])) ? 2 : 3);
