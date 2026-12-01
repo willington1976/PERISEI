@@ -145,6 +145,9 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 .who{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px;font-size:12px;color:var(--mut)}
 .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who button{padding:4px 10px;min-height:0}
+.admu{border-top:1px solid var(--bd,#333);padding:8px 0;font-size:12px;line-height:1.45}.admu .mut{display:block}
+.admc{display:inline-flex;gap:4px;align-items:center;background:rgba(255,106,0,.18);border-radius:10px;padding:1px 4px 1px 8px;margin:2px 4px 2px 0;font-size:11.5px}.admc button{padding:0 5px;min-height:0;border:0;background:transparent;color:inherit;cursor:pointer}
+.admo{width:5.5em;text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -341,6 +344,13 @@ label.ck{margin:12px 0}summary{padding:6px 0}
   </button>
   <div id="corrinfo" class="mut kmlmsg">Carga un aeródromo con pista para habilitar el botón.</div>
   <div class="mut kmlmsg kmlapp">En el celular necesitas la app <b>Google Earth</b> (gratis): <a href="https://play.google.com/store/apps/details?id=com.google.earth" target="_blank" rel="noopener">Android</a> · <a href="https://apps.apple.com/app/google-earth/id293622097" target="_blank" rel="noopener">iPhone</a>. Al descargar el archivo, ábrelo desde Descargas y elige Google Earth.</div>
+
+  <details id="adm" hidden>
+    <summary>Administrar editores</summary>
+    <div class="mut">Quién puede publicar puntos en cada estación. Solo lo ves tú.</div>
+    <input id="admq" type="text" placeholder="Buscar nombre, correo o estación" autocomplete="off">
+    <div id="admlist" class="mut">Abre y busca un usuario.</div>
+  </details>
 
   <details>
     <summary>Datos y uso sin conexión</summary>
@@ -1143,6 +1153,55 @@ function estForm(ll, p) {                                           // ll = {lat
 }
 /* ===== fin ESTACIÓN ===== */
 
+/* ===== ADMIN: asignar editores de estación (módulo aislado; solo quien esté en config/admin.administradores) ===== */
+const adm = { users: [], ed: new Map(), on: false, loaded: false };
+async function admInit() {
+  const fs = estFS(); if (!fs) return;
+  const { F, db, email } = fs;
+  try { const s = await F.getDoc(F.doc(db, 'config', 'admin')); adm.on = s.exists() && (s.data().administradores || []).some(x => String(x).toLowerCase() === email); } catch { adm.on = false; }
+  if (!adm.on) return;
+  $('adm').hidden = false;
+  $('adm').addEventListener('toggle', () => { if ($('adm').open && !adm.loaded) admLoad(); });
+  $('admq').addEventListener('input', admRender);
+}
+async function admLoad() {
+  const { F, db } = estFS(), box = $('admlist'); box.textContent = 'Cargando…';
+  try {
+    const [u, e] = await Promise.all([F.getDocs(F.collection(db, 'usuarios')), F.getDocs(F.collection(db, 'estaciones'))]);
+    adm.users = []; u.forEach(d => { const x = d.data(); if (x.email) adm.users.push({ nombre: x.nombre || '', email: String(x.email).toLowerCase(), estacion: String(x.estacion || '').toUpperCase().trim() }); });
+    adm.users.sort((a, b) => (a.nombre || a.email).localeCompare(b.nombre || b.email, 'es'));
+    adm.ed = new Map(); e.forEach(d => adm.ed.set(d.id, (d.data().editores || []).map(x => String(x).toLowerCase())));
+    adm.loaded = true; admRender();
+  } catch (err) { box.textContent = `No se pudo cargar (${err.code || err.message}). ¿Están publicadas las reglas?`; }
+}
+function admRender() {
+  const box = $('admlist'), q = $('admq').value.trim().toLowerCase();
+  const rows = adm.users.filter(u => !q || (u.nombre + ' ' + u.email + ' ' + u.estacion).toLowerCase().includes(q));
+  if (!q && rows.length > 30) { box.textContent = `${rows.length} usuarios registrados. Escribe un nombre, correo o estación para buscar.`; return; }
+  box.innerHTML = rows.slice(0, 30).map(u => {
+    const mine = [...adm.ed].filter(([, l]) => l.includes(u.email)).map(([k]) => k);
+    return `<div class="admu" data-e="${esc(u.email)}"><b>${esc(u.nombre || u.email)}</b><span class="mut">${esc(u.email)}${u.estacion ? ' · declaró ' + esc(u.estacion) : ''}</span>
+      <div>${mine.map(k => `<span class="admc">Editor ${esc(k)}<button type="button" data-rm="${esc(k)}" title="Quitar" aria-label="Quitar editor de ${esc(k)}">✕</button></span>`).join('')}</div>
+      <div class="row"><input class="admo" maxlength="4" placeholder="OACI" value="${esc(/^[A-Z]{4}$/.test(u.estacion) ? u.estacion : '')}"><button type="button" data-add="1">Hacer editor</button></div></div>`;
+  }).join('') + (rows.length > 30 ? `<div class="mut">Hay ${rows.length - 30} más: afina la búsqueda.</div>` : '') || 'Sin resultados.';
+}
+async function admSet(email, oaci, add) {
+  const { F, db } = estFS();
+  await F.setDoc(F.doc(db, 'estaciones', oaci), { editores: add ? F.arrayUnion(email) : F.arrayRemove(email) }, { merge: true });
+  const l = (adm.ed.get(oaci) || []).filter(x => x !== email); if (add) l.push(email); adm.ed.set(oaci, l);
+}
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest && ev.target.closest('#admlist button'); if (!b) return;
+  const row = b.closest('.admu'), email = row.dataset.e;
+  const oaci = b.dataset.rm || row.querySelector('.admo').value.trim().toUpperCase(), add = !b.dataset.rm;
+  if (!/^[A-Z]{4}$/.test(oaci)) { setStatus('Escribe el código OACI de 4 letras (ej. SKMD).', 'err'); return; }
+  if (!navigator.onLine) { setStatus('Sin conexión.', 'err'); return; }
+  b.disabled = true;
+  try { await admSet(email, oaci, add); setStatus(add ? `${email} ahora es editor de ${oaci}.` : `${email} ya no es editor de ${oaci}.`, 'ok'); admRender(); }
+  catch (e) { b.disabled = false; setStatus(`No se pudo guardar (${e.code || e.message}).`, 'err'); }
+});
+/* ===== fin ADMIN ===== */
+
 /* ---------- Panel en móvil: asa para plegar / desplegar ---------- */
 const isMobile = () => matchMedia('(max-width:700px)').matches;
 function sheet(state) {                       // 'min' | 'mid' | 'max'
@@ -1639,7 +1698,7 @@ let started = false;
 window.PERISEI_START = async () => {           // lo llama auth.js cuando hay sesión válida (o si Firebase no está configurado)
   if (started) return; started = true;
   await initMap([AIRPORTS.SKYP.lon, AIRPORTS.SKYP.lat]);
-  addStack(); bindUI(); bindMapClick(); bindEarthNav();
+  addStack(); bindUI(); bindMapClick(); bindEarthNav(); admInit();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   loadAirport(false);
 };

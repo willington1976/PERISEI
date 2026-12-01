@@ -16,6 +16,13 @@ service cloud.firestore {
         && request.resource.data.estacion is string && request.resource.data.estacion.size() <= 40;
     }
 
+    // Administrador: su correo está en config/admin.administradores (a mano en la consola; son muy pocos)
+    function esAdmin() {
+      return institucional()
+        && exists(/databases/$(database)/documents/config/admin)
+        && get(/databases/$(database)/documents/config/admin).data.administradores.hasAny([correo()]);
+    }
+
     // Editor de una estación: su correo está en estaciones/{OACI}.editores (se edita a mano en la consola)
     function esEditor(oaci) {
       return institucional()
@@ -38,15 +45,23 @@ service cloud.firestore {
 
     // Perfil propio: cada usuario solo lee y escribe el suyo
     match /usuarios/{uid} {
-      allow read: if institucional() && request.auth.uid == uid;
+      allow read: if institucional() && (request.auth.uid == uid || esAdmin());
       allow create, update: if institucional() && request.auth.uid == uid && perfilValido();
       allow delete: if false;
     }
 
-    // Estación: el documento con la lista de editores solo lo lee un editor y solo se escribe desde la consola
-    match /estaciones/{oaci} {
-      allow read: if institucional() && resource != null && resource.data.editores.hasAny([correo()]);
+    // Administradores: el documento solo lo lee un administrador y solo se escribe desde la consola
+    match /config/admin {
+      allow read: if institucional() && resource != null && resource.data.administradores.hasAny([correo()]);
       allow write: if false;
+    }
+
+    // Estación: la lista de editores la lee un editor de esa estación o un administrador; solo un administrador la escribe
+    match /estaciones/{oaci} {
+      allow read: if institucional() && resource != null && (resource.data.editores.hasAny([correo()]) || esAdmin());
+      allow write: if esAdmin() && oaci.matches('[A-Z]{4}')
+        && request.resource.data.keys().hasOnly(['editores'])
+        && request.resource.data.editores is list && request.resource.data.editores.size() <= 10;
 
       // Puntos de la estación: los ve todo usuario verificado del dominio; solo editan los editores
       match /puntos/{id} {
