@@ -148,7 +148,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 .who button{padding:4px 10px;min-height:0}
 .admu{border-top:1px solid var(--bd,#333);padding:8px 0;font-size:12px;line-height:1.45}.admu .mut{display:block}
 .admc{display:inline-flex;gap:4px;align-items:center;background:rgba(255,106,0,.18);border-radius:10px;padding:1px 4px 1px 8px;margin:2px 4px 2px 0;font-size:11.5px}.admc button{padding:0 5px;min-height:0;border:0;background:transparent;color:inherit;cursor:pointer}
-.admo{width:5.5em;text-transform:uppercase}
+.admo{width:5.5em;text-transform:uppercase}.admh{margin:10px 0 2px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}.admr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0}.admr b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.admr .admc{flex:none;margin:0}
 #code{text-transform:uppercase}#code::placeholder{text-transform:none}
 .home{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:2px 0 10px;font-size:12px;color:var(--mut)}.home b{color:var(--tx);font-family:var(--mono)}.home button{padding:3px 10px;min-height:0}.home input{flex:1 1 100%}.home #homemsg{flex:1 1 100%}.home #homemsg:empty{display:none}
 </style>
@@ -1200,7 +1200,10 @@ async function admLoad() {
   const { F, db } = estFS(), box = $('admlist'); box.textContent = 'Cargando…';
   try {
     const [u, e] = await Promise.all([F.getDocs(F.collection(db, 'usuarios')), F.getDocs(F.collection(db, 'estaciones'))]);
-    adm.users = []; u.forEach(d => { const x = d.data(); if (x.email) adm.users.push({ nombre: x.nombre || '', email: String(x.email).toLowerCase(), estacion: String(x.estacion || '').toUpperCase().trim() }); });
+    const byMail = new Map(), ms = v => (v && typeof v.toMillis === 'function' ? v.toMillis() : 0);          // un perfil por correo: se queda el de acceso más reciente
+    u.forEach(d => { const x = d.data(); if (!x.email) return; const m = String(x.email).toLowerCase(), t = Math.max(ms(x.ultimoAcceso), ms(x.creado));
+      if (!byMail.has(m) || t >= byMail.get(m).t) byMail.set(m, { t, nombre: x.nombre || '', email: m, estacion: String(x.estacion || '').toUpperCase().trim() }); });
+    adm.users = [...byMail.values()];
     adm.users.sort((a, b) => (a.nombre || a.email).localeCompare(b.nombre || b.email, 'es'));
     adm.ed = new Map(); e.forEach(d => adm.ed.set(d.id, (d.data().editores || []).map(x => String(x).toLowerCase())));
     adm.loaded = true; admRender();
@@ -1208,14 +1211,20 @@ async function admLoad() {
 }
 function admRender() {
   const box = $('admlist'), q = $('admq').value.trim().toLowerCase();
-  const rows = adm.users.filter(u => !q || (u.nombre + ' ' + u.email + ' ' + u.estacion).toLowerCase().includes(q));
-  if (!q && rows.length > 30) { box.textContent = `${rows.length} usuarios registrados. Escribe un nombre, correo o estación para buscar.`; return; }
-  box.innerHTML = rows.slice(0, 30).map(u => {
+  const nameOf = e => (adm.users.find(u => u.email === e) || {}).nombre || '';
+  if (!q) {                                    // sin búsqueda: solo los editores actuales (no se lista a todos los registrados)
+    const eds = [...adm.ed].filter(([, l]) => l.length).sort(([a], [b]) => a.localeCompare(b));
+    box.innerHTML = `<div class="mut">${adm.users.length} usuarios registrados. Escribe un nombre, correo o estación (ej. SKMD) para hacer editor a alguien.</div>`
+      + (eds.length ? `<div class="admh">Editores actuales</div>` + eds.flatMap(([k, l]) => l.map(e => `<div class="admu admr" data-e="${esc(e)}"><b title="${esc(e)}">${esc(nameOf(e) || e)}</b><span class="admc">${esc(k)}<button type="button" data-rm="${esc(k)}" title="Quitar" aria-label="Quitar editor de ${esc(k)}">✕</button></span></div>`)).join('') : `<div class="mut">Todavía no hay editores asignados.</div>`);
+    return;
+  }
+  const rows = adm.users.filter(u => (u.nombre + ' ' + u.email + ' ' + u.estacion).toLowerCase().includes(q));
+  box.innerHTML = rows.slice(0, 8).map(u => {
     const mine = [...adm.ed].filter(([, l]) => l.includes(u.email)).map(([k]) => k);
     return `<div class="admu" data-e="${esc(u.email)}"><b>${esc(u.nombre || u.email)}</b><span class="mut">${esc(u.email)}${u.estacion ? ' · declaró ' + esc(u.estacion) : ''}</span>
       <div>${mine.map(k => `<span class="admc">Editor ${esc(k)}<button type="button" data-rm="${esc(k)}" title="Quitar" aria-label="Quitar editor de ${esc(k)}">✕</button></span>`).join('')}</div>
       <div class="row"><input class="admo" maxlength="4" placeholder="OACI" value="${esc(/^[A-Z]{4}$/.test(u.estacion) ? u.estacion : '')}"><button type="button" data-add="1">Hacer editor</button></div></div>`;
-  }).join('') + (rows.length > 30 ? `<div class="mut">Hay ${rows.length - 30} más: afina la búsqueda.</div>` : '') || 'Sin resultados.';
+  }).join('') + (rows.length > 8 ? `<div class="mut">Hay ${rows.length - 8} más: afina la búsqueda.</div>` : '') || 'Sin resultados.';
 }
 async function admSet(email, oaci, add) {
   const { F, db } = estFS();
