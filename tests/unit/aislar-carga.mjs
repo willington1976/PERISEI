@@ -15,10 +15,10 @@ export function cargarElevAt({ demGrid }) {
 }
 // d: { sampleDEM, resolveAirport, getOSM }. Lo demás (DOM, mapa, paneles) es inerte.
 export function cargarLoadAirport(d) {
-  const llamadas = { renderInfo: [] };
+  const llamadas = { renderInfo: [], errores: [] };
   const f = new Function('d', 'llamadas', `
     let cur = null, loc = null;
-    const $ = () => ({ disabled: false, value: '10', hidden: false }), isMobile = () => false, sheet = () => {}, hideAlert = () => {}, showAlert = () => {}, showError = () => {}, setStatus = () => {};
+    const $ = () => ({ disabled: false, value: '10', hidden: false }), isMobile = () => false, sheet = () => {}, hideAlert = () => {}, showAlert = () => {}, showError = m => llamadas.errores.push(m), setStatus = () => {};
     const map = { jumpTo() {}, getSource: () => ({ setData() {} }) }, FC = x => x, rebuildGeometry = () => {}, estLoad = () => {}, renderLoc = () => {}, applyOSM = () => {}, ensureStreets = async () => {};
     const renderInfo = () => llamadas.renderInfo.push(cur ? { code: cur.code, elev: cur.elev } : null), esc = s => String(s), fmtAge = () => 'hace 0 min';
     const document = { querySelector: () => ({ checked: false }) };

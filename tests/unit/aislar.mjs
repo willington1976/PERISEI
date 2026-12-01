@@ -13,9 +13,11 @@ export const datos = JSON.parse(readFileSync(new URL('../../data/aerodromes.json
 /* Geometría (distance, bearing, dest, esc…) y lógica de datos del AIP (aipRunways, aipVar, loadAIP, resolveAirport): tampoco tocan el DOM. */
 const geo = entre('/* ---------- Geometría ---------- */', '/* ---------- Elevación y pendiente');
 const aip = entre('let aipP = null;', 'async function getOSM(');
-export function cargarDatos({ fetch: f = globalThis.fetch } = {}) {
-  return new Function('fetch', 'AIRPORTS', 'overpass', 'OverpassEmpty',
-    `${geo}\n${aip}\nreturn { RAD, ER, dest, bearing, distance, esc, loadAIP, aipRunways, aipMagVar, aipVar, aipNota, resolveAirport };`)(
+// anio: año del reloj simulado (Date sin argumentos devuelve ese año); sin él, el reloj real.
+export function cargarDatos({ fetch: f = globalThis.fetch, anio = null } = {}) {
+  const Fecha = anio == null ? Date : class extends Date { constructor(...a) { if (a.length) super(...a); else super(Date.UTC(anio, 5, 15)); } };
+  return new Function('fetch', 'AIRPORTS', 'overpass', 'OverpassEmpty', 'Date',
+    `${geo}\n${aip}\nreturn { RAD, ER, dest, bearing, distance, esc, loadAIP, aipRunways, aipMagVar, aipVar, aipNota, resolveAirport, anioCiclo: typeof anioCiclo === 'function' ? anioCiclo : undefined };`)(
     f, { SKYP: { name: 'El Alcaraván (Yopal)', lat: 5.319144, lon: -72.384228, runways: [] } },
-    async () => { throw new Error('Overpass no disponible en la prueba'); }, class OverpassEmpty extends Error {});
+    async () => { throw new Error('Overpass no disponible en la prueba'); }, class OverpassEmpty extends Error {}, Fecha);
 }

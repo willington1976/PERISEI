@@ -14,7 +14,7 @@ Convención de la columna *Comprobado*:
 | Severidad | Hallazgos |
 |---|---|
 | Alta | 0 |
-| Media | 7 (H-01 a H-07); **corregidos: H-02, H-04 (parcial) y H-06** |
+| Media | 7 (H-01 a H-07); **corregidos: H-02, H-04 (parcial), H-05, H-06 y H-07** |
 | Baja | 7 (H-08 a H-14) |
 
 No se encontró inyección de HTML/JS (datos de OSM, Firestore, administración y campo del usuario hacia `innerHTML`/popups): ver «Sin hallazgo».
@@ -49,6 +49,7 @@ Comprobado: **Prueba en repo** (`datos.test.mjs`: `a` y `thr` difieren 400 m en 
 Comprobado: **Navegador** (primera llamada con fallo → `null`; la segunda sigue en `null` con la tesela respondiendo 200).
 
 **H-05 · La variación magnética depende del reloj del equipo sin ningún límite** — `index.html:851-856`
+**Estado: CORREGIDO** (2026-12-01, rama `corrige-entradas-reloj`): `aipVar` limita el año del reloj a [año de publicación del AIP, publicación + 3] (el año sale del ciclo del JSON con `anioCiclo`; si no hay fecha, del año de AD 2.2). Fuera de rango usa el extremo y el panel añade « · fecha del equipo fuera de rango». Con el reloj correcto el resultado es idéntico (45 aeródromos comparados con la fórmula anterior). Con reloj 1970 SKYP muestra 10,2° (antes 0,8°) y con 2035, 10,7° (antes 11,7°). Pruebas: `entradas-reloj.test.mjs` y la antigua `todo` de `datos.test.mjs`, ya normal.
 `aipVar` extrapola `grados + (añoActual − añoDelDato) × cambio/60`. Con el reloj mal puesto (batería agotada, fecha de fábrica) el error llega a 9,4° en SKYP con el año 1970 (0,8° contra 10,2°)
 y a +2,3° con 2040 (12,5° contra 10,2°). Es la cifra con la que se calculan los radiales magnéticos de «Ubicar».
 Comprobado: **Prueba en repo** (`datos.test.mjs` H-05, `todo`). Propuesta: acotar el año a [año del dato, año del dato + 5] o avisar si el reloj parece inválido.
@@ -59,6 +60,7 @@ Comprobado: **Prueba en repo** (`datos.test.mjs` H-05, `todo`). Propuesta: acota
 Comprobado: **Prueba en repo** (`datos.test.mjs` H-06, `todo`).
 
 **H-07 · «lat, lon» sin validar rango deja la aplicación en un estado inválido** — `index.html:865-866`, `:1091-1092`
+**Estado: CORREGIDO** (2026-12-01, rama `corrige-entradas-reloj`): `resolveAirport` rechaza «lat, lon» con |lat| > 90 o |lon| > 180 con un aviso claro (y la sugerencia de invertir si procede) antes de tocar `cur`; `loadAirport` no repinta el panel con ese error. «Ubicar» ya rechazaba esos valores y conserva la regla de lat/lon invertidas. No se tocó el aviso de código OACI mal escrito, que sigue repintando el panel con «Sin datos OSM:». Pruebas: `entradas-reloj.test.mjs` y la antigua `todo` de `datos.test.mjs`, ya normal.
 `resolveAirport` acepta cualquier número. «999, 999» o «91, 10» pasan a `cur` y fallan después en `map.jumpTo` con el mensaje técnico en inglés «Invalid LngLat latitude value…»;
 `cur` queda con latitud 999 (las capas del aeródromo anterior se quedan sin refrescar). «10, 200» se acepta como «Listo» (MapLibre envuelve la longitud).
 Comprobado: **Navegador** (los tres casos) y **Prueba en repo** (`datos.test.mjs` H-07, `todo`).
@@ -109,7 +111,8 @@ Comprobado: **Prueba en repo** (se documenta el comportamiento actual; no son er
 | `coordenadas.test.mjs` | 63 | Parser (decimal, GMS, GM, compacto AIP, hemisferios, O = oeste, signo, coma decimal, lat/lon invertidas, hemisferio asumido, inválidas), 142 coordenadas del AIP de los 46 aeródromos, formatos de salida e ida y vuelta |
 | `cuadricula.test.mjs` | 12 | `gridCellName`: 3 escalas, 4 hemisferios, bordes, oráculo exacto (BigInt) con 12 000 puntos |
 | `utm.test.mjs` | 10 | `toUTM` contra Redfearn, integral del arco de meridiano, simetría N/S, husos y bordes, los 46 ARP |
-| `datos.test.mjs` | 19 (2 `todo`: H-05 y H-07; H-06 ya es normal) | `distance`/`bearing`/`dest`, `esc`, `aipRunways` (umbral desplazado, unidades), `aipVar`/`aipMagVar`, `resolveAirport` y 3 pruebas `todo` (H-05, H-06, H-07) |
+| `datos.test.mjs` | 19 (las 3 `todo` ya son normales: H-05, H-06 y H-07) | `distance`/`bearing`/`dest`, `esc`, `aipRunways` (umbral desplazado, unidades), `aipVar`/`aipMagVar`, `resolveAirport` y 3 pruebas `todo` (H-05, H-06, H-07) |
+| `entradas-reloj.test.mjs` | 20 | H-05 y H-07 (fallaban 13 de 39 con las de `datos.test.mjs` antes del arreglo) |
 | `carga.test.mjs` (+ `aislar-carga.mjs`) | 14 | H-02, H-04 y H-06 (añadidas al corregirlos; fallaban 9 de 14 antes del arreglo) |
 | `pendiente.test.mjs` | 6 | `decodeTerrarium`, `pixelSizeM`, `slopeAt` (Horn) con planos conocidos, clases de pendiente |
 

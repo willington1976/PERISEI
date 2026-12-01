@@ -1,5 +1,5 @@
 // Funciones de datos que ve el bombero: distancias, rumbos, variación magnética, umbrales y elevaciones del AIP.
-// Se extraen de index.html sin modificarlo. Las pruebas con { todo } describen el comportamiento correcto de un hallazgo
+// Se extraen de index.html sin modificarlo. Las pruebas con { todo } (si las hay) describen el comportamiento correcto de un hallazgo
 // confirmado de la revisión (docs/revision-codigo-2026-12-01.md): hoy FALLAN, no rompen "npm test" y se activan al corregir.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,6 +8,8 @@ import { cargarDatos, datos } from './aislar.mjs';
 const D = cargarDatos();
 const { distance, bearing, dest, esc, aipRunways, aipMagVar, aipVar, aipNota } = D;
 const AER = datos.aerodromes;
+const PUB = 2026;                                           // año de publicación del AIP del JSON ("A 73/26 (2026-10-01)")
+const V = (a, y = 2026) => aipVar(a, y, PUB);              // como lo llama la app: reloj + año de publicación
 
 /* ---------- distancia, rumbo y destino ---------- */
 function vincenty(p, q) {                                  // elipsoide WGS-84: referencia para medir el error de la esfera
@@ -86,31 +88,31 @@ test('elevación de umbral: las 7 que el AIP da en metros ya están convertidas 
 /* ---------- variación magnética ---------- */
 test('aipVar: Oeste positivo, M = V + variación, para los casos que verifica CLAUDE.md', () => {
   const y = 2026;
-  assert.deepEqual(aipVar(AER.SKYP, y), { magvar: 10.2, magsrc: 'AIP 2025, +10′/año' });                 // 10° W (2025) + 1 año × 10′
-  assert.deepEqual(aipVar(AER.SKCC, y), { magvar: 10, magsrc: 'AIP 2026, +8′/año' });                    // año del dato = año actual: sin cambio
-  assert.deepEqual(aipVar(AER.SKLT, y), { magvar: 10, magsrc: 'AIP 2024' });                             // sin cambio anual: tal cual
-  assert.equal(aipVar(AER.SKCO, y).magvar, 5.7); assert.equal(aipVar(AER.SKUI, y).magvar, 6.2);        // SKCO y SKUI ya sin el signo invertido
+  assert.deepEqual(V(AER.SKYP, y), { magvar: 10.2, magsrc: 'AIP 2025, +10′/año' });                 // 10° W (2025) + 1 año × 10′
+  assert.deepEqual(V(AER.SKCC, y), { magvar: 10, magsrc: 'AIP 2026, +8′/año' });                    // año del dato = año actual: sin cambio
+  assert.deepEqual(V(AER.SKLT, y), { magvar: 10, magsrc: 'AIP 2024' });                             // sin cambio anual: tal cual
+  assert.equal(V(AER.SKCO, y).magvar, 5.7); assert.equal(V(AER.SKUI, y).magvar, 6.2);        // SKCO y SKUI ya sin el signo invertido
 });
 test('aipVar: SKPP usa la derivada de las pistas (AD 2.2 descartada por contradecir AD 2.19)', () => {
-  assert.ok(AER.SKPP.declinacion.descartada); assert.deepEqual(aipVar(AER.SKPP, 2026), { magvar: 6, magsrc: 'estimada con los rumbos de pista' });
+  assert.ok(AER.SKPP.declinacion.descartada); assert.deepEqual(V(AER.SKPP, 2026), { magvar: 6, magsrc: 'estimada con los rumbos de pista' });
 });
 test('aipVar: sin declinación usa la derivada; sin nada, null', () => {
-  const sin = { ...AER.SKYP, declinacion: undefined }; assert.deepEqual(aipVar(sin, 2026), { magvar: 8, magsrc: 'estimada con los rumbos de pista' });
-  assert.deepEqual(aipVar({ runways: [] }, 2026), { magvar: null, magsrc: '' });
-  assert.equal(aipVar({ declinacion: { grados: -3, anio: 2020, cambio_min: -10 }, runways: [] }, 2026).magvar, -4);
+  const sin = { ...AER.SKYP, declinacion: undefined }; assert.deepEqual(V(sin, 2026), { magvar: 8, magsrc: 'estimada con los rumbos de pista' });
+  assert.deepEqual(V({ runways: [] }, 2026), { magvar: null, magsrc: '' });
+  assert.equal(V({ declinacion: { grados: -3, anio: 2020, cambio_min: -10 }, runways: [] }, 2026).magvar, -4);
 });
 test('aipVar: los 46 aeródromos dan una variación Oeste entre 2° y 14° para 2026', () => {
-  for (const [c, a] of Object.entries(AER)) { const v = aipVar(a, 2026); assert.ok(v.magvar > 2 && v.magvar < 14, `${c}: ${v.magvar}`); assert.ok(v.magsrc, c); }
+  for (const [c, a] of Object.entries(AER)) { const v = V(a, 2026); assert.ok(v.magvar > 2 && v.magvar < 14, `${c}: ${v.magvar}`); assert.ok(v.magsrc, c); }
 });
 test('aipMagVar (derivada): coincide con var_mag redondeado en los 46', () => {
   for (const [c, a] of Object.entries(AER)) assert.equal(aipMagVar(a), Math.round(a.var_mag), c);
 });
-test('con el rumbo verdadero 090° y variación 10.2° W el magnético es 100.2°', () => { assert.ok(Math.abs(90 + aipVar(AER.SKYP, 2026).magvar - 100.2) < 1e-9); });
+test('con el rumbo verdadero 090° y variación 10.2° W el magnético es 100.2°', () => { assert.ok(Math.abs(90 + V(AER.SKYP, 2026).magvar - 100.2) < 1e-9); });
 
-/* ---------- hallazgos confirmados (los de la lista de abajo con { todo } hoy fallan; ver informe) ---------- */
-test('H-05: un reloj del equipo mal puesto no debería mover la variación más de 2° (SKYP, años 1970, 2000 y 2040)', { todo: 'H-05: aipVar extrapola con el año del reloj sin límite' }, () => {
-  const base = aipVar(AER.SKYP, 2026).magvar;
-  for (const y of [1970, 2000, 2040]) assert.ok(Math.abs(aipVar(AER.SKYP, y).magvar - base) <= 2, `año ${y}: ${aipVar(AER.SKYP, y).magvar} vs ${base}`);
+/* ---------- hallazgos del informe ya corregidos ---------- */
+test('H-05 (corregido): un reloj del equipo mal puesto no mueve la variación más de 2° (SKYP, años 1970, 2000 y 2040)', () => {
+  const base = V(AER.SKYP, 2026).magvar;
+  for (const y of [1970, 2000, 2040]) assert.ok(Math.abs(V(AER.SKYP, y).magvar - base) <= 2, `año ${y}: ${V(AER.SKYP, y).magvar} vs ${base}`);
 });
 test('H-06 (corregido): un fallo pasajero al leer data/aerodromes.json no queda guardado para siempre', async () => {
   let llamadas = 0;
@@ -118,7 +120,7 @@ test('H-06 (corregido): un fallo pasajero al leer data/aerodromes.json no queda 
   assert.equal(await R.loadAIP(), null); const segundo = await R.loadAIP();
   assert.ok(segundo && segundo.aerodromes, 'el segundo intento debería volver a pedir el archivo');
 });
-test('H-07: "lat, lon" fuera de rango (999, 999) debería rechazarse al resolver el aeródromo', { todo: 'H-07: resolveAirport acepta cualquier número' }, async () => {
+test('H-07 (corregido): "lat, lon" fuera de rango (999, 999) se rechaza al resolver el aeródromo', async () => {
   const R = cargarDatos({ fetch: async () => ({ ok: true, json: async () => ({ aerodromes: {} }) }) });
   await assert.rejects(() => R.resolveAirport('999, 999'), /rango|latitud|longitud/i);
   await assert.rejects(() => R.resolveAirport('91, 10'), /rango|latitud|longitud/i);
