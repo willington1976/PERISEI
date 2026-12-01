@@ -52,7 +52,7 @@ input[type=range]{width:100%}
 #panel .srch{margin:0}
 .dat{margin:16px 0 0;font-size:12px}
 .dat .dh{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}.dat .dc{font:600 15px var(--mono);letter-spacing:.04em;color:var(--tx)}.dat .dh span{color:var(--mut);min-width:0}
-.dl{display:grid;grid-template-columns:72px 1fr;gap:4px 8px;margin:0}.dl dt{color:var(--mut)}.dl dd{margin:0;color:var(--tx);min-width:0}.dl .mono{font:12px var(--mono)}
+.dl{display:grid;grid-template-columns:100px 1fr;gap:4px 8px;margin:0}.dl dt{color:var(--mut)}.dl dd{margin:0;color:var(--tx);min-width:0}.dl .mono{font:12px var(--mono)}
 .cnt{margin:8px 0 0;color:var(--mut);font-size:12px}
 .note{margin:8px 0 0;padding:0 0 0 8px;border-left:2px solid var(--warn-bd);color:var(--warn-tx);font-size:12px}.note.err{border-color:var(--err);color:var(--err)}
 .info{border-top:1px solid var(--line);padding:12px 0 0;margin:12px 0 0;font-size:12px}
@@ -1121,8 +1121,8 @@ function renderInfo(extra = '') {
   $('info').className = 'dat';
   $('info').innerHTML = `<div class="dh"><b class="dc">${esc(cur.code)}</b><span>${esc(cur.name)}</span></div>
     <dl class="dl"><dt>ARP</dt><dd class="mono">${cur.lat.toFixed(5)}, ${cur.lon.toFixed(5)}</dd>
-    <dt>Elevación del terreno (DEM)</dt><dd>${cur.elev != null ? `${cur.elev.toFixed(0)} m` : '…'}</dd>
-    ${cur.elevAip != null ? `<dt>Elevación del aeródromo (AIP)</dt><dd>${Math.round(cur.elevAip)} m</dd>` : ''}
+    <dt>Terreno (DEM)</dt><dd>${cur.elev != null ? `${cur.elev.toFixed(0)} m` : '…'}</dd>
+    ${cur.elevAip != null ? `<dt>Aeródromo (AIP)</dt><dd>${Math.round(cur.elevAip)} m</dd>` : ''}
     <dt>Radio</dt><dd>${cur.R} km</dd>
     <dt>Pista</dt><dd>${esc(cur.rwSource || '—')}</dd></dl>
     ${(cur.runways || []).some(r => r.thr) ? '<p class="mut">Marcas de km de los ejes: desde el umbral (AIP).</p>' : ''}
@@ -1622,7 +1622,7 @@ function renderLoc() {
     const list = Object.values(near).sort((a, b) => a.d - b.d).slice(0, 4);
     if (list.length) h += `<div style="margin-top:4px"><span class="mut">Servicios más cercanos (según OSM, puede estar incompleto):</span>${list.map(n => `<br>${esc(n.f.properties.name || POI_NAMES[n.f.properties.kind])} — ${(n.d / 1000).toFixed(1)} km`).join('')}</div>`;
   }
-  h += `<div id="locel" class="mut" style="margin-top:4px">Elevación del terreno (DEM): …</div>`;
+  h += `<div id="locel" class="mut" style="margin-top:4px">Terreno (DEM): …</div>`;
   h += `<div class="row"><button id="lc">Centrar</button><button id="lq">Quitar</button></div>`;
   h += `<div class="mut" style="font-size:11px">Es la coordenada tal como se escribió: confírmela con la torre o la baliza. Herramienta de planeación, no de navegación.</div>`;
   box.hidden = false; box.innerHTML = h;
@@ -1632,7 +1632,7 @@ function renderLoc() {
   sampleDEM(lat, lon).then(s => {
     if (loc !== mine) return;
     const n = $('locel');
-    if (n) n.textContent = s ? `Elevación del terreno (DEM): ${s.elev.toFixed(0)} m · pendiente local ${s.slope.toFixed(1)}°` : 'Elevación del terreno (DEM): sin datos';
+    if (n) n.textContent = s ? `Terreno (DEM): ${s.elev.toFixed(0)} m · pendiente local ${s.slope.toFixed(1)}°` : 'Terreno (DEM): sin datos';
   });
 }
 
@@ -1833,8 +1833,8 @@ const bindMapClick = () => map.on('click', async e => {
   showPopup(e.lngLat, `<b>Punto</b><br>${lat.toFixed(5)}, ${lng.toFixed(5)}<br>
     Desde ARP: ${(distance(cur.lat, cur.lon, lat, lng) / 1000).toFixed(2)} km · rumbo ${bearing(cur.lat, cur.lon, lat, lng).toFixed(0)}°<br>
     ${gridLabelFor(lat, lng) ? `Cuadrícula: <b>${esc(gridLabelFor(lat, lng))}</b><br>` : ''}<span style="font:11px var(--mono)">${esc(fmtUTM(lat, lng))}</span><br>
-    <span id="el">Elevación del terreno (DEM): …</span>`, el => {
-    sampleDEM(lat, lng).then(s => { const n = el.querySelector('#el'); if (n) n.textContent = s ? `Elevación del terreno (DEM): ${s.elev.toFixed(0)} m · pendiente local ${s.slope.toFixed(1)}°` : 'Elevación del terreno (DEM): sin datos'; });
+    <span id="el">Terreno (DEM): …</span>`, el => {
+    sampleDEM(lat, lng).then(s => { const n = el.querySelector('#el'); if (n) n.textContent = s ? `Terreno (DEM): ${s.elev.toFixed(0)} m · pendiente local ${s.slope.toFixed(1)}°` : 'Terreno (DEM): sin datos'; });
   });
 });
 

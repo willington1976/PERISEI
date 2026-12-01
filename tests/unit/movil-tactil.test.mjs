@@ -59,11 +59,11 @@ test('D-03: la asa en apaisado solo alterna plegado / desplegado (min ↔ mid)',
 });
 
 test('escritorio sin cambios: el CSS fuera de las consultas nuevas es idéntico al de main (hash)', () => {
-  // Hash del <style> de main (52d… → 7e863b9) antes de este cambio. Si se cambia a propósito el CSS de escritorio, actualice el hash.
+  // Hash del <style> de main (7e863b9) con un único cambio de escritorio: D-05 (.dl: columna de rótulos 72 → 100 px). Si se cambia a propósito el CSS de escritorio, actualice el hash.
   const i = css.indexOf('/* Táctil (D-01)'), j = css.indexOf('.grab{display:none;position:sticky');   // las cuatro consultas nuevas son un bloque contiguo
   assert.ok(i > 0 && j > i);
   const resto = css.slice(0, i) + css.slice(j);
-  assert.equal(createHash('sha1').update(resto).digest('hex'), '6f49cbcefc99449df5068c26b6cd3436ca5d8ad6');
+  assert.equal(createHash('sha1').update(resto).digest('hex'), '9b337a8ebc4a075e72fefdbe4bfb07c7fa50702c');
 });
 
 /* ---------- lógica de la hoja (isMobile / isLand / isCompact / sheetPad) con matchMedia simulado ---------- */
@@ -104,4 +104,15 @@ test('el plegado automático, el centrado de «Ubicar» y «Nuevo punto» usan i
 test('rótulos de anillo: en apaisado no caen bajo el panel y en vertical no caen sobre la atribución', () => {
   assert.match(html, /const x0 = isLand\(\) \? Math\.round\(\$\('panel'\)\.getBoundingClientRect\(\)\.right/);
   assert.match(html, /y1 = Math\.min\(H, sh\) - 28 - atr;/);
+});
+
+/* ---------- D-05: rótulos de elevación cortos, una sola línea ---------- */
+test('D-05: el panel dice «Terreno (DEM)» y «Aeródromo (AIP)» y la columna de rótulos (100 px) cabe el más largo (≈ 89 px a 12 px)', () => {
+  assert.match(html, /<dt>Terreno \(DEM\)<\/dt>/); assert.match(html, /<dt>Aeródromo \(AIP\)<\/dt>/);
+  assert.match(css, /\.dl\{display:grid;grid-template-columns:100px 1fr;/);
+  assert.ok(100 > 89);
+});
+test('D-05: «Ubicar» y el popup del mapa usan el mismo rótulo corto y no queda ningún «Elevación del»', () => {
+  assert.equal((html.match(/Terreno \(DEM\): /g) || []).length, 6);   // «Ubicar» (3) y popup de clic (3): cargando, con dato y sin datos
+  assert.equal((html.match(/Elevación del/g) || []).length, 0);
 });

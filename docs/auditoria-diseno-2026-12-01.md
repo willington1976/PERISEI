@@ -72,6 +72,7 @@ Orden: por impacto para el bombero. Esfuerzo: pequeño (≤ 1 h, CSS o un atribu
 - **Ajuste mínimo (razones ya calculadas):** `--dim` oscuro `#8a94a1` (6,0:1); marcador de posición `#9aa3af` (6,5:1); `--dim` claro `#5f6673` (5,2:1); subtítulo del botón sin opacidad y `--acc` claro `#b84700` (blanco 5,3:1; enlace 4,8:1); `.estm` `#595959` (7,0:1). **Esfuerzo: pequeño.**
 
 **D-05 · Las dos elevaciones ocupan 6 líneas porque la etiqueta es de 72 px**
+- **Estado: CORREGIDO** (2026-12-01, rama `movil-tactil`): rótulos «Terreno (DEM)» y «Aeródromo (AIP)» (una sola línea cada uno) y columna de rótulos de 72 → 100 px (el más largo mide ≈ 89 px a 12 px); «Ubicar» y el popup de clic usan el mismo «Terreno (DEM): …». El panel baja 54 px en escritorio y 72 px en celular (vertical y apaisado). Efecto lateral: en escritorio y apaisado el valor de «Pista» (≈ 38 caracteres) pasa a 2 líneas.
 - **Dónde:** `10-escritorio-oscuro-skyp.jpg`, `60-movil-oscuro-hoja-mid.jpg`, `index.html:55` (`.dl{grid-template-columns:72px 1fr}`).
 - **Qué ocurre (se comprobó):** «Elevación del terreno (DEM)» y «Elevación del aeródromo (AIP)» se parten en 3 líneas cada una; en la hoja a media altura del celular esas dos cifras empujan «Radio» y «Pista» fuera de la vista. Lo introdujo el cambio de H-01 de hoy.
 - **Por qué importa:** es la primera zona que se lee; además dos cifras cercanas (311 y 312 m; SKUI 60 y 56) sin jerarquía invitan a dudar cuál vale.
