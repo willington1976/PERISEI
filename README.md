@@ -14,6 +14,7 @@ Prototipo para estudiar el entorno geográfico (radio de 10 km por defecto) alre
 - Pendiente por colores (6 clases) y sombreado.
 - Cuadrícula geográfica de minutos y segundos (1′, 30″, 15″; celdas "19/23", "19/23-SE"), fija sobre paralelos y meridianos y por tanto igual para todos, y coordenadas UTM en popups y en "Ubicar".
 - Sendas de las cabeceras: franja en el mapa y un botón que descarga un KML para Google Earth con las dos cabeceras (senda de referencia de 3° en 3D, alturas por km y recorrido animado de llegada). Referencia de estudio sobre DEM de 30 m; no es análisis de obstáculos ni trayectoria real.
+- Puntos de la estación: obras, puentes, cierres u obstáculos que publican uno o dos bomberos de cada estación (correos en `estaciones/{OACI}.editores`, Firestore); los ve todo usuario verificado, con fecha de última verificación (gris si pasan 30 días) y vencimiento opcional. Requiere subir `firestore.rules`.
 - Anillos de distancia, ejes de pista prolongados con marcas cada 1 km.
 - Vías y caminos, calles urbanas (opcional), ríos, quebradas y cuerpos de agua, hospitales, clínicas, bomberos, policía, nombres de poblados (OpenStreetMap).
 - Clic en cualquier punto: coordenadas, distancia y rumbo desde el ARP, elevación y pendiente local.

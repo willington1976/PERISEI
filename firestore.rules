@@ -8,6 +8,7 @@ service cloud.firestore {
         && request.auth.token.email_verified == true
         && request.auth.token.email.matches('.*@aerocivil[.]gov[.]co');
     }
+    function correo() { return request.auth.token.email.lower(); }
     function perfilValido() {
       return request.resource.data.keys().hasOnly(['nombre', 'estacion', 'email', 'creado', 'ultimoAcceso'])
         && request.resource.data.email == request.auth.token.email
@@ -15,11 +16,44 @@ service cloud.firestore {
         && request.resource.data.estacion is string && request.resource.data.estacion.size() <= 40;
     }
 
+    // Editor de una estación: su correo está en estaciones/{OACI}.editores (se edita a mano en la consola)
+    function esEditor(oaci) {
+      return institucional()
+        && exists(/databases/$(database)/documents/estaciones/$(oaci))
+        && get(/databases/$(database)/documents/estaciones/$(oaci)).data.editores.hasAny([correo()]);
+    }
+    function puntoValido() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['tipo', 'nombre', 'nota', 'lat', 'lon', 'verificado', 'vence', 'editor'])
+        && d.keys().hasAll(['tipo', 'nombre', 'lat', 'lon', 'verificado', 'editor'])
+        && d.tipo in ['cierre', 'puente', 'obstaculo', 'acceso', 'agua', 'otro']
+        && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 80
+        && (!('nota' in d) || (d.nota is string && d.nota.size() <= 300))
+        && d.lat is number && d.lat >= -90 && d.lat <= 90
+        && d.lon is number && d.lon >= -180 && d.lon <= 180
+        && d.verificado == request.time
+        && (!('vence' in d) || d.vence == null || d.vence is timestamp)
+        && d.editor == correo();
+    }
+
     // Perfil propio: cada usuario solo lee y escribe el suyo
     match /usuarios/{uid} {
       allow read: if institucional() && request.auth.uid == uid;
       allow create, update: if institucional() && request.auth.uid == uid && perfilValido();
       allow delete: if false;
+    }
+
+    // Estación: el documento con la lista de editores solo lo lee un editor y solo se escribe desde la consola
+    match /estaciones/{oaci} {
+      allow read: if institucional() && resource != null && resource.data.editores.hasAny([correo()]);
+      allow write: if false;
+
+      // Puntos de la estación: los ve todo usuario verificado del dominio; solo editan los editores
+      match /puntos/{id} {
+        allow read: if institucional();
+        allow create, update: if esEditor(oaci) && puntoValido();
+        allow delete: if esEditor(oaci);
+      }
     }
 
     // Todo lo demás, cerrado

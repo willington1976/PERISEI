@@ -59,6 +59,7 @@ async function boot() {
   }
   function enter(user) {
     stopPoll(); gate.hidden = true;
+    window.PERISEI_FS = { F, db, email: String(user.email).toLowerCase() };   // ESTACION: puntos compartidos (index.html)
     const w = $('who'); if (w) { w.hidden = false; $('whoname').textContent = user.displayName ? `${user.displayName} · ${user.email}` : user.email; }
     if (!started) { started = true; start(); }
     profile(user);
