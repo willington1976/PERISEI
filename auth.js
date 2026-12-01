@@ -42,10 +42,11 @@ async function boot() {
     const [app, au, fs] = await Promise.all([import(CDN + 'firebase-app.js'), import(CDN + 'firebase-auth.js'), import(CDN + 'firebase-firestore.js')]);
     A = au; F = fs; auth = A.getAuth(app.initializeApp(cfg)); db = F.getFirestore(app.getApp()); auth.languageCode = 'es';
   } catch (e) {
-    show('login', 'form'); say('login', 'No se pudo cargar el acceso. Conéctese a internet una vez para iniciar sesión.'); console.error(e); return;
+    gate.removeAttribute('data-wait'); show('login', 'form'); say('login', 'No se pudo cargar el acceso. Conéctese a internet una vez para iniciar sesión.'); console.error(e); return;
   }
 
-  let started = false, poll = null, cool = 0;
+  setTimeout(() => gate.removeAttribute('data-wait'), 8000);        // por si Firebase no responde: que nunca quede en blanco
+  let started = false, poll = null, cool = 0, coolT = null;
   const stopPoll = () => { if (poll) { clearInterval(poll); poll = null; } };
   async function profile(user) {                                   // perfil en Firestore; mejor esfuerzo, no bloquea la app
     try {
@@ -70,21 +71,21 @@ async function boot() {
   }
   async function enter(user) {
     window.PERISEI_HOME = await homeOf(user);
-    stopPoll(); gate.hidden = true;
+    stopPoll(); gate.hidden = true; gate.removeAttribute('data-wait');
     window.PERISEI_FS = { F, db, uid: user.uid, email: String(user.email).toLowerCase() };   // ESTACION: puntos compartidos (index.html)
     const w = $('who'); if (w) { w.hidden = false; $('whoname').textContent = user.displayName ? `${user.displayName} · ${user.email}` : user.email; }
     if (!started) { started = true; start(); }
     profile(user);
   }
   async function handle(user) {
-    if (!user) { stopPoll(); gate.hidden = false; if (!['login', 'register', 'recover'].includes(gate.dataset.form)) show('login', gate.dataset.view); return; }
-    if (!emailOk(user.email)) { await A.signOut(auth); gate.hidden = false; show('login'); say('login', 'Esta cuenta no tiene un correo institucional autorizado.'); return; }
+    if (!user) { stopPoll(); gate.removeAttribute('data-wait'); gate.hidden = false; if (!['login', 'register', 'recover'].includes(gate.dataset.form)) show('login', gate.dataset.view); return; }
+    if (!emailOk(user.email)) { await A.signOut(auth); gate.removeAttribute('data-wait'); gate.hidden = false; show('login'); say('login', 'Esta cuenta no tiene un correo institucional autorizado.'); return; }
     if (!user.emailVerified) {
       try { await user.reload(); } catch { /* sin red: se decide con lo que hay */ }
       user = auth.currentUser || user;
     }
     if (user.emailVerified) { try { await user.getIdToken(true); } catch { /* sin red */ } return enter(user); }
-    gate.hidden = false; $('vf-mail').textContent = user.email; show('verify');
+    gate.removeAttribute('data-wait'); gate.hidden = false; $('vf-mail').textContent = user.email; show('verify');
     stopPoll(); poll = setInterval(async () => { try { await auth.currentUser.reload(); if (auth.currentUser.emailVerified) handle(auth.currentUser); } catch { /* reintenta */ } }, 4000);
   }
   A.onAuthStateChanged(auth, handle);
@@ -112,7 +113,7 @@ async function boot() {
       const cr = await A.createUserWithEmailAndPassword(auth, mail, p1);
       try { localStorage.setItem('perisei:pend', JSON.stringify({ uid: cr.user.uid, estacion: st })); } catch { /* sin almacenamiento */ }
       await A.updateProfile(cr.user, { displayName: name });
-      await mandar('verificar', cr.user);
+      await mandar('verificar', cr.user); coolDown();
     } catch (e) { say('register', errTxt(e)); } finally { busy(f, false); }
   });
   gate.querySelector('[data-pane=recover]').addEventListener('submit', async ev => {
@@ -123,9 +124,15 @@ async function boot() {
     say('recover', 'Si el correo tiene cuenta, recibirá un enlace en unos minutos. Revise también el correo no deseado.', true); busy(f, false);
   });
   $('vf-check').addEventListener('click', async () => { try { await auth.currentUser.reload(); } catch (e) { return say('verify', errTxt(e)); } auth.currentUser.emailVerified ? handle(auth.currentUser) : say('verify', 'Aún no aparece verificado. Abra el enlace del correo y pruebe de nuevo.'); });
-  $('vf-resend').addEventListener('click', async ev => {
-    if (Date.now() < cool) return say('verify', `Espere ${Math.ceil((cool - Date.now()) / 1000)} s para reenviar.`);
-    try { await mandar('verificar', auth.currentUser); cool = Date.now() + 60000; say('verify', 'Correo reenviado.', true); } catch (e) { say('verify', errTxt(e)); }
+  const rs = $('vf-resend'), rsLabel = rs.textContent;
+  const coolDown = () => {                                           // evita reenvíos por impaciencia: el correo puede tardar ~1-2 min
+    cool = Date.now() + 60000; clearInterval(coolT);
+    const t = () => { const s = Math.ceil((cool - Date.now()) / 1000); if (s <= 0) { clearInterval(coolT); rs.disabled = false; rs.textContent = rsLabel; } else { rs.disabled = true; rs.textContent = `${rsLabel} (${s} s)`; } };
+    t(); coolT = setInterval(t, 1000);
+  };
+  rs.addEventListener('click', async ev => {
+    if (Date.now() < cool) return;
+    try { await mandar('verificar', auth.currentUser); coolDown(); say('verify', 'Correo reenviado. Puede tardar hasta 2 minutos.', true); } catch (e) { say('verify', errTxt(e)); }
   });
   const out = async () => { stopPoll(); try { await A.signOut(auth); } catch { /* sigue */ } location.reload(); };
   $('vf-out').addEventListener('click', out);

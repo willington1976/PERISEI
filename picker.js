@@ -36,6 +36,7 @@
       ul.onmousedown = e => { e.preventDefault(); const li = e.target.closest('li[data-i]'); if (li) pick(res[+li.dataset.i]); };
       place();
     };
+    input.addEventListener('focus', load, { once: true });                 // precarga la lista para que la primera búsqueda sea inmediata
     input.addEventListener('input', async () => {
       delete input.dataset.oaci;
       if (!input.value.trim()) return close();
