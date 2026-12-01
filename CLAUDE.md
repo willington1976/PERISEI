@@ -51,6 +51,8 @@ Implementado 2026-12-01: puntos de la estación y "Mis puntos" con pin propio, e
 
 Cambio 2026-12-01 (pedido del usuario tras ver los pines en SKYP): se QUITAN las etiquetas con nombre de los puntos (`ptLabels`, `.ptlbl`, `ptloc`, `ptZoom`: invasivas, se cortaban) y la información se lee solo al tocar el pin (popup). Las tres restricciones (cierre, puente, riesgo/obstáculo) llevan el mismo "!" y se distinguen por color (rojo, naranja, amarillo); acceso, agua, referencia y otro conservan su pictograma. Aclarado: al cargar un aeródromo se leen los puntos de SU estación (`estaciones/{OACI}/puntos`) aunque no sea la base del usuario; cualquier cuenta verificada @aerocivil.gov.co los ve (reglas sin probar con segunda cuenta). Probado en Chrome headless (13/15; las 2 que fallan son las comprobaciones de etiquetas ya eliminadas); SIN ver en el teléfono. Pendiente: leyenda de pictogramas de puntos en el panel.
 
+Implementado 2026-12-01: cartel al pasar el cursor (`bindHover`, solo dispositivos con `(hover: hover) and (pointer: fine)`): sobre pines de servicios, de la estación y "Mis puntos" muestra una línea "Restricción · nombre · tipo" (restricción solo si aplica) y cursor de mano; se cierra al salir, al hacer clic (abre el popup completo) o al mover el mapa. En el teléfono no existe: el toque abre el popup. Probado en Chrome headless con Firestore simulado (4 comprobaciones + captura); SIN probar con ratón ni trackpad reales.
+
 Dato: el eAIP no permite acceso automatizado desde las herramientas de Claude (robots.txt); el script se corre en el PC del usuario con 1 petición/s.
 
 ## Pendiente (en orden)

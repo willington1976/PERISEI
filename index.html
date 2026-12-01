@@ -57,6 +57,7 @@ input[type=range]{width:100%}
 #locres{font-size:12px;line-height:1.5}#locres code{display:block;font:12px/1.6 var(--mono);color:var(--tx);white-space:pre-wrap;margin:8px 0}
 #locres .lnote{margin:8px 0 0;padding:0 0 0 8px;border-left:2px solid var(--warn-bd);color:var(--warn-tx)}#locres .lerr{color:var(--err)}#locres .row button{padding:6px 10px}
 .warn{margin-top:16px;font-size:11.5px;color:var(--mut);border-left:2px solid var(--warn-bd);padding:0 0 0 10px}
+.hovtip{pointer-events:none}.hovtip .maplibregl-popup-content{padding:3px 8px;font:600 12px system-ui,sans-serif;color:#111;white-space:nowrap}
 .pp{font-size:12.5px;line-height:1.5;min-width:210px;color:#111}
 .pp select,.pp input,.pp textarea{background:#fff;color:#111;border:1px solid #bbb;margin:3px 0;padding:4px 6px;font:inherit;max-width:100%;box-sizing:border-box}
 .pp textarea{width:100%;resize:vertical}.pp .ptban{display:inline-block;padding:1px 8px;border-radius:9px;margin:0 4px 4px 0;font:700 10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:#14171c}.pp .estm{color:#777;font-size:11px}.pp .estw{color:#b45309;font-weight:600}.pp .esto{color:#b91c1c;font-weight:600}
@@ -1679,6 +1680,24 @@ function showPopup(lngLat, html, onOpen) {
   if (onOpen) onOpen(popup.getElement());
 }
 addEventListener('keydown', e => { if (e.key === 'Escape' && popup) { popup.remove(); popup = null; } });
+/* Cartel al pasar el cursor (solo dispositivos con cursor; en el teléfono el toque abre el popup). Nombre y tipo; el clic abre el popup completo. */
+let hov = null;
+const bindHover = () => {
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  const L = ['pois', 'pois-x', 'mine', 'est'], off = () => { if (hov) { hov.remove(); hov = null; } map.getCanvas().style.cursor = ''; };
+  map.on('mousemove', e => {
+    const h = cur && map.queryRenderedFeatures(e.point, { layers: L.filter(l => map.getLayer(l)) })[0];
+    if (!h) return off();
+    const p = h.properties, c = h.geometry.coordinates.slice();
+    const tipo = h.layer.id.startsWith('pois') ? (POI_NAMES[p.kind] || p.kind) : ((h.layer.id === 'est' ? EST_TYPES[p.tipo]?.l : PT_LABELS[p.tipo]) || p.tipo);
+    const nom = h.layer.id.startsWith('pois') ? (p.name || tipo) : (p.nombre || tipo);
+    const txt = `${PT_RESTR.has(p.tipo) ? 'Restricción · ' : ''}${nom}${nom !== tipo ? ' · ' + tipo : ''}`;
+    map.getCanvas().style.cursor = 'pointer';
+    if (!hov) hov = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: 'none', className: 'hovtip', anchor: 'bottom', offset: [0, -44] }).addTo(map);
+    hov.setLngLat(c).setText(txt);
+  });
+  map.on('mouseout', off); map.on('click', off); map.on('movestart', off);
+};
 const POI_NAMES = Object.fromEntries(Object.entries(PINS).map(([k, d]) => [k, d.name]));
 
 const bindMapClick = () => map.on('click', async e => {
@@ -1791,7 +1810,7 @@ let started = false;
 window.PERISEI_START = async () => {           // lo llama auth.js cuando hay sesión válida (o si Firebase no está configurado)
   if (started) return; started = true;
   await initMap([AIRPORTS.SKYP.lon, AIRPORTS.SKYP.lat]);
-  addStack(); bindUI(); bindMapClick(); bindEarthNav(); admInit(); homeInit();
+  addStack(); bindUI(); bindMapClick(); bindHover(); bindEarthNav(); admInit(); homeInit();
   if (window.PERISEI_HOME) $('code').value = window.PERISEI_HOME;        // abre la estación base del bombero
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   loadAirport(false);
