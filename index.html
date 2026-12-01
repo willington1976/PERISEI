@@ -148,6 +148,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 .admu{border-top:1px solid var(--bd,#333);padding:8px 0;font-size:12px;line-height:1.45}.admu .mut{display:block}
 .admc{display:inline-flex;gap:4px;align-items:center;background:rgba(255,106,0,.18);border-radius:10px;padding:1px 4px 1px 8px;margin:2px 4px 2px 0;font-size:11.5px}.admc button{padding:0 5px;min-height:0;border:0;background:transparent;color:inherit;cursor:pointer}
 .admo{width:5.5em;text-transform:uppercase}
+#code{text-transform:uppercase}#code::placeholder{text-transform:none}
 </style>
 </head>
 <body>
@@ -1633,6 +1634,7 @@ function bindUI() {
   $('loctxt').addEventListener('keydown', e => { if (e.key === 'Enter') locate(); });
   $('go').onclick = () => loadAirport(false);
   $('code').addEventListener('keydown', e => { if (e.key === 'Enter') loadAirport(false); });
+  $('code').addEventListener('input', e => { const i = e.target, s = i.selectionStart, u = i.value.toUpperCase(); if (u !== i.value) { i.value = u; try { i.setSelectionRange(s, s); } catch { /* sin selección */ } } });
   $('refresh').onclick = () => cur && loadAirport(true);
   document.querySelectorAll('[data-l]').forEach(ck => ck.addEventListener('change', async () => {
     const k = ck.dataset.l;
