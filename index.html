@@ -79,7 +79,16 @@ input[type=range]{width:100%}
 #alert{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:10;max-width:min(560px,calc(100% - 24px));background:#3a1616;color:#ffd6d6;border:1px solid #a33;border-radius:8px;padding:10px 34px 10px 12px;font-size:12.5px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 #alert[hidden]{display:none}
 #alert button{position:absolute;right:6px;top:6px;background:none;border:0;color:#ffd6d6;font-size:16px;line-height:1;padding:2px 6px}
+/* NUEVO PUNTO (solo editores): modo crear con mira, aviso y botón flotante en móvil */
+#map.creando canvas{cursor:crosshair!important}
+#crear{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:11;display:flex;gap:10px;align-items:center;width:max-content;max-width:calc(100% - 24px);background:var(--panel-s);color:var(--tx);border:1px solid var(--acc);border-radius:10px;padding:8px 8px 8px 14px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+#crear[hidden]{display:none}
+#newpt{margin:0 0 8px 26px}
+#newptfab{display:none}
 @media(max-width:700px){
+#newptfab:not([hidden]){display:block;position:absolute;right:10px;top:128px;z-index:4;box-shadow:0 2px 10px rgba(0,0,0,.55)}
+#alert:not([hidden])~#newptfab{z-index:11}
+#map:has(.maplibregl-popup:not(.hovtip))~#newptfab{display:none}   /* con un cuadro abierto, el botón no lo tapa */
 #panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:44vh;max-height:44dvh;border-radius:14px 14px 0 0;padding:0 16px calc(16px + env(safe-area-inset-bottom));transition:max-height .2s}
 #panel.max{max-height:86vh;max-height:86dvh}
 #panel.min{max-height:none}#panel.min>*:not(.grab):not(.srch):not(#status){display:none}
@@ -149,7 +158,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 .who button{padding:4px 10px;min-height:0}
 .admu{border-top:1px solid var(--bd,#333);padding:8px 0;font-size:12px;line-height:1.45}.admu .mut{display:block}
 .admc{display:inline-flex;gap:4px;align-items:center;background:rgba(255,106,0,.18);border-radius:10px;padding:1px 4px 1px 8px;margin:2px 4px 2px 0;font-size:11.5px}.admc button{padding:0 5px;min-height:0;border:0;background:transparent;color:inherit;cursor:pointer}
-.admo{width:5.5em;text-transform:uppercase}.admh{margin:10px 0 2px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}.admr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0}.admr b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.admr .admc{flex:none;margin:0}
+#admlist details.adme{margin-top:0;padding:6px 0 2px}.admo{width:5.5em;text-transform:uppercase}.admh{margin:10px 0 2px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}.admr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0}.admr b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.admr .admc{flex:none;margin:0}
 #code{text-transform:uppercase}#code::placeholder{text-transform:none}
 .home{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:2px 0 10px;font-size:12px;color:var(--mut)}.home b{color:var(--tx);font-family:var(--mono)}.home button{padding:3px 10px;min-height:0}.home input{flex:1 1 100%}.home #homemsg{flex:1 1 100%}.home #homemsg:empty{display:none}
 </style>
@@ -275,6 +284,8 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 
 <div id="map"></div>
 <div id="alert" role="alert" hidden><span id="alertmsg"></span><button id="alertx" aria-label="Cerrar aviso">×</button></div>
+<button id="newptfab" class="pri" type="button" hidden>Nuevo punto</button>
+<div id="crear" role="status" hidden><span>Toca el mapa donde va el punto</span><button id="crearx" type="button">Cancelar</button></div>
 
 <aside id="panel">
   <button id="grab" class="grab" aria-label="Subir o bajar el panel" title="Subir o bajar el panel"></button>
@@ -342,7 +353,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
     <label class="ck"><input type="checkbox" data-l="lugares" checked> Nombres de poblados</label>
     <label class="ck"><input type="checkbox" data-l="est" checked> Puntos de la estación (todos los ven)</label>
     <div class="mut" id="estinfo" hidden style="margin:-4px 0 8px 26px"></div>
-    <label class="ck"><input type="checkbox" data-l="mine" checked> Mis puntos (solo en este equipo)</label>
+    <button id="newpt" class="pri" type="button" hidden>Nuevo punto</button>
   </details>
 
   <!-- CORREDOR (módulo aislado; ver bloque CORREDOR en el script) -->
@@ -364,8 +375,6 @@ label.ck{margin:12px 0}summary{padding:6px 0}
   <details>
     <summary>Datos y uso sin conexión</summary>
     <div class="row"><button id="refresh">Actualizar OSM</button><button id="offline">Guardar sin conexión</button></div>
-    <div class="row"><button id="exp">Exportar mis puntos</button><button id="imp">Importar</button>
-      <input id="file" type="file" accept=".geojson,.json,application/geo+json" hidden></div>
   </details>
 
   <div class="who" id="who" hidden><span id="whoname"></span><button id="signout" type="button" class="sec">Salir</button></div>
@@ -403,10 +412,7 @@ const SLOPE_CLASSES = [
   { max: 15, rgb: [214, 60, 50],  label: '10–15°' },
   { max: 91, rgb: [128, 40, 140], label: '> 15°' }
 ];
-const PT_TYPES = { cierre: '#f43f5e', puente: '#fb923c', obstaculo: '#facc15', riesgo: '#facc15', acceso: '#2dd4bf', agua: '#38bdf8', reunion: '#a78bfa', otro: '#9ca3af' };
-const PT_LABELS = { cierre: 'Vía cerrada / obra', puente: 'Puente o paso restringido', obstaculo: 'Obstáculo', riesgo: 'Riesgo / obstáculo', acceso: 'Acceso / portón', agua: 'Punto de agua', reunion: 'Punto de reunión', otro: 'Otro' };
-const PT_SELECT = ['cierre', 'puente', 'obstaculo', 'acceso', 'agua', 'reunion', 'otro'];   // 'riesgo' solo existe en puntos guardados antes
-const PT_RESTR = new Set(['cierre', 'puente', 'obstaculo', 'riesgo']);                      // restricciones: llevan aviso en el popup
+const PT_RESTR = new Set(['cierre', 'puente', 'obstaculo']);                                // restricciones: llevan aviso en el popup
 
 /* ---------- Geometría ---------- */
 const RAD = Math.PI / 180, ER = 6371008.8;
@@ -715,17 +721,15 @@ const PINS = {
   defensacivil: { ring: '#2fb36b', g: 'tri',    short: 'Def. Civil',   name: 'Defensa Civil' },
   ejercito:     { ring: '#8a9a4b', g: 'star',   short: 'Ejército',     name: 'Ejército / fuerza militar' }
 };
-/* Pines de PUNTOS (estación y míos): cabeza cuadrada, para no confundirlos con los servicios (redondos). Restricciones = color pleno; el resto, fondo oscuro. */
+/* Pines de PUNTOS de la estación: cabeza cuadrada, para no confundirlos con los servicios (redondos). Restricciones = color pleno; el resto, fondo oscuro. */
 const PT_PINS = {
   cierre:    { sq: 1, ring: '#f43f5e', fill: '#f43f5e', gc: '#fff',    g: 'warn' },
   puente:    { sq: 1, ring: '#fb923c', fill: '#fb923c', gc: '#14171c', g: 'warn' },
   obstaculo: { sq: 1, ring: '#facc15', fill: '#facc15', gc: '#14171c', g: 'warn' },
   acceso:    { sq: 1, ring: '#2dd4bf', g: 'gate' },
   agua:      { sq: 1, ring: '#38bdf8', g: 'drop' },
-  reunion:   { sq: 1, ring: '#a78bfa', g: 'flag' },
   otro:      { sq: 1, ring: '#9ca3af', g: 'dot' }
 };
-PT_PINS.riesgo = PT_PINS.obstaculo;
 const ptGrey = d => ({ ...d, ring: '#6b7280', fill: d.fill ? '#6b7280' : undefined, gc: d.fill ? '#e5e7eb' : undefined });   // sin verificar / vencido
 /* Marcador: disco oscuro con aro de color por tipo y un pictograma blanco; el aro blanco exterior lo separa del satélite. */
 function pinCanvas(def) {
@@ -768,7 +772,6 @@ function pinCanvas(def) {
   else if (def.g === 'warn') { line(5, W_, [[28, 18.5], [28, 31]]); x.fillStyle = W_; x.beginPath(); x.arc(28, 36.5, 3, 0, Math.PI * 2); x.fill(); }
   else if (def.g === 'gate') { line(3.8, W_, [[20, 39], [20, 20]]); line(3.8, W_, [[36, 39], [36, 20]]); line(3.8, W_, [[18, 21], [38, 21]]); line(2.6, W_, [[20, 30], [36, 30]]); }
   else if (def.g === 'drop') { x.beginPath(); x.moveTo(28, 17); x.bezierCurveTo(30, 22, 37, 28, 37, 33.5); x.bezierCurveTo(37, 38, 33, 41, 28, 41); x.bezierCurveTo(23, 41, 19, 38, 19, 33.5); x.bezierCurveTo(19, 28, 26, 22, 28, 17); x.closePath(); x.fill(); }
-  else if (def.g === 'flag') { line(3.2, W_, [[22.5, 18], [22.5, 40]]); x.beginPath(); x.moveTo(24, 19); x.lineTo(38.5, 24.5); x.lineTo(24, 30.5); x.closePath(); x.fill(); }
   else if (def.g === 'dot') { x.beginPath(); x.arc(28, 28, 5.5, 0, Math.PI * 2); x.fill(); }
   return c;
 }
@@ -780,7 +783,7 @@ function addStack() {
   map.addSource('sat', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagen: Esri, Maxar, Earthstar Geographics' });
   map.addSource('osmr', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '© OpenStreetMap contributors' });
   map.addSource('slopesrc', slopeSrcDef());
-  for (const id of ['rings', 'axes', 'ticks', 'grid', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'mine', 'est', 'locline', 'corr']) map.addSource(id, { type: 'geojson', data: FC([]) });
+  for (const id of ['rings', 'axes', 'ticks', 'grid', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'est', 'locline', 'corr']) map.addSource(id, { type: 'geojson', data: FC([]) });
 
   map.addLayer({ id: 'base-sat', type: 'raster', source: 'sat' });
   map.addLayer({ id: 'base-osm', type: 'raster', source: 'osmr', layout: { visibility: 'none' } });
@@ -812,7 +815,6 @@ function addStack() {
   map.addLayer({ id: 'pois', type: 'symbol', source: 'pois', filter: POI_SALUD, layout: POI_LAYOUT });
   const PT_SIZE = ['interpolate', ['linear'], ['zoom'], 10, 0.55, 13, 0.8, 16, 1.05];
   const ptLayout = prop => ({ 'icon-image': ['coalesce', ['image', ['concat', 'pt-', ['get', prop]]], ['image', 'pt-otro']], 'icon-size': PT_SIZE, 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true });
-  map.addLayer({ id: 'mine', type: 'symbol', source: 'mine', layout: ptLayout('tipo') });
   map.addLayer({ id: 'est', type: 'symbol', source: 'est', layout: ptLayout('ic'),          // ESTACION: puntos compartidos (gris si sin verificar o vencido)
     paint: { 'icon-opacity': ['case', ['==', ['get', 'estado'], 'vencido'], 0.55, 1] } });
 
@@ -1081,7 +1083,7 @@ async function loadAirport(force = false) {
     cur = { ...a, R, counts: {}, rwSource: (a.aip && a.runways && a.runways.length) ? `AIP ${a.aip.ciclo}${a.aip.estado === 'por_revisar' ? ' (por revisar)' : ''}${a.aip.nota ? ' · ' + a.aip.nota : ''}` : '', runways: (a.runways || []).map(r => ({ ...r })) };
     map.jumpTo({ center: [cur.lon, cur.lat], zoom: Math.max(8, 12.2 - Math.log2(R / 5)), pitch: 55, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     ['vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero'].forEach(s => map.getSource(s).setData(FC([])));
-    rebuildGeometry(); renderMine(); estLoad(); renderInfo(); if (loc) renderLoc();
+    rebuildGeometry(); estLoad(); renderInfo(); if (loc) renderLoc();
     sampleDEM(cur.lat, cur.lon).then(s => { if (s && cur) { cur.elev = s.elev; renderInfo(); } });
     setStatus('Descargando datos de OpenStreetMap…');
     const rec = await getOSM('base', force);
@@ -1106,15 +1108,6 @@ async function ensureStreets(force) {
   const rec = await getOSM('streets', force); applyOSM(rec, 'streets'); renderInfo(); setStatus('Listo.', 'ok');
 }
 
-/* ---------- Mis puntos ---------- */
-const ptKey = () => `puntos:${cur.key}`;
-const getPts = () => { try { return JSON.parse(localStorage.getItem(ptKey()) || '[]'); } catch { return []; } };
-const setPts = a => { try { localStorage.setItem(ptKey(), JSON.stringify(a)); } catch { setStatus('No se pudo guardar en este navegador.', 'err'); } renderMine(); };
-function renderMine() {
-  const f = getPts();
-  map.getSource('mine').setData(FC(f));
-}
-
 /* ===== ESTACIÓN: puntos compartidos (módulo aislado) =====
    Firestore: estaciones/{OACI} {editores:[correos]} (a mano en la consola) y estaciones/{OACI}/puntos/{id}.
    Los ve todo usuario verificado; solo los editores crean, editan o borran. Sin historial: cada punto guarda su última verificación. */
@@ -1131,7 +1124,43 @@ const estAgo = d => { const n = Math.floor((Date.now() - d) / DAY_MS); return n 
 const estState = p => (p.vence && p.vence < Date.now()) ? 'vencido' : (Date.now() - p.verificado > EST_STALE_D * DAY_MS ? 'viejo' : 'ok');
 const estErr = e => (e && e.code === 'permission-denied') ? 'No tienes permiso de editor en esta estación.' : `No se pudo guardar (${(e && (e.code || e.message)) || 'error'}).`;
 
+/* NUEVO PUNTO: crear es una acción explícita y solo para editores de la estación cargada.
+   «Nuevo punto» activa el modo crear; el siguiente toque o clic simple coloca el punto y abre el formulario. */
+let creando = false;
+function estUI() {                                                  // muestra u oculta lo que depende de ser editor
+  const can = estCanEdit();
+  if (creando && !can) return crearOff();
+  $('newpt').hidden = !can; $('newptfab').hidden = !can || creando;
+  locCreateBtn();
+}
+function crearOn() {
+  if (!estCanEdit()) return;
+  creando = true;
+  if (popup) { popup.remove(); popup = null; }
+  if (isMobile()) sheet('min');
+  $('map').classList.add('creando'); $('crear').hidden = false; estUI();
+}
+function crearOff() {
+  if (!creando) return;
+  creando = false;
+  $('map').classList.remove('creando'); $('crear').hidden = true; estUI();
+}
+function locCreateBtn() {                                           // «Crear punto aquí» en el resultado de Ubicar: no existe para quien no es editor
+  const row = document.querySelector('#locres .row'), old = $('lp');
+  if (!row || !loc || !estCanEdit()) { if (old) old.remove(); return; }
+  if (old) return;
+  const b = Object.assign(document.createElement('button'), { id: 'lp', type: 'button', textContent: 'Crear punto aquí' });
+  b.onclick = () => {
+    if (!loc || !estCanEdit()) return;
+    const ll = { lat: loc.lat, lng: loc.lon };
+    crearOff(); if (isMobile()) sheet('min');
+    map.easeTo({ center: [ll.lng, ll.lat], padding: sheetPad(), duration: 500 });
+    estForm(ll);
+  };
+  row.insertBefore(b, $('lq'));
+}
 function estInfo() {
+  estUI();
   const n = $('estinfo'); if (!n) return;
   if (!estFS() || !est.oaci) { n.hidden = true; return; }
   const c = [...est.pts.values()].filter(p => estState(p) !== 'vencido').length, pl = `${c} ${c === 1 ? 'punto' : 'puntos'}`;
@@ -1139,7 +1168,7 @@ function estInfo() {
   n.textContent = est.st === 'carga' ? `Estación ${est.oaci}: cargando…`
     : est.st === 'error' ? `Estación ${est.oaci}: no se pudieron leer los puntos compartidos${est.t ? ` (copia del ${new Date(est.t).toLocaleDateString('es-CO')}: ${pl})` : ''}.`
     : est.st === 'cache' ? `Estación ${est.oaci}: ${pl} (copia del ${new Date(est.t).toLocaleDateString('es-CO')}, sin conexión).`
-    : `Estación ${est.oaci}: ${pl}.` + (est.editor ? ' Eres editor: toca el mapa y pulsa «Publicar en la estación».' : '');
+    : `Estación ${est.oaci}: ${pl}.` + (est.editor ? ' Pulsa «Nuevo punto» para marcar algo en el mapa.' : '');
 }
 function estRender() {
   const out = [];
@@ -1196,13 +1225,13 @@ function estPopup(id) {
   });
 }
 function estForm(ll, p) {                                           // ll = {lat, lng} para uno nuevo; p = punto existente para editar
-  const lat = p ? p.lat : ll.lat, lon = p ? p.lon : ll.lng;
-  showPopup([lon, lat], `<b>${p ? 'Editar punto' : 'Publicar en la estación'} ${esc(est.oaci)}</b><br><span class="estm">Lo verán todos los usuarios.</span>
+  const lat = p ? p.lat : ll.lat, lon = p ? p.lon : ll.lng, oaci = est.oaci;   // se publica en la estación que dice el título
+  showPopup([lon, lat], `<b>${p ? 'Editar punto' : 'Nuevo punto en la estación'} ${esc(oaci)}</b><br><span class="estm">Lo verán todos los usuarios.</span>
     <select id="et">${Object.entries(EST_TYPES).map(([k, v]) => `<option value="${k}"${p && p.tipo === k ? ' selected' : ''}>${v.l}</option>`).join('')}</select>
     <input id="en" type="text" maxlength="80" placeholder="Qué es (ej. Puente angosto)" value="${esc(p ? p.nombre : '')}">
     <textarea id="eo" maxlength="300" rows="2" placeholder="Restricción o aviso (ej. No apto para vehículos pesados)">${esc(p ? p.nota : '')}</textarea>
     <label class="estm">Vence (opcional) <input id="ev" type="date" value="${p && p.vence ? ymd(p.vence) : ''}"></label>
-    <div id="em" class="estw"></div><button id="es">Publicar</button> <button class="sec" id="ec">Cancelar</button>`, el => {
+    <div id="em" class="estw"></div><button id="es">${p ? 'Publicar' : 'Publicar en la estación'}</button> <button class="sec" id="ec">Cancelar</button>`, el => {
     const msg = el.querySelector('#em'), btn = el.querySelector('#es');
     const et = el.querySelector('#et'), evn = el.querySelector('#ev'); let auto = false;       // obra: se propone vencer a 30 días (se puede cambiar o borrar)
     const sug = () => { if (p) return; if (et.value === 'cierre') { if (!evn.value) { evn.value = ymd(new Date(Date.now() + 30 * DAY_MS)); auto = true; } } else if (auto) { evn.value = ''; auto = false; } };
@@ -1216,18 +1245,18 @@ function estForm(ll, p) {                                           // ll = {lat
       if (!navigator.onLine) { msg.textContent = 'Sin conexión: no se puede publicar.'; return; }
       btn.disabled = true; msg.textContent = 'Guardando…';
       try {
-        const { F, db, email } = estFS(), col = F.collection(db, 'estaciones', est.oaci, 'puntos'), ref = p ? F.doc(col, p.id) : F.doc(col);
+        const { F, db, email } = estFS(), col = F.collection(db, 'estaciones', oaci, 'puntos'), ref = p ? F.doc(col, p.id) : F.doc(col);
         await F.setDoc(ref, { tipo: el.querySelector('#et').value, nombre, nota: el.querySelector('#eo').value.trim(), lat: +lat.toFixed(6), lon: +lon.toFixed(6),
           verificado: F.serverTimestamp(), vence: vence ? F.Timestamp.fromDate(vence) : null, editor: email });
         popup.remove(); setStatus('Punto publicado en la estación.', 'ok');
       } catch (e) { btn.disabled = false; msg.textContent = estErr(e); }
     };
-  });
+  }, { closeOnClick: false });       // así el segundo clic de un doble clic no cierra el formulario recién abierto
 }
 /* ===== fin ESTACIÓN ===== */
 
 /* ===== ADMIN: asignar editores de estación (módulo aislado; solo quien esté en config/admin.administradores) ===== */
-const adm = { users: [], ed: new Map(), on: false, loaded: false };
+const adm = { users: [], ed: new Map(), on: false, loaded: false, abiertas: new Set() };
 async function admInit() {
   const fs = estFS(); if (!fs) return;
   const { F, db, email } = fs;
@@ -1253,10 +1282,15 @@ async function admLoad() {
 function admRender() {
   const box = $('admlist'), q = $('admq').value.trim().toLowerCase();
   const nameOf = e => (adm.users.find(u => u.email === e) || {}).nombre || '';
-  if (!q) {                                    // sin búsqueda: solo los editores actuales (no se lista a todos los registrados)
+  box.querySelectorAll('details.adme').forEach(d => d.open ? adm.abiertas.add(d.dataset.k) : adm.abiertas.delete(d.dataset.k));   // recuerda las estaciones desplegadas
+  if (!q) {                                    // sin búsqueda: resumen y una fila plegable por estación (no se lista a todos los registrados)
     const eds = [...adm.ed].filter(([, l]) => l.length).sort(([a], [b]) => a.localeCompare(b));
+    const n = new Set(eds.flatMap(([, l]) => l)).size, pl = (v, s, p) => `${v} ${v === 1 ? s : p}`;      // n = personas distintas
+    const fila = (k, e) => `<div class="admu admr" data-e="${esc(e)}"><b title="${esc(e)}">${esc(nameOf(e) || e)}</b><span class="admc"><button type="button" data-rm="${esc(k)}" title="Quitar" aria-label="Quitar editor de ${esc(k)}">✕</button></span></div>`;
     box.innerHTML = `<div class="mut">${adm.users.length} usuarios registrados. Escribe un nombre, correo o estación (ej. SKMD) para hacer editor a alguien.</div>`
-      + (eds.length ? `<div class="admh">Editores actuales</div>` + eds.flatMap(([k, l]) => l.map(e => `<div class="admu admr" data-e="${esc(e)}"><b title="${esc(e)}">${esc(nameOf(e) || e)}</b><span class="admc">${esc(k)}<button type="button" data-rm="${esc(k)}" title="Quitar" aria-label="Quitar editor de ${esc(k)}">✕</button></span></div>`)).join('') : `<div class="mut">Todavía no hay editores asignados.</div>`);
+      + (eds.length ? `<div class="admh">${pl(n, 'editor', 'editores')} en ${pl(eds.length, 'estación', 'estaciones')}</div>`
+        + eds.map(([k, l]) => `<details class="adme" data-k="${esc(k)}"${adm.abiertas.has(k) ? ' open' : ''}><summary>${esc(k)} · ${pl(l.length, 'editor', 'editores')}</summary>${[...l].sort((a, b) => (nameOf(a) || a).localeCompare(nameOf(b) || b, 'es')).map(e => fila(k, e)).join('')}</details>`).join('')
+        : `<div class="mut">Todavía no hay editores asignados.</div>`);
     return;
   }
   const rows = adm.users.filter(u => (u.nombre + ' ' + u.email + ' ' + u.estacion).toLowerCase().includes(q));
@@ -1467,6 +1501,7 @@ function locate() {
   if (locMarker) locMarker.remove();
   const mel = Object.assign(document.createElement('div'), { className: 'loc' });
   mel.addEventListener('click', ev => {                       // tocar la mira abre un cuadro para quitarla
+    if (creando) return;                                      // en modo crear, el toque sobre la mira coloca el punto
     ev.stopPropagation();
     showPopup([loc.lon, loc.lat], `<b>Coordenada ubicada</b><br>${esc(fmtDec(loc.lat, loc.lon))}<br><button id="lq2">Quitar mira</button>`, el => { el.querySelector('#lq2').onclick = () => { popup.remove(); popup = null; clearLoc(); }; });
   });
@@ -1524,17 +1559,12 @@ function renderLoc() {
     if (list.length) h += `<div style="margin-top:4px"><span class="mut">Servicios más cercanos (según OSM, puede estar incompleto):</span>${list.map(n => `<br>${esc(n.f.properties.name || POI_NAMES[n.f.properties.kind])} — ${(n.d / 1000).toFixed(1)} km`).join('')}</div>`;
   }
   h += `<div id="locel" class="mut" style="margin-top:4px">Elevación: …</div>`;
-  h += `<div class="row"><button id="lc">Centrar</button><button id="ls"${cur ? '' : ' disabled'}>Guardar punto</button><button id="lq">Quitar</button></div>`;
+  h += `<div class="row"><button id="lc">Centrar</button><button id="lq">Quitar</button></div>`;
   h += `<div class="mut" style="font-size:11px">Es la coordenada tal como se escribió: confírmela con la torre o la baliza. Herramienta de planeación, no de navegación.</div>`;
   box.hidden = false; box.innerHTML = h;
   box.querySelector('#lc').onclick = () => map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 14), padding: sheetPad(), duration: 700 });
   box.querySelector('#lq').onclick = clearLoc;
-  box.querySelector('#ls').onclick = () => {
-    if (!cur) return;
-    const pts = getPts();
-    pts.push(feat({ type: 'Point', coordinates: [lon, lat] }, { id: Date.now().toString(36), tipo: 'otro', nombre: `Coordenada reportada ${fmtDec(lat, lon)}`, creado: new Date().toISOString() }));
-    setPts(pts); setStatus('Punto guardado en "Mis puntos".', 'ok');
-  };
+  locCreateBtn();
   sampleDEM(lat, lon).then(s => {
     if (loc !== mine) return;
     const n = $('locel');
@@ -1689,22 +1719,29 @@ function bindEarthNav() {                     // Ctrl + rueda = girar · Mayús 
 }
 
 /* ---------- Interacción ---------- */
-function showPopup(lngLat, html, onOpen) {
+function showPopup(lngLat, html, onOpen, opts) {
   if (popup) popup.remove();
-  popup = new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(lngLat).setHTML(`<div class="pp">${html}</div>`).addTo(map);
+  popup = new maplibregl.Popup({ maxWidth: '280px', ...opts }).setLngLat(lngLat).setHTML(`<div class="pp">${html}</div>`).addTo(map);
   if (onOpen) onOpen(popup.getElement());
 }
-addEventListener('keydown', e => { if (e.key === 'Escape' && popup) { popup.remove(); popup = null; } });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; crearOff(); if (popup) { popup.remove(); popup = null; } });
+/* Un arrastre (mover, girar, inclinar, pellizcar) no coloca un punto aunque el cursor vuelva al sitio de partida.
+   Se mira en fase de captura: Mayús + arrastrar detiene el mousedown antes de que MapLibre lo vea. */
+let gesto = null;
+function bindGesto() {
+  map.getCanvasContainer().addEventListener('pointerdown', e => { if (e.isPrimary) gesto = { x: e.clientX, y: e.clientY, drag: false }; else if (gesto) gesto.drag = true; }, true);
+  addEventListener('pointermove', e => { if (gesto && e.buttons && e.isPrimary && Math.hypot(e.clientX - gesto.x, e.clientY - gesto.y) > 6) gesto.drag = true; }, true);
+}
 /* Cartel al pasar el cursor (solo dispositivos con cursor; en el teléfono el toque abre el popup). Nombre y tipo; el clic abre el popup completo. */
 let hov = null;
 const bindHover = () => {
   if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-  const L = ['pois', 'pois-x', 'mine', 'est'], off = () => { if (hov) { hov.remove(); hov = null; } map.getCanvas().style.cursor = ''; };
+  const L = ['pois', 'pois-x', 'est'], off = () => { if (hov) { hov.remove(); hov = null; } map.getCanvas().style.cursor = ''; };
   map.on('mousemove', e => {
-    const h = cur && map.queryRenderedFeatures(e.point, { layers: L.filter(l => map.getLayer(l)) })[0];
+    const h = cur && !creando && map.queryRenderedFeatures(e.point, { layers: L.filter(l => map.getLayer(l)) })[0];
     if (!h) return off();
     const p = h.properties, c = h.geometry.coordinates.slice();
-    const tipo = h.layer.id.startsWith('pois') ? (POI_NAMES[p.kind] || p.kind) : ((h.layer.id === 'est' ? EST_TYPES[p.tipo]?.l : PT_LABELS[p.tipo]) || p.tipo);
+    const tipo = h.layer.id.startsWith('pois') ? (POI_NAMES[p.kind] || p.kind) : (EST_TYPES[p.tipo]?.l || p.tipo);
     const nom = h.layer.id.startsWith('pois') ? (p.name || tipo) : (p.nombre || tipo);
     const txt = `${PT_RESTR.has(p.tipo) ? 'Restricción · ' : ''}${nom}${nom !== tipo ? ' · ' + tipo : ''}`;
     map.getCanvas().style.cursor = 'pointer';
@@ -1717,41 +1754,32 @@ const POI_NAMES = Object.fromEntries(Object.entries(PINS).map(([k, d]) => [k, d.
 
 const bindMapClick = () => map.on('click', async e => {
   if (!cur) return;
-  const hit = map.queryRenderedFeatures(e.point, { layers: ['pois', 'pois-x', 'mine', 'est'] })[0];
+  if (e.originalEvent && e.originalEvent.detail > 1) return;      // el segundo clic de un doble clic no reemplaza el cuadro recién abierto
+  if (creando) {                                                  // modo crear: un clic o toque simple coloca el punto
+    if (gesto && gesto.drag) return;
+    crearOff(); return estForm(e.lngLat);
+  }
+  const hit = map.queryRenderedFeatures(e.point, { layers: ['pois', 'pois-x', 'est'] })[0];
   if (hit && hit.layer.id === 'est') return estPopup(hit.properties.id);
   if (hit && hit.layer.id.startsWith('pois')) {
     const p = hit.properties, c = hit.geometry.coordinates;
     return showPopup(c, `<b>${esc(p.name || POI_NAMES[p.kind] || 'Punto')}</b><br>${esc(POI_NAMES[p.kind] || p.kind)}<br>Desde ARP: ${(distance(cur.lat, cur.lon, c[1], c[0]) / 1000).toFixed(2)} km · ${bearing(cur.lat, cur.lon, c[1], c[0]).toFixed(0)}°<br><span style="color:#777;font-size:11px">Fuente: OpenStreetMap (voluntarios), sin verificar. Confirme capacidad y servicio antes de trasladar un herido.</span>`);
   }
-  if (hit && hit.layer.id === 'mine') {
-    const p = hit.properties, c = hit.geometry.coordinates;
-    return showPopup(c, `${PT_RESTR.has(p.tipo) ? `<span class="ptban" style="background:${PT_TYPES[p.tipo]}">Restricción</span> ` : ''}<span class="ptban" style="background:#d1d5db">Solo en este equipo</span><br><b>${esc(p.nombre || PT_LABELS[p.tipo])}</b><br>${esc(PT_LABELS[p.tipo] || p.tipo)}<br><button class="sec" id="del">Eliminar</button>`, el => {
-      el.querySelector('#del').onclick = () => { setPts(getPts().filter(f => f.properties.id !== p.id)); popup.remove(); };
-    });
-  }
   const { lat, lng } = e.lngLat;
   showPopup(e.lngLat, `<b>Punto</b><br>${lat.toFixed(5)}, ${lng.toFixed(5)}<br>
     Desde ARP: ${(distance(cur.lat, cur.lon, lat, lng) / 1000).toFixed(2)} km · rumbo ${bearing(cur.lat, cur.lon, lat, lng).toFixed(0)}°<br>
     ${gridLabelFor(lat, lng) ? `Cuadrícula: <b>${esc(gridLabelFor(lat, lng))}</b><br>` : ''}<span style="font:11px var(--mono)">${esc(fmtUTM(lat, lng))}</span><br>
-    <span id="el">Elevación: …</span><hr>
-    <select id="tp">${PT_SELECT.map(k => `<option value="${k}">${PT_LABELS[k]}</option>`).join('')}</select>
-    <input id="nm" type="text" placeholder="Nombre u observación"><button id="sv">Guardar punto</button>
-    ${estCanEdit() ? '<hr><button id="pub">Publicar en la estación (todos lo ven)</button>' : ''}`, el => {
-    const pub = el.querySelector('#pub'); if (pub) pub.onclick = () => estForm({ lat, lng });
+    <span id="el">Elevación: …</span>`, el => {
     sampleDEM(lat, lng).then(s => { const n = el.querySelector('#el'); if (n) n.textContent = s ? `Elevación: ${s.elev.toFixed(0)} m · pendiente local ${s.slope.toFixed(1)}°` : 'Elevación: sin datos'; });
-    el.querySelector('#sv').onclick = () => {
-      const pts = getPts();
-      pts.push(feat({ type: 'Point', coordinates: [lng, lat] }, { id: Date.now().toString(36), tipo: el.querySelector('#tp').value, nombre: el.querySelector('#nm').value.trim(), creado: new Date().toISOString() }));
-      setPts(pts); popup.remove();
-    };
   });
 });
 
 function setVisible(ids, on) { ids.forEach(id => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')); }
-const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings-halo', 'rings', 'rings-main'], axes: ['axes', 'ticks'], grid: ['grid'], corr: ['corr-fill', 'corr-line'], aero: ['aero'], vias: ['vias'], calles: ['calles'], agua: ['agua-pol', 'agua-lin'], pois: ['pois', 'pois-x'], mine: ['mine'], est: ['est'] };
+const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings-halo', 'rings', 'rings-main'], axes: ['axes', 'ticks'], grid: ['grid'], corr: ['corr-fill', 'corr-line'], aero: ['aero'], vias: ['vias'], calles: ['calles'], agua: ['agua-pol', 'agua-lin'], pois: ['pois', 'pois-x'], est: ['est'] };
 
 function bindUI() {
   $('alertx').onclick = hideAlert;
+  $('newpt').onclick = crearOn; $('newptfab').onclick = crearOn; $('crearx').onclick = crearOff;
   $('grab').onclick = () => sheet({ min: 'mid', mid: 'max', max: 'min' }[sheetState()]);
   $('locgo').onclick = locate;
   $('loctxt').addEventListener('keydown', e => { if (e.key === 'Enter') locate(); });
@@ -1784,23 +1812,6 @@ function bindUI() {
   $('legend').innerHTML = `<div class="ramp">${SLOPE_CLASSES.map(c => `<i style="background:rgb(${c.rgb})" title="${c.label}"></i>`).join('')}</div><div class="rampl">${SLOPE_CLASSES.slice(0, -1).map((c, i) => `<span style="left:${((i + 1) / SLOPE_CLASSES.length * 100).toFixed(2)}%">${c.max}°</span>`).join('')}</div><div class="rampe"><span>Casi plano</span><span>Más de 15°</span></div>`;
   $('pinleg').innerHTML = Object.values(PINS).map(d => `<span><img alt="" src="${pinCanvas(d).toDataURL()}">${d.short}</span>`).join('');
   $('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = t; try { localStorage.setItem('perisei:tema', t); } catch { /* sin almacenamiento */ } };
-  $('exp').onclick = () => {
-    if (!cur) return;
-    const blob = new Blob([JSON.stringify(FC(getPts()), null, 1)], { type: 'application/geo+json' });
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `puntos_${cur.code}.geojson` });
-    a.click(); URL.revokeObjectURL(a.href);
-  };
-  $('imp').onclick = () => $('file').click();
-  $('file').onchange = async () => {
-    const f = $('file').files[0]; if (!f || !cur) return;
-    try {
-      const j = JSON.parse(await f.text());
-      const add = (j.features || []).filter(x => x.geometry && x.geometry.type === 'Point').map(x => feat(x.geometry, { id: x.properties?.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: PT_TYPES[x.properties?.tipo] ? x.properties.tipo : 'otro', nombre: x.properties?.nombre || '', creado: x.properties?.creado || '' }));
-      const have = new Set(getPts().map(p => p.properties.id));
-      setPts([...getPts(), ...add.filter(p => !have.has(p.properties.id))]); setStatus(`Importados ${add.length} puntos.`, 'ok');
-    } catch { setStatus('Archivo inválido.', 'err'); }
-    $('file').value = '';
-  };
   $('offline').onclick = saveOffline;
 }
 
@@ -1825,7 +1836,7 @@ let started = false;
 window.PERISEI_START = async () => {           // lo llama auth.js cuando hay sesión válida (o si Firebase no está configurado)
   if (started) return; started = true;
   await initMap([AIRPORTS.SKYP.lon, AIRPORTS.SKYP.lat]);
-  addStack(); bindUI(); bindMapClick(); bindHover(); bindEarthNav(); admInit(); homeInit();
+  addStack(); bindUI(); bindMapClick(); bindHover(); bindEarthNav(); bindGesto(); admInit(); homeInit();
   if (window.PERISEI_HOME) $('code').value = window.PERISEI_HOME;        // abre la estación base del bombero
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   loadAirport(false);
