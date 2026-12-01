@@ -57,9 +57,21 @@ async function boot() {
       if (pend.uid === user.uid) localStorage.removeItem('perisei:pend');
     } catch (e) { console.warn('PERISEI: perfil no guardado —', e.code || e.message); }
   }
-  function enter(user) {
+  async function homeOf(user) {                                    // estación base del bombero: lo que abre el mapa al entrar
+    const key = 'perisei:base:' + user.uid, ok = s => /^[A-Z]{4}$/.test(s);
+    let h = ''; try { const p = JSON.parse(localStorage.getItem('perisei:pend') || '{}'); if (p.uid === user.uid) h = String(p.estacion || '').toUpperCase().trim(); } catch { /* sin pendiente */ }
+    if (!ok(h)) {                                                   // perfil en Firestore, con tope de espera para no retrasar la app
+      try { h = await Promise.race([F.getDoc(F.doc(db, 'usuarios', user.uid)).then(s => s.exists() ? String(s.data().estacion || '') : ''), new Promise(r => setTimeout(() => r(''), 2500))]); } catch { h = ''; }
+      h = h.toUpperCase().trim();
+    }
+    if (!ok(h)) { try { h = localStorage.getItem(key) || ''; } catch { h = ''; } }
+    if (ok(h)) { try { localStorage.setItem(key, h); } catch { /* sin almacenamiento */ } return h; }
+    return '';
+  }
+  async function enter(user) {
+    window.PERISEI_HOME = await homeOf(user);
     stopPoll(); gate.hidden = true;
-    window.PERISEI_FS = { F, db, email: String(user.email).toLowerCase() };   // ESTACION: puntos compartidos (index.html)
+    window.PERISEI_FS = { F, db, uid: user.uid, email: String(user.email).toLowerCase() };   // ESTACION: puntos compartidos (index.html)
     const w = $('who'); if (w) { w.hidden = false; $('whoname').textContent = user.displayName ? `${user.displayName} · ${user.email}` : user.email; }
     if (!started) { started = true; start(); }
     profile(user);
@@ -77,6 +89,7 @@ async function boot() {
   }
   A.onAuthStateChanged(auth, handle);
 
+  if (window.PERISEI_PICK) window.PERISEI_PICK($('rg-st'));
   gate.querySelector('[data-pane=login]').addEventListener('submit', async ev => {
     ev.preventDefault(); const f = ev.currentTarget, mail = $('lg-mail').value.trim().toLowerCase(), pass = $('lg-pass').value;
     if (!emailOk(mail)) return say('login', `Use su correo institucional (@${DOMS[0]}).`);
@@ -86,8 +99,9 @@ async function boot() {
     catch (e) { say('login', errTxt(e)); } finally { busy(f, false); }
   });
   gate.querySelector('[data-pane=register]').addEventListener('submit', async ev => {
-    ev.preventDefault(); const f = ev.currentTarget, name = $('rg-name').value.trim().replace(/\s+/g, ' '), st = $('rg-st').value.trim().toUpperCase(), mail = $('rg-mail').value.trim().toLowerCase(), p1 = $('rg-pass').value, p2 = $('rg-pass2').value;
+    ev.preventDefault(); const f = ev.currentTarget, name = $('rg-name').value.trim().replace(/\s+/g, ' '), st = ($('rg-st').dataset.oaci || '').toUpperCase(), mail = $('rg-mail').value.trim().toLowerCase(), p1 = $('rg-pass').value, p2 = $('rg-pass2').value;
     if (name.length < 5 || !name.includes(' ')) return say('register', 'Escriba nombre y apellido.');
+    if (!st) return say('register', 'Busque y elija su estación de la lista (nombre, ciudad o código).');
     if (!emailOk(mail)) return say('register', `Solo se permiten correos institucionales (@${DOMS[0]}).`);
     if (p1.length < 8) return say('register', 'La contraseña debe tener al menos 8 caracteres.');
     if (p1 !== p2) return say('register', 'Las contraseñas no coinciden.');

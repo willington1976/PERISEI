@@ -149,6 +149,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 .admc{display:inline-flex;gap:4px;align-items:center;background:rgba(255,106,0,.18);border-radius:10px;padding:1px 4px 1px 8px;margin:2px 4px 2px 0;font-size:11.5px}.admc button{padding:0 5px;min-height:0;border:0;background:transparent;color:inherit;cursor:pointer}
 .admo{width:5.5em;text-transform:uppercase}
 #code{text-transform:uppercase}#code::placeholder{text-transform:none}
+.home{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:2px 0 10px;font-size:12px;color:var(--mut)}.home b{color:var(--tx);font-family:var(--mono)}.home button{padding:3px 10px;min-height:0}.home input{flex:1 1 100%}.home #homemsg{flex:1 1 100%}.home #homemsg:empty{display:none}
 </style>
 </head>
 <body>
@@ -222,7 +223,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
   <form class="g-pane" data-pane="register" novalidate>
     <h2 class="g-h2">Crear cuenta</h2>
     <label class="fld"><svg class="ic"><use href="#i-user"/></svg><input id="rg-name" type="text" autocomplete="name" placeholder="Nombre completo" aria-label="Nombre completo" required></label>
-    <label class="fld"><svg class="ic"><use href="#i-pin"/></svg><input id="rg-st" type="text" autocomplete="off" placeholder="Estación o aeropuerto (ej. SKYP)" aria-label="Estación o aeropuerto" maxlength="40"></label>
+    <label class="fld"><svg class="ic"><use href="#i-pin"/></svg><input id="rg-st" type="text" autocomplete="off" spellcheck="false" placeholder="Su estación: escriba ciudad o código (ej. Yopal)" aria-label="Su estación: escriba ciudad o código" role="combobox" aria-autocomplete="list"></label>
     <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="rg-mail" type="email" inputmode="email" autocomplete="email" placeholder="willington.pena@aerocivil.gov.co" aria-label="Correo institucional" required></label>
     <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="rg-pass" type="password" autocomplete="new-password" placeholder="Contraseña (mínimo 8)" aria-label="Contraseña" required></label>
     <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="rg-pass2" type="password" autocomplete="new-password" placeholder="Repita la contraseña" aria-label="Repita la contraseña" required></label>
@@ -288,6 +289,11 @@ label.ck{margin:12px 0}summary{padding:6px 0}
     <button id="go" class="pri">Cargar</button>
   </div>
   <div id="info" class="dat mut">Sin aeródromo cargado.</div>
+  <div class="home" id="home" hidden>
+    <span>Mi estación: <b id="homecode">—</b></span><button id="homechg" type="button" class="sec">Cambiar</button>
+    <input id="homeq" type="text" autocomplete="off" spellcheck="false" placeholder="Ciudad o código (ej. Medellín)" aria-label="Elegir mi estación" hidden>
+    <div id="homemsg" class="mut"></div>
+  </div>
 
   <details open>
     <summary>Ubicar coordenada</summary>
@@ -366,6 +372,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 </aside>
 
 <script src="firebase-config.js"></script>
+<script src="picker.js"></script>
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script>
 'use strict';
@@ -1203,6 +1210,26 @@ document.addEventListener('click', async ev => {
 });
 /* ===== fin ADMIN ===== */
 
+/* ===== MI ESTACIÓN: estación base del usuario (abre el mapa al entrar; se puede cambiar si lo trasladan) ===== */
+function homeInit() {
+  const fs = estFS(), box = $('home'); if (!fs || !box) return;               // sin Firebase no hay perfil
+  box.hidden = false;
+  const code = window.PERISEI_HOME || '';
+  $('homecode').textContent = code || 'sin definir'; $('homechg').textContent = code ? 'Cambiar' : 'Elegir';
+  if (window.PERISEI_PICK) window.PERISEI_PICK($('homeq'), async a => {
+    const { F, db, uid } = fs, msg = $('homemsg');
+    msg.textContent = 'Guardando…';
+    try {
+      await F.updateDoc(F.doc(db, 'usuarios', uid), { estacion: a.code });
+      try { localStorage.setItem('perisei:base:' + uid, a.code); } catch { /* sin almacenamiento */ }
+      window.PERISEI_HOME = a.code; $('homecode').textContent = a.code; $('homechg').textContent = 'Cambiar'; $('homeq').hidden = true; $('homeq').value = ''; msg.textContent = '';
+      $('code').value = a.code; loadAirport(false);
+    } catch (e) { msg.textContent = `No se pudo guardar (${e.code || e.message}).`; }
+  });
+  $('homechg').onclick = () => { const q = $('homeq'); q.hidden = !q.hidden; if (!q.hidden) q.focus(); };
+}
+/* ===== fin MI ESTACIÓN ===== */
+
 /* ---------- Panel en móvil: asa para plegar / desplegar ---------- */
 const isMobile = () => matchMedia('(max-width:700px)').matches;
 function sheet(state) {                       // 'min' | 'mid' | 'max'
@@ -1700,7 +1727,8 @@ let started = false;
 window.PERISEI_START = async () => {           // lo llama auth.js cuando hay sesión válida (o si Firebase no está configurado)
   if (started) return; started = true;
   await initMap([AIRPORTS.SKYP.lon, AIRPORTS.SKYP.lat]);
-  addStack(); bindUI(); bindMapClick(); bindEarthNav(); admInit();
+  addStack(); bindUI(); bindMapClick(); bindEarthNav(); admInit(); homeInit();
+  if (window.PERISEI_HOME) $('code').value = window.PERISEI_HOME;        // abre la estación base del bombero
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   loadAirport(false);
 };
