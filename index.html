@@ -70,7 +70,6 @@ input[type=range]{width:100%}
 .corrlbl{color:#fff;background:rgba(196,78,0,.9);font-size:10.5px;padding:0 4px;border-radius:3px;white-space:nowrap;pointer-events:none}.corrlbl.neg{background:rgba(180,35,24,.95)}
 
 .kml{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 4px;padding:12px 14px;text-align:left;border-radius:10px;font-size:14px}.kml svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7}.kml span{display:flex;flex-direction:column;line-height:1.25}.kml small{font-weight:400;font-size:11.5px;opacity:.85}.kmlmsg{font-size:11.5px;margin:0 0 6px}.kmlmsg b{color:var(--tx)}.kmlapp a{color:var(--acc);font-weight:600}
-.ptlbl{display:none;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 7px;border:2px solid #fff;border-radius:8px;background:rgba(14,16,19,.88);color:#fff;font:600 12px system-ui,sans-serif;pointer-events:none}.ptz .ptlbl{display:block}.ptlbl.ptloc{border-style:dashed}
 .ringlbl{z-index:3;color:#ffd9b8;font:700 13px var(--mono);padding:1px 6px;border-radius:9px;background:rgba(14,16,19,.78);border:1px solid rgba(255,106,0,.85);text-shadow:0 0 3px #000;white-space:nowrap;pointer-events:none}
 .gedge{color:#fff;font:700 11px var(--mono);text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
 .gcell{color:rgba(255,255,255,.85);font:600 12px var(--mono);text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
@@ -717,8 +716,8 @@ const PINS = {
 };
 /* Pines de PUNTOS (estación y míos): cabeza cuadrada, para no confundirlos con los servicios (redondos). Restricciones = color pleno; el resto, fondo oscuro. */
 const PT_PINS = {
-  cierre:    { sq: 1, ring: '#f43f5e', fill: '#f43f5e', gc: '#fff',    g: 'barrier' },
-  puente:    { sq: 1, ring: '#fb923c', fill: '#fb923c', gc: '#14171c', g: 'bridge' },
+  cierre:    { sq: 1, ring: '#f43f5e', fill: '#f43f5e', gc: '#fff',    g: 'warn' },
+  puente:    { sq: 1, ring: '#fb923c', fill: '#fb923c', gc: '#14171c', g: 'warn' },
   obstaculo: { sq: 1, ring: '#facc15', fill: '#facc15', gc: '#14171c', g: 'warn' },
   acceso:    { sq: 1, ring: '#2dd4bf', g: 'gate' },
   agua:      { sq: 1, ring: '#38bdf8', g: 'drop' },
@@ -1099,24 +1098,9 @@ async function ensureStreets(force) {
 const ptKey = () => `puntos:${cur.key}`;
 const getPts = () => { try { return JSON.parse(localStorage.getItem(ptKey()) || '[]'); } catch { return []; } };
 const setPts = a => { try { localStorage.setItem(ptKey(), JSON.stringify(a)); } catch { setStatus('No se pudo guardar en este navegador.', 'err'); } renderMine(); };
-const ptLbl = { est: [], mine: [] };
-function ptLabels(kind, list) {                // etiqueta con el nombre bajo cada pin; se ve desde zoom 13 (clase ptz en el contenedor)
-  ptLbl[kind].forEach(m => m.remove());
-  ptLbl[kind] = list.filter(p => p.text).map(p => {
-    const el = Object.assign(document.createElement('div'), { className: 'ptlbl' + (p.loc ? ' ptloc' : ''), textContent: p.text });
-    el.style.borderColor = p.color;
-    return new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 3] }).setLngLat([p.lon, p.lat]).addTo(map);
-  });
-  ptLblVis();
-}
-function ptLblVis() {
-  for (const k of ['est', 'mine']) { const ck = document.querySelector(`[data-l=${k}]`), on = !ck || ck.checked; ptLbl[k].forEach(m => { m.getElement().style.display = on ? '' : 'none'; }); }
-}
-const ptZoom = () => map.getContainer().classList.toggle('ptz', map.getZoom() >= 13);
 function renderMine() {
   const f = getPts();
   map.getSource('mine').setData(FC(f));
-  ptLabels('mine', f.map(x => ({ lon: x.geometry.coordinates[0], lat: x.geometry.coordinates[1], text: x.properties.nombre || PT_LABELS[x.properties.tipo] || '', color: PT_TYPES[x.properties.tipo] || '#9ca3af', loc: true })));
 }
 
 /* ===== ESTACIÓN: puntos compartidos (módulo aislado) =====
@@ -1146,19 +1130,18 @@ function estInfo() {
     : `Estación ${est.oaci}: ${pl}.` + (est.editor ? ' Eres editor: toca el mapa y pulsa «Publicar en la estación».' : '');
 }
 function estRender() {
-  const out = [], lbs = [];
+  const out = [];
   for (const p of est.pts.values()) {
     const s = estState(p);
     if (s === 'vencido' && !estCanEdit()) continue;               // los vencidos solo los ve un editor, para renovarlos o borrarlos
     out.push(feat({ type: 'Point', coordinates: [p.lon, p.lat] }, { id: p.id, tipo: p.tipo, nombre: p.nombre, estado: s, ic: s === 'ok' ? p.tipo : 'g-' + p.tipo }));
-    lbs.push({ lon: p.lon, lat: p.lat, text: p.nombre, color: s === 'ok' ? (EST_TYPES[p.tipo] || EST_TYPES.otro).c : '#6b7280' });
   }
-  map.getSource('est').setData(FC(out)); ptLabels('est', lbs); estInfo();
+  map.getSource('est').setData(FC(out)); estInfo();
 }
 async function estLoad() {
   if (est.unsub) { est.unsub(); est.unsub = null; }
   Object.assign(est, { oaci: /^[A-Z]{4}$/.test(cur.code) ? cur.code : null, editor: false, pts: new Map(), st: 'carga', t: null });
-  map.getSource('est').setData(FC([])); ptLabels('est', []);
+  map.getSource('est').setData(FC([]));
   const fs = estFS(), oaci = est.oaci;
   if (!fs || !oaci) return estInfo();
   const ck = `estacion:${oaci}`;
@@ -1745,7 +1728,6 @@ function bindUI() {
   document.querySelectorAll('[data-l]').forEach(ck => ck.addEventListener('change', async () => {
     const k = ck.dataset.l;
     if (k === 'lugares') { document.querySelectorAll('.lbl').forEach(n => n.style.display = ck.checked ? '' : 'none'); return; }
-    if (k === 'est' || k === 'mine') ptLblVis();
     if (k === 'rings') ringMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none');
     if (k === 'grid') { gridMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none'); drawGridCells(); }
     if (k === 'corr') corrToggle(ck.checked);
@@ -1756,7 +1738,7 @@ function bindUI() {
   flyBind();
   map.on('moveend', drawGridCells);
   map.on('moveend', placeRingLabels);
-  map.on('zoom', ptZoom); ptZoom();
+
   $('base').onchange = () => { const v = $('base').value; setVisible(['base-sat'], v === 'sat'); setVisible(['base-osm'], v === 'osm'); };
   $('exag').oninput = () => { const v = +$('exag').value; $('exv').textContent = v; map.setTerrain({ source: 'dem', exaggeration: v }); };
   $('slop').oninput = () => { const v = +$('slop').value; $('exs').textContent = v; map.setPaintProperty('slope', 'raster-opacity', v / 100); };
