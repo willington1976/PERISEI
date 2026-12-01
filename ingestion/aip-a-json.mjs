@@ -94,7 +94,32 @@ async function leerMenu() {
   return mapa;
 }
 
+/* ---------- rumbos ---------- */
+const TOL_RUMBO = 2;                                   // grados entre el geográfico del AIP y el calculado a partir de los umbrales
+const difAng = (a, b) => ((a - b + 540) % 360) - 180; // a − b en (−180, 180]
+const dec1 = v => +v.toFixed(1);
+// brg_geo pasa a ser el rumbo verdadero calculado entre umbrales; brg_mag es el que publica el AIP.
+// Si la celda trae las columnas invertidas (el "geográfico" no cuadra y el "magnético" sí), se toma como magnético el primero.
+function rumbos(ends, ref, avisos) {
+  ends.forEach((e, i) => {
+    const calc = rumbo(e, ends[1 - i]), geo = e.brg_geo, mag = e.brg_mag;
+    if (geo != null && Math.abs(difAng(geo, calc)) > TOL_RUMBO) {
+      const invertido = mag != null && Math.abs(difAng(mag, calc)) <= TOL_RUMBO;
+      if (invertido) e.brg_mag = geo;
+      avisos.push(`Pista ${ref}, cabecera ${e.id}: rumbo geográfico del AIP ${geo}° vs calculado ${dec1(calc)}°${invertido ? ` (columnas GEO/MAG invertidas en el AIP; se toma ${geo}° como magnético)` : ' (revisar)'}`);
+    }
+    e.brg_geo = dec1(calc) % 360;
+  });
+}
+// Variación = magnético − verdadero, promedio de las cabeceras. Positiva al Oeste (la convención de index.html: M = V + var).
+function variacion(runways) {
+  const d = runways.flatMap(r => r.ends).filter(e => e.brg_geo != null && e.brg_mag != null).map(e => difAng(e.brg_mag, e.brg_geo));
+  return d.length ? dec1(d.reduce((a, b) => a + b, 0) / d.length) : null;
+}
+
 /* ---------- extracción de una página ---------- */
+// El eAIP deja en la página el texto retirado por la enmienda (tachado): no se debe leer.
+const cargar = html => { const $ = cheerio.load(html); $('.deletedAIRAC').remove(); return $; };
 function seccion(html, code, num, siguiente) {   // HTML entre el título "CODE AD 2.n" y el de la sección siguiente
   const i = html.indexOf(`${code} AD 2.${num} `);
   if (i < 0) return null;
@@ -105,7 +130,7 @@ const filas = ($, raiz) => (raiz || $.root()).find('tr').toArray().map(tr => $(t
 
 function extraer(html, code, nombreMenu) {
   const avisos = [], notas = [];
-  const out = { code, name: nombreMenu || null, estado: 'por_revisar', arp: null, elev_ft: null, elev_m: null, runways: [], avisos, notas };
+  const out = { code, name: nombreMenu || null, estado: 'por_revisar', arp: null, elev_ft: null, elev_m: null, var_mag: null, runways: [], avisos, notas };
   if (!out.name) {
     const m = new RegExp(`AD 2 ${code} - ([^"<\\n]*?)_CHARTS_TABLE`).exec(html);
     out.name = m ? norm(m[1]) : code;
@@ -115,7 +140,7 @@ function extraer(html, code, nombreMenu) {
   const s22 = seccion(html, code, 2, 3);
   if (!s22) avisos.push('No se encontró la sección AD 2.2');
   else {
-    for (const f of filas(cheerio.load(s22))) {
+    for (const f of filas(cargar(s22))) {
       const t = f.join(' ');
       if (!out.arp && /ARP/i.test(f[1] || '') && /Coordenadas/i.test(f[1] || '')) out.arp = parseCoord(f.slice(2).join(' '));
       const e = /Elev:\s*(\d+(?:\.\d+)?)\s*FT\s*\((\d+(?:\.\d+)?)\s*M\)/i.exec(t);
@@ -129,21 +154,21 @@ function extraer(html, code, nombreMenu) {
   const extremos = [];
   if (!s212) avisos.push('No se encontró la sección AD 2.12');
   else {
-    const $ = cheerio.load(s212);
+    const $ = cargar(s212);
     // solo la tabla de umbrales (la sección trae otra con pendientes/franja/RESA que también empieza con "05", "23")
     const tabla = $('table').filter((_, t) => /THR COORD/.test($(t).text()) && !$(t).find('table').length).first();
     if (!tabla.length) avisos.push('AD 2.12: no se encontró la tabla con "THR COORD"');
     for (const f of filas($, tabla)) {
       if (!/^\d{2}[LRC]?$/.test(f[0] || '')) continue;
-      const geoMag = /(\d{3}(?:\.\d+)?)\s*\/\s*(\d{3}(?:\.\d+)?)/.exec(f[1] || '');
+      const geoMag = /(?:(\d{3}(?:\.\d+)?)|[—–-])?\s*\/\s*(\d{3}(?:\.\d+)?)/.exec(f[1] || '');   // "045 / 053" o solo magnético "—/ 136"
       const dim = /(\d+)\s*x\s*(\d+)/i.exec(f[2] || '');
       const thr = parseCoord(f[4] || '');
-      const elev = /THR\s+(\d+(?:\.\d+)?)\s*FT/i.exec(f[5] || '');
+      const elev = /THR\s+(\d+(?:\.\d+)?)\s*(FT|M)\b/i.exec(f[5] || '');   // algunos aeródromos la publican en metros: se guarda en pies
       if (!thr) avisos.push(`AD 2.12: pista ${f[0]} sin coordenadas de umbral legibles ("${f[4] || ''}")`);
       extremos.push({
         id: f[0], ...(thr ? { lat: thr.lat, lon: thr.lon, raw: thr.raw } : {}),
-        elev_ft: elev ? +elev[1] : null,
-        brg_geo: geoMag ? +geoMag[1] : null, brg_mag: geoMag ? +geoMag[2] : null,
+        elev_ft: !elev ? null : elev[2].toUpperCase() === 'M' ? dec1(+elev[1] / 0.3048) : +elev[1],
+        brg_geo: geoMag && geoMag[1] ? +geoMag[1] : null, brg_mag: geoMag ? +geoMag[2] : null,
         largo_m: dim ? +dim[1] : null, ancho_m: dim ? +dim[2] : null,
         superficie: f[3] || ''
       });
@@ -155,7 +180,7 @@ function extraer(html, code, nombreMenu) {
   const s213 = seccion(html, code, 13, 14);
   if (!s213) avisos.push('No se encontró la sección AD 2.13');
   else {
-    const $ = cheerio.load(s213);
+    const $ = cargar(s213);
     const t13 = $('table').filter((_, t) => /TORA/.test($(t).text()) && !$(t).find('table').length).first();
     const num = s => /^\d+$/.test(s || '') ? +s : null;   // "NU" (no utilizable) -> null
     for (const f of filas($, t13)) {
@@ -177,6 +202,7 @@ function extraer(html, code, nombreMenu) {
     const ends = [e, par].sort((a, b) => parseInt(a.id) - parseInt(b.id));
     const rw = { ref: `${ends[0].id}/${ends[1].id}`, largo_m: e.largo_m, ancho_m: e.ancho_m, superficie: e.superficie, ends };
     if (ends[0].lat != null && ends[1].lat != null) {
+      rumbos(ends, rw.ref, avisos);
       rw.dist_umbrales_m = Math.round(dist(ends[0], ends[1]));
       const desp = desplazamientos(ends, e.largo_m, rw.dist_umbrales_m);
       if (desp) {
@@ -188,6 +214,8 @@ function extraer(html, code, nombreMenu) {
     }
     out.runways.push(rw);
   }
+
+  out.var_mag = variacion(out.runways);
 
   // verificaciones de coherencia
   for (const c of [out.arp, ...out.runways.flatMap(r => r.ends)]) if (c && c.lat != null && !enColombia(c)) avisos.push(`Coordenada fuera de Colombia: ${c.raw}`);
