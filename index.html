@@ -79,16 +79,12 @@ input[type=range]{width:100%}
 #alert{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:10;max-width:min(560px,calc(100% - 24px));background:#3a1616;color:#ffd6d6;border:1px solid #a33;border-radius:8px;padding:10px 34px 10px 12px;font-size:12.5px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 #alert[hidden]{display:none}
 #alert button{position:absolute;right:6px;top:6px;background:none;border:0;color:#ffd6d6;font-size:16px;line-height:1;padding:2px 6px}
-/* NUEVO PUNTO (solo editores): modo crear con mira, aviso y botón flotante en móvil */
+/* NUEVO PUNTO (solo editores): modo crear con mira y aviso */
 #map.creando canvas{cursor:crosshair!important}
 #crear{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:11;display:flex;gap:10px;align-items:center;width:max-content;max-width:calc(100% - 24px);background:var(--panel-s);color:var(--tx);border:1px solid var(--acc);border-radius:10px;padding:8px 8px 8px 14px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 #crear[hidden]{display:none}
 #newpt{margin:0 0 8px 26px}
-#newptfab{display:none}
 @media(max-width:700px){
-#newptfab:not([hidden]){display:block;position:absolute;right:10px;top:128px;z-index:4;box-shadow:0 2px 10px rgba(0,0,0,.55)}
-#alert:not([hidden])~#newptfab{z-index:11}
-#map:has(.maplibregl-popup:not(.hovtip))~#newptfab{display:none}   /* con un cuadro abierto, el botón no lo tapa */
 #panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:44vh;max-height:44dvh;border-radius:14px 14px 0 0;padding:0 16px calc(16px + env(safe-area-inset-bottom));transition:max-height .2s}
 #panel.max{max-height:86vh;max-height:86dvh}
 #panel.min{max-height:none}#panel.min>*:not(.grab):not(.srch):not(#status){display:none}
@@ -284,7 +280,6 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 
 <div id="map"></div>
 <div id="alert" role="alert" hidden><span id="alertmsg"></span><button id="alertx" aria-label="Cerrar aviso">×</button></div>
-<button id="newptfab" class="pri" type="button" hidden>Nuevo punto</button>
 <div id="crear" role="status" hidden><span>Toca el mapa donde va el punto</span><button id="crearx" type="button">Cancelar</button></div>
 
 <aside id="panel">
@@ -1130,7 +1125,7 @@ let creando = false;
 function estUI() {                                                  // muestra u oculta lo que depende de ser editor
   const can = estCanEdit();
   if (creando && !can) return crearOff();
-  $('newpt').hidden = !can; $('newptfab').hidden = !can || creando;
+  $('newpt').hidden = !can;
   locCreateBtn();
 }
 function crearOn() {
@@ -1779,7 +1774,7 @@ const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings-h
 
 function bindUI() {
   $('alertx').onclick = hideAlert;
-  $('newpt').onclick = crearOn; $('newptfab').onclick = crearOn; $('crearx').onclick = crearOff;
+  $('newpt').onclick = crearOn; $('crearx').onclick = crearOff;
   $('grab').onclick = () => sheet({ min: 'mid', mid: 'max', max: 'min' }[sheetState()]);
   $('locgo').onclick = locate;
   $('loctxt').addEventListener('keydown', e => { if (e.key === 'Enter') locate(); });
