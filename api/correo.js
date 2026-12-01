@@ -7,6 +7,9 @@ const admin = require('firebase-admin');
 const DOMINIO = 'aerocivil.gov.co';
 const SITIO = process.env.PERISEI_URL || 'https://persei-ten.vercel.app';
 const visto = new Map();                       // límite simple por correo/IP (por instancia; es una barrera básica)
+// El correo no lleva el enlace de Firebase directo: lleva una página de PERISEI con un botón. Así los filtros de seguridad
+// que abren los enlaces antes de entregar el mensaje no gastan el enlace de un solo uso.
+const envolver = (enlace, t) => `${SITIO}/confirmar.html?t=${t}&k=${encodeURIComponent(enlace)}`;
 
 function iniciar() {
   if (admin.apps.length) return;
@@ -70,7 +73,7 @@ module.exports = async (req, res) => {
       if (!mail.endsWith('@' + DOMINIO)) return res.status(403).json({ error: 'Dominio no permitido' });
       if (tok.email_verified) return res.status(200).json({ ok: true, ya: true });
       if (!limite('v:' + mail, 45000)) return res.status(429).json({ error: 'Espere antes de reenviar' });
-      const enlace = await admin.auth().generateEmailVerificationLink(mail, cont);
+      const enlace = envolver(await admin.auth().generateEmailVerificationLink(mail, cont), 'v');
       await enviar(mail, 'Verifique su correo en PERISEI', plantilla({
         titulo: 'Verifique su correo', texto: 'Para activar su acceso a PERISEI confirme que este correo es suyo.',
         boton: 'Verificar correo', enlace, nota: 'Si usted no creó esta cuenta, ignore este mensaje.' }));
@@ -81,7 +84,7 @@ module.exports = async (req, res) => {
       if (!/^[^@\s]+@[^@\s]+$/.test(mail) || !mail.endsWith('@' + DOMINIO)) return res.status(400).json({ error: 'Correo no permitido' });
       if (!limite('r:' + mail, 60000) || !limite('i:' + ip, 5000)) return res.status(200).json({ ok: true });   // respuesta genérica
       let enlace;
-      try { enlace = await admin.auth().generatePasswordResetLink(mail, cont); }
+      try { enlace = envolver(await admin.auth().generatePasswordResetLink(mail, cont), 'r'); }
       catch (e) { if (e.code === 'auth/user-not-found') return res.status(200).json({ ok: true }); throw e; }
       await enviar(mail, 'Restablezca su contraseña de PERISEI', plantilla({
         titulo: 'Restablecer contraseña', texto: 'Recibimos una solicitud para cambiar la contraseña de su cuenta en PERISEI.',
