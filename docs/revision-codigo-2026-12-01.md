@@ -45,7 +45,7 @@ sendas de Google Earth sí miden desde el umbral. Dos capas del mismo mapa usan 
 Comprobado: **Prueba en repo** (`datos.test.mjs`: `a` y `thr` difieren 400 m en SKSA y SKUI) + **solo lectura** del dibujo.
 
 **H-04 · Un fallo pasajero de red al pedir una tesela de elevación queda guardado hasta recargar; y el DEM no tiene tiempo límite** — `index.html:469-481`, `:1588`
-**Estado: CORREGIDO en lo del fallo guardado** (2026-12-01, rama `corrige-carga-red`): `loadTile` y `elevAt` ya no guardan un resultado vacío; el siguiente intento vuelve a pedir la tesela (los éxitos y las peticiones simultáneas siguen compartiéndose y el tope de 240 se mantiene). **Sigue pendiente** la otra mitad del hallazgo: el `fetch` del DEM no tiene tiempo límite. Pruebas: `carga.test.mjs` (6).
+**Estado: CORREGIDO en lo del fallo guardado** (2026-12-01, rama `corrige-carga-red`): `loadTile` y `elevAt` ya no guardan un resultado vacío; el siguiente intento vuelve a pedir la tesela (los éxitos y las peticiones simultáneas siguen compartiéndose y el tope de 240 se mantiene). **Segunda mitad CORREGIDA** (2026-12-01, rama `tiempo-limite-carga`): el `fetch` de teselas lleva `AbortController` de 20 s (`fetchLeer`, que cubre también la lectura del cuerpo); al vencer es un fallo pasajero (`null`, no se guarda, el siguiente intento vuelve a pedir). Medido en Chrome con la red retenida: `main` sigue pendiente a los 27 s, la rama devuelve `null` a los 20 s y reintenta bien. Pruebas: `tiempo-limite.test.mjs`. Pruebas: `carga.test.mjs` (6).
 `loadTile` guarda en `tileCache` la promesa aunque resuelva `null` (error de red o respuesta no OK). Con una caída momentánea, esa tesela queda vacía: pendiente en blanco,
 «Elevación: …»/sin datos y sendas sin terreno hasta recargar la página. Lo mismo ocurre en `corrDem` (`:1588`). Además el `fetch` no tiene `AbortController`: una conexión colgada deja `sampleDEM` pendiente indefinidamente (agrava H-02).
 Comprobado: **Navegador** (primera llamada con fallo → `null`; la segunda sigue en `null` con la tesela respondiendo 200).
@@ -57,7 +57,7 @@ y a +2,3° con 2040 (12,5° contra 10,2°). Es la cifra con la que se calculan l
 Comprobado: **Prueba en repo** (`datos.test.mjs` H-05, `todo`). Propuesta: acotar el año a [año del dato, año del dato + 5] o avisar si el reloj parece inválido.
 
 **H-06 · Un fallo pasajero al leer `data/aerodromes.json` se guarda para siempre** — `index.html:836`
-**Estado: CORREGIDO** (2026-12-01, rama `corrige-carga-red`): `loadAIP` guarda el éxito y descarta un fallo (red, HTTP no OK o JSON dañado) para que la siguiente petición reintente. `picker.js:15` tiene el mismo patrón y **no** se tocó. Pruebas: `carga.test.mjs` (4) y la prueba H-06 de `datos.test.mjs`, que dejó de ser `todo`.
+**Estado: CORREGIDO** (2026-12-01, rama `corrige-carga-red`): `loadAIP` guarda el éxito y descarta un fallo (red, HTTP no OK o JSON dañado) para que la siguiente petición reintente. `picker.js` tenía el mismo patrón: **CORREGIDO** (2026-12-01, rama `tiempo-limite-carga`: tiempo límite de 20 s y el fallo no se guarda; `data/aerodromes.json` en `loadAIP` también con 20 s). Pruebas: `tiempo-limite.test.mjs` (13; fallaban 9 antes del arreglo). Pruebas: `carga.test.mjs` (4) y la prueba H-06 de `datos.test.mjs`, que dejó de ser `todo`.
 `loadAIP` cachea la promesa que resuelve `null` si `fetch` falla. Hasta recargar, todos los aeródromos salvo SKYP responden «no está en OpenStreetMap» y se pierden pista, umbrales, variación y elevación del AIP. (`picker.js:15` tiene el mismo patrón.)
 Comprobado: **Prueba en repo** (`datos.test.mjs` H-06, `todo`).
 
@@ -117,6 +117,7 @@ Comprobado: **Prueba en repo** (se documenta el comportamiento actual; no son er
 | `utm.test.mjs` | 10 | `toUTM` contra Redfearn, integral del arco de meridiano, simetría N/S, husos y bordes, los 46 ARP |
 | `datos.test.mjs` | 19 (las 3 `todo` ya son normales: H-05, H-06 y H-07) | `distance`/`bearing`/`dest`, `esc`, `aipRunways` (umbral desplazado, unidades), `aipVar`/`aipMagVar`, `resolveAirport` y 3 pruebas `todo` (H-05, H-06, H-07) |
 | `entradas-reloj.test.mjs` | 20 | H-05 y H-07 (fallaban 13 de 39 con las de `datos.test.mjs` antes del arreglo) |
+| `tiempo-limite.test.mjs` | 13 | H-04 (tiempo límite de teselas) y H-06 (tiempo límite de `aerodromes.json` y `picker.js`); fallaban 9 de 13 antes del arreglo |
 | `carga.test.mjs` (+ `aislar-carga.mjs`) | 14 | H-02, H-04 y H-06 (añadidas al corregirlos; fallaban 9 de 14 antes del arreglo) |
 | `pendiente.test.mjs` | 6 | `decodeTerrarium`, `pixelSizeM`, `slopeAt` (Horn) con planos conocidos, clases de pendiente |
 
