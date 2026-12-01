@@ -59,7 +59,7 @@ input[type=range]{width:100%}
 .warn{margin-top:16px;font-size:11.5px;color:var(--mut);border-left:2px solid var(--warn-bd);padding:0 0 0 10px}
 .pp{font-size:12.5px;line-height:1.5;min-width:210px;color:#111}
 .pp select,.pp input,.pp textarea{background:#fff;color:#111;border:1px solid #bbb;margin:3px 0;padding:4px 6px;font:inherit;max-width:100%;box-sizing:border-box}
-.pp textarea{width:100%;resize:vertical}.pp .estm{color:#777;font-size:11px}.pp .estw{color:#b45309;font-weight:600}.pp .esto{color:#b91c1c;font-weight:600}
+.pp textarea{width:100%;resize:vertical}.pp .ptban{display:inline-block;padding:1px 8px;border-radius:9px;margin:0 4px 4px 0;font:700 10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:#14171c}.pp .estm{color:#777;font-size:11px}.pp .estw{color:#b45309;font-weight:600}.pp .esto{color:#b91c1c;font-weight:600}
 .pp button{background:#ff6a00;color:#111;border-color:#ff6a00;font-weight:600;margin-top:3px}
 .pp button.sec{background:#eee;border-color:#bbb;font-weight:400}
 .maplibregl-popup-close-button{color:#111;background:transparent;border:0;border-radius:0 6px 0 6px;width:28px;height:28px;padding:0;font-size:22px;line-height:1}
@@ -70,6 +70,7 @@ input[type=range]{width:100%}
 .corrlbl{color:#fff;background:rgba(196,78,0,.9);font-size:10.5px;padding:0 4px;border-radius:3px;white-space:nowrap;pointer-events:none}.corrlbl.neg{background:rgba(180,35,24,.95)}
 
 .kml{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 4px;padding:12px 14px;text-align:left;border-radius:10px;font-size:14px}.kml svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7}.kml span{display:flex;flex-direction:column;line-height:1.25}.kml small{font-weight:400;font-size:11.5px;opacity:.85}.kmlmsg{font-size:11.5px;margin:0 0 6px}.kmlmsg b{color:var(--tx)}.kmlapp a{color:var(--acc);font-weight:600}
+.ptlbl{display:none;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 7px;border:2px solid #fff;border-radius:8px;background:rgba(14,16,19,.88);color:#fff;font:600 12px system-ui,sans-serif;pointer-events:none}.ptz .ptlbl{display:block}.ptlbl.ptloc{border-style:dashed}
 .ringlbl{z-index:3;color:#ffd9b8;font:700 13px var(--mono);padding:1px 6px;border-radius:9px;background:rgba(14,16,19,.78);border:1px solid rgba(255,106,0,.85);text-shadow:0 0 3px #000;white-space:nowrap;pointer-events:none}
 .gedge{color:#fff;font:700 11px var(--mono);text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
 .gcell{color:rgba(255,255,255,.85);font:600 12px var(--mono);text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
@@ -402,8 +403,10 @@ const SLOPE_CLASSES = [
   { max: 15, rgb: [214, 60, 50],  label: '10–15°' },
   { max: 91, rgb: [128, 40, 140], label: '> 15°' }
 ];
-const PT_TYPES = { acceso: '#2dd4bf', agua: '#38bdf8', reunion: '#a78bfa', riesgo: '#f43f5e', otro: '#e5e7eb' };
-const PT_LABELS = { acceso: 'Acceso / portón', agua: 'Punto de agua', reunion: 'Punto de reunión', riesgo: 'Riesgo / obstáculo', otro: 'Otro' };
+const PT_TYPES = { cierre: '#f43f5e', puente: '#fb923c', obstaculo: '#facc15', riesgo: '#facc15', acceso: '#2dd4bf', agua: '#38bdf8', reunion: '#a78bfa', otro: '#9ca3af' };
+const PT_LABELS = { cierre: 'Vía cerrada / obra', puente: 'Puente o paso restringido', obstaculo: 'Obstáculo', riesgo: 'Riesgo / obstáculo', acceso: 'Acceso / portón', agua: 'Punto de agua', reunion: 'Punto de reunión', otro: 'Otro' };
+const PT_SELECT = ['cierre', 'puente', 'obstaculo', 'acceso', 'agua', 'reunion', 'otro'];   // 'riesgo' solo existe en puntos guardados antes
+const PT_RESTR = new Set(['cierre', 'puente', 'obstaculo', 'riesgo']);                      // restricciones: llevan aviso en el popup
 
 /* ---------- Geometría ---------- */
 const RAD = Math.PI / 180, ER = 6371008.8;
@@ -712,18 +715,33 @@ const PINS = {
   defensacivil: { ring: '#2fb36b', g: 'tri',    short: 'Def. Civil',   name: 'Defensa Civil' },
   ejercito:     { ring: '#8a9a4b', g: 'star',   short: 'Ejército',     name: 'Ejército / fuerza militar' }
 };
+/* Pines de PUNTOS (estación y míos): cabeza cuadrada, para no confundirlos con los servicios (redondos). Restricciones = color pleno; el resto, fondo oscuro. */
+const PT_PINS = {
+  cierre:    { sq: 1, ring: '#f43f5e', fill: '#f43f5e', gc: '#fff',    g: 'barrier' },
+  puente:    { sq: 1, ring: '#fb923c', fill: '#fb923c', gc: '#14171c', g: 'bridge' },
+  obstaculo: { sq: 1, ring: '#facc15', fill: '#facc15', gc: '#14171c', g: 'warn' },
+  acceso:    { sq: 1, ring: '#2dd4bf', g: 'gate' },
+  agua:      { sq: 1, ring: '#38bdf8', g: 'drop' },
+  reunion:   { sq: 1, ring: '#a78bfa', g: 'flag' },
+  otro:      { sq: 1, ring: '#9ca3af', g: 'dot' }
+};
+PT_PINS.riesgo = PT_PINS.obstaculo;
+const ptGrey = d => ({ ...d, ring: '#6b7280', fill: d.fill ? '#6b7280' : undefined, gc: d.fill ? '#e5e7eb' : undefined });   // sin verificar / vencido
 /* Marcador: disco oscuro con aro de color por tipo y un pictograma blanco; el aro blanco exterior lo separa del satélite. */
 function pinCanvas(def) {
   const W = 56, H = 72, cx = 28, cy = 28, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
-  const disc = (r, col) => { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); };
+  const disc = (r, col) => { x.fillStyle = col; x.beginPath();
+    if (def.sq) { const h = r * 0.92, k = r * 0.38; x.moveTo(cx - h + k, cy - h); x.arcTo(cx + h, cy - h, cx + h, cy + h, k); x.arcTo(cx + h, cy + h, cx - h, cy + h, k); x.arcTo(cx - h, cy + h, cx - h, cy - h, k); x.arcTo(cx - h, cy - h, cx + h, cy - h, k); x.closePath(); }
+    else x.arc(cx, cy, r, 0, Math.PI * 2);
+    x.fill(); };
   const tail = (r, tipY, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(cx - r * 0.62, cy + r * 0.78); x.lineTo(cx, tipY); x.lineTo(cx + r * 0.62, cy + r * 0.78); x.closePath(); x.fill(); };
   x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 5; x.shadowOffsetY = 2;
   disc(24, '#fff'); tail(24, 70, '#fff');
   x.shadowColor = 'transparent';
   disc(21.5, def.ring); tail(21.5, 67, def.ring);
   disc(16, def.fill || '#14171c');
-  const W_ = '#fff', line = (w, col, pts) => { x.lineWidth = w; x.strokeStyle = col; x.lineCap = 'butt'; x.beginPath(); pts.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke(); };
+  const W_ = def.gc || '#fff', line = (w, col, pts) => { x.lineWidth = w; x.strokeStyle = col; x.lineCap = 'butt'; x.beginPath(); pts.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke(); };
   x.fillStyle = W_;
   if (def.g === 'h') { line(4.5, W_, [[21.5, 19], [21.5, 37]]); line(4.5, W_, [[34.5, 19], [34.5, 37]]); line(4.5, W_, [[21.5, 28], [34.5, 28]]); }
   else if (def.g === 'plus') { line(5, W_, [[28, 18.5], [28, 37.5]]); line(5, W_, [[18.5, 28], [37.5, 28]]); }
@@ -745,6 +763,13 @@ function pinCanvas(def) {
     for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 5.2 : 12; x.lineTo(cx + r * Math.cos(a), 28.5 + r * Math.sin(a)); }
     x.closePath(); x.fill();
   }
+  else if (def.g === 'barrier') { x.lineWidth = 2.8; x.strokeStyle = W_; x.beginPath(); x.arc(28, 28.5, 10.5, 0, Math.PI * 2); x.stroke(); line(5, W_, [[20.5, 28.5], [35.5, 28.5]]); }
+  else if (def.g === 'bridge') { line(3.6, W_, [[17, 36], [39, 36]]); x.lineWidth = 3.2; x.strokeStyle = W_; x.beginPath(); x.moveTo(19, 36); x.quadraticCurveTo(28, 14, 37, 36); x.stroke(); line(2.2, W_, [[28, 25], [28, 36]]); }
+  else if (def.g === 'warn') { line(5, W_, [[28, 18.5], [28, 31]]); x.fillStyle = W_; x.beginPath(); x.arc(28, 36.5, 3, 0, Math.PI * 2); x.fill(); }
+  else if (def.g === 'gate') { line(3.8, W_, [[20, 39], [20, 20]]); line(3.8, W_, [[36, 39], [36, 20]]); line(3.8, W_, [[18, 21], [38, 21]]); line(2.6, W_, [[20, 30], [36, 30]]); }
+  else if (def.g === 'drop') { x.beginPath(); x.moveTo(28, 17); x.bezierCurveTo(30, 22, 37, 28, 37, 33.5); x.bezierCurveTo(37, 38, 33, 41, 28, 41); x.bezierCurveTo(23, 41, 19, 38, 19, 33.5); x.bezierCurveTo(19, 28, 26, 22, 28, 17); x.closePath(); x.fill(); }
+  else if (def.g === 'flag') { line(3.2, W_, [[22.5, 18], [22.5, 40]]); x.beginPath(); x.moveTo(24, 19); x.lineTo(38.5, 24.5); x.lineTo(24, 30.5); x.closePath(); x.fill(); }
+  else if (def.g === 'dot') { x.beginPath(); x.arc(28, 28, 5.5, 0, Math.PI * 2); x.fill(); }
   return c;
 }
 const pinImage = def => pinCanvas(def).getContext('2d').getImageData(0, 0, 56, 72);
@@ -780,17 +805,16 @@ function addStack() {
   map.addLayer({ id: 'axes', type: 'line', source: 'axes', paint: { 'line-color': '#ff6a00', 'line-width': 2, 'line-dasharray': [4, 2] } });
   map.addLayer({ id: 'ticks', type: 'circle', source: 'ticks', paint: { 'circle-radius': 3, 'circle-color': '#ff6a00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } });
   for (const [k, d] of Object.entries(PINS)) if (!map.hasImage('pin-' + k)) map.addImage('pin-' + k, pinImage(d), { pixelRatio: 2 });
+  for (const [k, d] of Object.entries(PT_PINS)) { if (!map.hasImage('pt-' + k)) map.addImage('pt-' + k, pinImage(d), { pixelRatio: 2 }); if (!map.hasImage('pt-g-' + k)) map.addImage('pt-g-' + k, pinImage(ptGrey(d)), { pixelRatio: 2 }); }
   const POI_LAYOUT = { 'icon-image': ['concat', 'pin-', ['get', 'kind']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 13, 0.75, 16, 1], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true };
   const POI_SALUD = ['in', ['get', 'kind'], ['literal', ['hospital', 'clinica']]];            // PINES POR ZOOM: salud siempre; bomberos, policía, Cruz Roja, Defensa Civil y ejército desde zoom 12.5
   map.addLayer({ id: 'pois-x', type: 'symbol', source: 'pois', minzoom: 12.5, filter: ['!', POI_SALUD], layout: POI_LAYOUT });
   map.addLayer({ id: 'pois', type: 'symbol', source: 'pois', filter: POI_SALUD, layout: POI_LAYOUT });
-  map.addLayer({ id: 'mine', type: 'circle', source: 'mine', paint: {
-    'circle-radius': 7, 'circle-stroke-color': '#111', 'circle-stroke-width': 2,
-    'circle-color': ['match', ['get', 'tipo'], ...Object.entries(PT_TYPES).flat(), '#e5e7eb'] } });
-  map.addLayer({ id: 'est', type: 'circle', source: 'est', paint: {          // ESTACION: puntos compartidos
-    'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 6, 15, 10], 'circle-stroke-color': '#fff', 'circle-stroke-width': 3,
-    'circle-color': ['case', ['==', ['get', 'estado'], 'ok'], ['match', ['get', 'tipo'], ...Object.entries(EST_TYPES).flatMap(([k, v]) => [k, v.c]), '#e5e7eb'], '#6b7280'],
-    'circle-opacity': ['case', ['==', ['get', 'estado'], 'vencido'], 0.45, 1] } });
+  const PT_SIZE = ['interpolate', ['linear'], ['zoom'], 10, 0.55, 13, 0.8, 16, 1.05];
+  const ptLayout = prop => ({ 'icon-image': ['coalesce', ['image', ['concat', 'pt-', ['get', prop]]], ['image', 'pt-otro']], 'icon-size': PT_SIZE, 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true });
+  map.addLayer({ id: 'mine', type: 'symbol', source: 'mine', layout: ptLayout('tipo') });
+  map.addLayer({ id: 'est', type: 'symbol', source: 'est', layout: ptLayout('ic'),          // ESTACION: puntos compartidos (gris si sin verificar o vencido)
+    paint: { 'icon-opacity': ['case', ['==', ['get', 'estado'], 'vencido'], 0.55, 1] } });
 
   map.addLayer({ id: 'locline', type: 'line', source: 'locline', paint: { 'line-color': '#ff2d55', 'line-width': 2, 'line-dasharray': [2, 2] } });
 
@@ -1075,7 +1099,25 @@ async function ensureStreets(force) {
 const ptKey = () => `puntos:${cur.key}`;
 const getPts = () => { try { return JSON.parse(localStorage.getItem(ptKey()) || '[]'); } catch { return []; } };
 const setPts = a => { try { localStorage.setItem(ptKey(), JSON.stringify(a)); } catch { setStatus('No se pudo guardar en este navegador.', 'err'); } renderMine(); };
-function renderMine() { map.getSource('mine').setData(FC(getPts())); }
+const ptLbl = { est: [], mine: [] };
+function ptLabels(kind, list) {                // etiqueta con el nombre bajo cada pin; se ve desde zoom 13 (clase ptz en el contenedor)
+  ptLbl[kind].forEach(m => m.remove());
+  ptLbl[kind] = list.filter(p => p.text).map(p => {
+    const el = Object.assign(document.createElement('div'), { className: 'ptlbl' + (p.loc ? ' ptloc' : ''), textContent: p.text });
+    el.style.borderColor = p.color;
+    return new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 3] }).setLngLat([p.lon, p.lat]).addTo(map);
+  });
+  ptLblVis();
+}
+function ptLblVis() {
+  for (const k of ['est', 'mine']) { const ck = document.querySelector(`[data-l=${k}]`), on = !ck || ck.checked; ptLbl[k].forEach(m => { m.getElement().style.display = on ? '' : 'none'; }); }
+}
+const ptZoom = () => map.getContainer().classList.toggle('ptz', map.getZoom() >= 13);
+function renderMine() {
+  const f = getPts();
+  map.getSource('mine').setData(FC(f));
+  ptLabels('mine', f.map(x => ({ lon: x.geometry.coordinates[0], lat: x.geometry.coordinates[1], text: x.properties.nombre || PT_LABELS[x.properties.tipo] || '', color: PT_TYPES[x.properties.tipo] || '#9ca3af', loc: true })));
+}
 
 /* ===== ESTACIÓN: puntos compartidos (módulo aislado) =====
    Firestore: estaciones/{OACI} {editores:[correos]} (a mano en la consola) y estaciones/{OACI}/puntos/{id}.
@@ -1104,18 +1146,19 @@ function estInfo() {
     : `Estación ${est.oaci}: ${pl}.` + (est.editor ? ' Eres editor: toca el mapa y pulsa «Publicar en la estación».' : '');
 }
 function estRender() {
-  const out = [];
+  const out = [], lbs = [];
   for (const p of est.pts.values()) {
     const s = estState(p);
     if (s === 'vencido' && !estCanEdit()) continue;               // los vencidos solo los ve un editor, para renovarlos o borrarlos
-    out.push(feat({ type: 'Point', coordinates: [p.lon, p.lat] }, { id: p.id, tipo: p.tipo, nombre: p.nombre, estado: s }));
+    out.push(feat({ type: 'Point', coordinates: [p.lon, p.lat] }, { id: p.id, tipo: p.tipo, nombre: p.nombre, estado: s, ic: s === 'ok' ? p.tipo : 'g-' + p.tipo }));
+    lbs.push({ lon: p.lon, lat: p.lat, text: p.nombre, color: s === 'ok' ? (EST_TYPES[p.tipo] || EST_TYPES.otro).c : '#6b7280' });
   }
-  map.getSource('est').setData(FC(out)); estInfo();
+  map.getSource('est').setData(FC(out)); ptLabels('est', lbs); estInfo();
 }
 async function estLoad() {
   if (est.unsub) { est.unsub(); est.unsub = null; }
   Object.assign(est, { oaci: /^[A-Z]{4}$/.test(cur.code) ? cur.code : null, editor: false, pts: new Map(), st: 'carga', t: null });
-  map.getSource('est').setData(FC([]));
+  map.getSource('est').setData(FC([])); ptLabels('est', []);
   const fs = estFS(), oaci = est.oaci;
   if (!fs || !oaci) return estInfo();
   const ck = `estacion:${oaci}`;
@@ -1144,7 +1187,7 @@ function estPopup(id) {
   const p = est.pts.get(id); if (!p) return;
   const s = estState(p), t = EST_TYPES[p.tipo] || EST_TYPES.otro;
   const ver = s === 'viejo' ? `<span class="estw">Sin verificar: última revisión ${estAgo(p.verificado)}</span>` : s === 'vencido' ? '<span class="esto">Vencido</span>' : `Verificado ${estAgo(p.verificado)}`;
-  showPopup([p.lon, p.lat], `<b>${esc(p.nombre)}</b><br>${esc(t.l)}${p.nota ? `<br>${esc(p.nota)}` : ''}<br>${ver}${p.vence ? `<br>Vence: ${p.vence.toLocaleDateString('es-CO')}` : ''}
+  showPopup([p.lon, p.lat], `${PT_RESTR.has(p.tipo) ? `<span class="ptban" style="background:${t.c}">Restricción</span><br>` : ''}<b>${esc(p.nombre)}</b><br>${esc(t.l)}${p.nota ? `<br>${esc(p.nota)}` : ''}<br>${ver}${p.vence ? `<br>Vence: ${p.vence.toLocaleDateString('es-CO')}` : ''}
     <br>Desde ARP: ${(distance(cur.lat, cur.lon, p.lat, p.lon) / 1000).toFixed(2)} km · ${bearing(cur.lat, cur.lon, p.lat, p.lon).toFixed(0)}°
     <br><span class="estm">Informado por el personal de la estación ${esc(est.oaci)}, sin validación oficial. Confirme en campo.</span>
     ${estCanEdit() ? '<div><button id="ev">Verificado hoy</button> <button class="sec" id="ee">Editar</button> <button class="sec" id="ed">Eliminar</button></div><div id="em" class="estw"></div>' : ''}`, el => {
@@ -1161,11 +1204,14 @@ function estForm(ll, p) {                                           // ll = {lat
   const lat = p ? p.lat : ll.lat, lon = p ? p.lon : ll.lng;
   showPopup([lon, lat], `<b>${p ? 'Editar punto' : 'Publicar en la estación'} ${esc(est.oaci)}</b><br><span class="estm">Lo verán todos los usuarios.</span>
     <select id="et">${Object.entries(EST_TYPES).map(([k, v]) => `<option value="${k}"${p && p.tipo === k ? ' selected' : ''}>${v.l}</option>`).join('')}</select>
-    <input id="en" type="text" maxlength="80" placeholder="Qué es (ej. Puente km 3 en mal estado)" value="${esc(p ? p.nombre : '')}">
-    <textarea id="eo" maxlength="300" rows="2" placeholder="Detalle (opcional)">${esc(p ? p.nota : '')}</textarea>
+    <input id="en" type="text" maxlength="80" placeholder="Qué es (ej. Puente angosto)" value="${esc(p ? p.nombre : '')}">
+    <textarea id="eo" maxlength="300" rows="2" placeholder="Restricción o aviso (ej. No apto para vehículos pesados)">${esc(p ? p.nota : '')}</textarea>
     <label class="estm">Vence (opcional) <input id="ev" type="date" value="${p && p.vence ? ymd(p.vence) : ''}"></label>
     <div id="em" class="estw"></div><button id="es">Publicar</button> <button class="sec" id="ec">Cancelar</button>`, el => {
     const msg = el.querySelector('#em'), btn = el.querySelector('#es');
+    const et = el.querySelector('#et'), evn = el.querySelector('#ev'); let auto = false;       // obra: se propone vencer a 30 días (se puede cambiar o borrar)
+    const sug = () => { if (p) return; if (et.value === 'cierre') { if (!evn.value) { evn.value = ymd(new Date(Date.now() + 30 * DAY_MS)); auto = true; } } else if (auto) { evn.value = ''; auto = false; } };
+    et.onchange = sug; evn.oninput = () => { auto = false; }; sug();
     el.querySelector('#ec').onclick = () => popup.remove();
     btn.onclick = async () => {
       const nombre = el.querySelector('#en').value.trim(), dv = el.querySelector('#ev').value;
@@ -1662,7 +1708,7 @@ const bindMapClick = () => map.on('click', async e => {
   }
   if (hit && hit.layer.id === 'mine') {
     const p = hit.properties, c = hit.geometry.coordinates;
-    return showPopup(c, `<b>${esc(p.nombre || PT_LABELS[p.tipo])}</b><br>${esc(PT_LABELS[p.tipo] || p.tipo)}<br><button class="sec" id="del">Eliminar</button>`, el => {
+    return showPopup(c, `${PT_RESTR.has(p.tipo) ? `<span class="ptban" style="background:${PT_TYPES[p.tipo]}">Restricción</span> ` : ''}<span class="ptban" style="background:#d1d5db">Solo en este equipo</span><br><b>${esc(p.nombre || PT_LABELS[p.tipo])}</b><br>${esc(PT_LABELS[p.tipo] || p.tipo)}<br><button class="sec" id="del">Eliminar</button>`, el => {
       el.querySelector('#del').onclick = () => { setPts(getPts().filter(f => f.properties.id !== p.id)); popup.remove(); };
     });
   }
@@ -1671,7 +1717,7 @@ const bindMapClick = () => map.on('click', async e => {
     Desde ARP: ${(distance(cur.lat, cur.lon, lat, lng) / 1000).toFixed(2)} km · rumbo ${bearing(cur.lat, cur.lon, lat, lng).toFixed(0)}°<br>
     ${gridLabelFor(lat, lng) ? `Cuadrícula: <b>${esc(gridLabelFor(lat, lng))}</b><br>` : ''}<span style="font:11px var(--mono)">${esc(fmtUTM(lat, lng))}</span><br>
     <span id="el">Elevación: …</span><hr>
-    <select id="tp">${Object.entries(PT_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+    <select id="tp">${PT_SELECT.map(k => `<option value="${k}">${PT_LABELS[k]}</option>`).join('')}</select>
     <input id="nm" type="text" placeholder="Nombre u observación"><button id="sv">Guardar punto</button>
     ${estCanEdit() ? '<hr><button id="pub">Publicar en la estación (todos lo ven)</button>' : ''}`, el => {
     const pub = el.querySelector('#pub'); if (pub) pub.onclick = () => estForm({ lat, lng });
@@ -1699,6 +1745,7 @@ function bindUI() {
   document.querySelectorAll('[data-l]').forEach(ck => ck.addEventListener('change', async () => {
     const k = ck.dataset.l;
     if (k === 'lugares') { document.querySelectorAll('.lbl').forEach(n => n.style.display = ck.checked ? '' : 'none'); return; }
+    if (k === 'est' || k === 'mine') ptLblVis();
     if (k === 'rings') ringMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none');
     if (k === 'grid') { gridMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none'); drawGridCells(); }
     if (k === 'corr') corrToggle(ck.checked);
@@ -1709,6 +1756,7 @@ function bindUI() {
   flyBind();
   map.on('moveend', drawGridCells);
   map.on('moveend', placeRingLabels);
+  map.on('zoom', ptZoom); ptZoom();
   $('base').onchange = () => { const v = $('base').value; setVisible(['base-sat'], v === 'sat'); setVisible(['base-osm'], v === 'osm'); };
   $('exag').oninput = () => { const v = +$('exag').value; $('exv').textContent = v; map.setTerrain({ source: 'dem', exaggeration: v }); };
   $('slop').oninput = () => { const v = +$('slop').value; $('exs').textContent = v; map.setPaintProperty('slope', 'raster-opacity', v / 100); };
