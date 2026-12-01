@@ -31,6 +31,7 @@ Orden: por impacto para el bombero. Esfuerzo: pequeño (≤ 1 h, CSS o un atribu
 ### Alto
 
 **D-01 · Blancos táctiles menores de 44 px en el celular**
+- **Estado: CORREGIDO** (2026-12-01, rama `movil-tactil`): en ≤ 700 px y en celular apaisado (con puntero táctil) botones, cabeceras plegables, listas, campos, deslizadores, enlaces de Google Earth, «Cambiar»/«Salir» y filas de capas miden ≥ 44 px (la fila entera es el `<label>`; la casilla visual pasa de 13 a 22 px). Medido a 390 × 844 y 844 × 390: de 39 controles menores de 44 px a 0 de 44. Escritorio idéntico. Costo: el panel crece (ver `docs/movil-tactil-capturas/`).
 - **Dónde:** `60-movil-oscuro-hoja-max.jpg`, `index.html:96-106` (`button{min-height:40px}`, `label.ck{margin:12px 0}`, `.ico{width:40px;height:40px}`).
 - **Qué ocurre (se comprobó, 390 px):** de 59 controles del panel, 54 miden menos de 44 px en algún eje. Casillas de capas: fila de 20 px y casilla de 13 × 13 px (son los controles que más se tocan en escena); botones principales 40 px; «Cambiar» (estación) 66 × 26; «Salir» 44 × 28; encabezados plegables 31–32 px; deslizadores 16 px; enlaces «Android»/«iPhone» 15 px; controles de zoom 29 × 40. En el acceso: «Volver» 48 × 40, casilla de aceptación 16 × 16.
 - **Por qué importa:** con guantes o con prisa, activar la capa equivocada (o no activar ninguna) es un error silencioso; la casilla de 13 px es casi intocable.
@@ -43,6 +44,7 @@ Orden: por impacto para el bombero. Esfuerzo: pequeño (≤ 1 h, CSS o un atribu
 - **Ajuste mínimo:** subir `z-index` del rótulo del ARP y de los pines sobre `.lbl`; mostrar los poblados solo desde el zoom en que caben (o los más grandes primero) y 12 px en móvil. **Esfuerzo: pequeño a mediano** (lo mediano es el filtro por zoom).
 
 **D-03 · Celular en horizontal: panel de escritorio que no se pliega**
+- **Estado: CORREGIDO** (2026-12-01, rama `movil-tactil`): con ancho ≥ 701 px y alto ≤ 500 px el panel sigue a la izquierda pero mide 280 px (antes 336; 34,6 % del ancho en vez de 41 %), tiene la misma asa (alterna solo plegado ↔ desplegado) y plegado queda en 280 × 136 px (11,6 % del área). «Cargar» y «Nuevo punto» lo pliegan solos, «Ubicar» lo abre y centra el punto fuera del panel, y los rótulos de anillo no caen bajo él.
 - **Dónde:** `70-movil-apaisado-hoja-min/mid/max.jpg`, `index.html:96` (`@media(max-width:700px)`).
 - **Qué ocurre (se comprobó, 844 × 390):** el ancho supera 700 px, así que se aplica el diseño de escritorio: panel de 336 × 366 px a la izquierda. `sheet('min'|'mid'|'max')` no cambia nada (panel idéntico: top 12, alto 366 en los tres estados) y no hay asa. El panel cubre el 40 % del ancho y el 94 % del alto; además deja ver los rótulos del mapa a través (95 % de opacidad). Al volver a vertical la hoja recupera la misma geometría (top 118, alto 726): lo del giro vertical → horizontal → vertical es correcto.
 - **Por qué importa:** un celular girado queda con medio mapa tapado y sin forma de despejarlo.
@@ -82,6 +84,7 @@ Orden: por impacto para el bombero. Esfuerzo: pequeño (≤ 1 h, CSS o un atribu
 - **Ajuste mínimo:** moverla arriba de «Ajustes avanzados» (solo reordenar HTML). **Esfuerzo: pequeño.**
 
 **D-07 · La hoja del celular deja ver el mapa y la atribución a través**
+- **Estado: CORREGIDO** (2026-12-01, rama `movil-tactil`): la hoja y el panel apaisado son opacos (`--panel-s`); la atribución y la escala quedan justo encima de la hoja (variable `--sh`, medida con `ResizeObserver`), y con la hoja al máximo quedan bajo ella para no chocar con los controles de zoom. «Listo.» ya no se monta sobre la atribución. Los rótulos de anillo dejan libre la franja de la atribución.
 - **Dónde:** `60-movil-oscuro-hoja-mid.jpg`, `60-movil-oscuro-hoja-min.jpg`, `61-movil-ubicar-resultado.jpg`, `index.html:97` y `:107` (panel a 95 % de opacidad; el asa es opaca).
 - **Qué ocurre (se comprobó):** el texto «Imagen: Esri, Maxar… | MapLibre» y el recuadro de escala se transparentan sobre las últimas líneas del resultado de «Ubicar» («Servicios más cercanos…»). En hoja mínima «Listo.» se monta sobre la atribución. El asa es un rectángulo más oscuro que el resto de la hoja.
 - **Por qué importa:** ensucia justo las líneas que quedan a la altura del pulgar.

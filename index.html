@@ -104,6 +104,28 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 .lbl{font-size:10px}.arptag{font-size:11px}
 .pinleg{margin-left:0}.ico{width:40px;height:40px}
 }
+/* Táctil (D-01): celular (≤ 700 px) y celular apaisado: zona táctil de al menos 44 × 44 px en los controles del panel.
+   Las filas de capas son <label>: toda la fila es clicable; la casilla visual solo crece a 22 px. */
+@media(max-width:700px),(min-width:701px) and (max-height:500px) and (pointer:coarse){
+#panel button,#panel summary,#panel select,#panel input[type=text],#panel input[type=number]{min-height:44px}
+#panel summary{padding:0}
+#panel label.ck{min-height:44px;margin:0}#panel label.ck input[type=checkbox]{width:22px;height:22px;flex:none}
+#panel input[type=range]{min-height:44px;margin:0}
+#panel .ico{width:44px;height:44px}
+#panel .admc button{min-width:44px}
+#panel .kmlapp a{display:inline-flex;align-items:center;min-height:44px;padding:0 8px}
+#panel .grab{height:44px}
+}
+/* Hoja y panel opacos (D-07): no dejan ver el mapa ni la atribución a través. */
+@media(max-width:700px),(min-width:701px) and (max-height:500px){#panel{background:var(--panel-s)}}
+/* Celular (≤ 700 px): la atribución y la escala del mapa quedan justo encima de la hoja (--sh la mide index.html), no debajo de ella. */
+@media(max-width:700px){#map .maplibregl-ctrl-bottom-left,#map .maplibregl-ctrl-bottom-right{bottom:var(--sh,0px)}}
+/* Celular apaisado (D-03): el mismo panel, más angosto, con la misma asa (min / mid) y sin el alto fijo del escritorio. */
+@media(min-width:701px) and (max-height:500px){
+#panel{width:280px;padding:0 12px 12px;max-height:calc(100% - 24px);max-height:calc(100dvh - 24px)}
+#panel.min{max-height:none}#panel.min>*:not(.grab):not(.srch):not(#status){display:none}
+#panel .grab{display:block}
+}
 .grab{display:none;position:sticky;top:0;z-index:2;width:100%;height:30px;margin:0 0 4px;padding:0;border:0;background:var(--panel-s);border-radius:14px 14px 0 0}
 .grab::before{content:'';display:block;width:44px;height:5px;border-radius:3px;background:var(--dim);margin:0 auto}
 /* ---------- Acceso (Firebase Auth) ---------- */
@@ -1026,8 +1048,9 @@ const fmtUTM = (lat, lon) => { const u = toUTM(lat, lon); return `UTM ${u.zone}$
 function placeRingLabels() {
   if (!map || !cur || !ringMarkers.length) return;
   const c = map.getContainer(), W = c.clientWidth, H = c.clientHeight;
+  const ac = isMobile() && !$('panel').classList.contains('max') && c.querySelector('.maplibregl-ctrl-attrib'), atr = ac ? ac.offsetHeight + 8 : 0;   // la atribución va sobre la hoja: los rótulos no caen sobre ella
   const sh = $('panel') && isMobile() ? $('panel').getBoundingClientRect().top - c.getBoundingClientRect().top : H;
-  const x0 = 36, x1 = W - 56, y0 = 90, y1 = Math.min(H, sh) - 28;
+  const x0 = isLand() ? Math.round($('panel').getBoundingClientRect().right - c.getBoundingClientRect().left) + 8 : 36, x1 = W - 56, y0 = 90, y1 = Math.min(H, sh) - 28 - atr;
   ringMarkers.forEach(m => {
     let best = null;
     for (let b = 0; b < 360; b += 10) {
@@ -1111,7 +1134,7 @@ async function loadAirport(force = false) {
   if (loading) return;
   loading = true;
   const btn = $('go'); btn.disabled = true; $('refresh').disabled = true;
-  if (isMobile()) sheet('min');
+  if (isCompact()) sheet('min');
   hideAlert();
   try {
     const a = await resolveAirport($('code').value);
@@ -1174,7 +1197,7 @@ function crearOn() {
   if (!estCanEdit()) return;
   creando = true;
   if (popup) { popup.remove(); popup = null; }
-  if (isMobile()) sheet('min');
+  if (isCompact()) sheet('min');
   $('map').classList.add('creando'); $('crear').hidden = false; estUI();
 }
 function crearOff() {
@@ -1190,7 +1213,7 @@ function locCreateBtn() {                                           // «Crear p
   b.onclick = () => {
     if (!loc || !estCanEdit()) return;
     const ll = { lat: loc.lat, lng: loc.lon };
-    crearOff(); if (isMobile()) sheet('min');
+    crearOff(); if (isCompact()) sheet('min');
     map.easeTo({ center: [ll.lng, ll.lat], padding: sheetPad(), duration: 500 });
     estForm(ll);
   };
@@ -1377,12 +1400,16 @@ function homeInit() {
 
 /* ---------- Panel en móvil: asa para plegar / desplegar ---------- */
 const isMobile = () => matchMedia('(max-width:700px)').matches;
+const isLand = () => matchMedia('(min-width:701px) and (max-height:500px)').matches;    // celular apaisado: panel angosto a la izquierda, plegable con la misma asa
+const isCompact = () => isMobile() || isLand();                                           // dónde aplica el plegado automático y el centrado con el panel
 function sheet(state) {                       // 'min' | 'mid' | 'max'
   const p = $('panel'); p.classList.toggle('min', state === 'min'); p.classList.toggle('max', state === 'max');
   setTimeout(() => map && map.resize(), 230);
 }
 const sheetState = () => $('panel').classList.contains('min') ? 'min' : $('panel').classList.contains('max') ? 'max' : 'mid';
-const sheetPad = () => isMobile() ? { bottom: Math.round($('panel').getBoundingClientRect().height) + 10, top: 10, left: 10, right: 10 } : { top: 10, bottom: 10, left: 350, right: 10 };
+const sheetPad = () => isMobile() ? { bottom: Math.round($('panel').getBoundingClientRect().height) + 10, top: 10, left: 10, right: 10 } : { top: 10, bottom: 10, left: isLand() ? Math.round($('panel').getBoundingClientRect().right) + 10 : 350, right: 10 };
+// La atribución y la escala suben sobre la hoja del celular (var --sh = alto de la hoja). Con la hoja al máximo quedan bajo ella: arriba solo caben los controles de zoom.
+if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--sh', isMobile() && !$('panel').classList.contains('max') ? Math.round($('panel').getBoundingClientRect().height) + 'px' : '0px')).observe($('panel'));
 
 /* ---------- Ubicar coordenada (baliza ELT / torre de control) ---------- */
 /*PURE-START*/
@@ -1544,13 +1571,13 @@ function locate() {
   });
   locMarker = new maplibregl.Marker({ element: mel, anchor: 'center' }).setLngLat([loc.lon, loc.lat]).addTo(map);
   renderLoc();
-  if (isMobile()) { if (sheetState() !== 'mid') sheet('mid'); $('locres').scrollIntoView({ block: 'nearest' }); }
+  if (isCompact()) { if (sheetState() !== 'mid') sheet('mid'); $('locres').scrollIntoView({ block: 'nearest' }); }
   setTimeout(() => {                          // tras plegar/desplegar, deja el punto visible fuera del panel
     if (cur && distance(cur.lat, cur.lon, loc.lat, loc.lon) > cur.R * 1000) {
       const b = new maplibregl.LngLatBounds([cur.lon, cur.lat], [cur.lon, cur.lat]).extend([loc.lon, loc.lat]);
-      map.fitBounds(b, { padding: isMobile() ? sheetPad() : 90, maxZoom: 14, duration: 900 });
+      map.fitBounds(b, { padding: isCompact() ? sheetPad() : 90, maxZoom: 14, duration: 900 });
     } else map.easeTo({ center: [loc.lon, loc.lat], zoom: Math.max(map.getZoom(), 13), padding: sheetPad(), duration: 900 });
-  }, isMobile() ? 240 : 0);
+  }, isCompact() ? 240 : 0);
 }
 function clearLoc() {
   if (locMarker) locMarker.remove();
@@ -1817,7 +1844,7 @@ const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings-h
 function bindUI() {
   $('alertx').onclick = hideAlert;
   $('newpt').onclick = crearOn; $('crearx').onclick = crearOff;
-  $('grab').onclick = () => sheet({ min: 'mid', mid: 'max', max: 'min' }[sheetState()]);
+  $('grab').onclick = () => sheet(isLand() ? (sheetState() === 'min' ? 'mid' : 'min') : { min: 'mid', mid: 'max', max: 'min' }[sheetState()]);   // apaisado: solo plegar / desplegar
   $('locgo').onclick = locate;
   $('loctxt').addEventListener('keydown', e => { if (e.key === 'Enter') locate(); });
   $('go').onclick = () => loadAirport(false);
