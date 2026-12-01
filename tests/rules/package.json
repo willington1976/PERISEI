@@ -1,0 +1,14 @@
+{
+  "name": "perisei-rules-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pruebas de firestore.rules con el emulador. Aislado del package.json de la raíz (Vercel).",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-perisei \"node --test --test-reporter=spec rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "^10.14.1",
+    "firebase-tools": "^15.37.0"
+  }
+}
