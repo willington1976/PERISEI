@@ -849,11 +849,19 @@ const aipMagVar = A => {                      // respaldo: variación (° al W p
 };
 // Variación para "Ubicar": la declinación oficial de AD 2.2 llevada al año actual con su cambio anual (sin cambio anual, tal cual).
 // Si el AIP no la trae, o el extractor la marcó como descartada, se usa la derivada de las pistas. Oeste positivo.
-const aipVar = (A, hoy = new Date().getFullYear()) => {
+// El año del reloj se limita a [publicación del AIP, publicación + 3]: con el reloj mal puesto no se extrapola sin límite (se avisa en el texto).
+const anioCiclo = s => { const m = /\((\d{4})-\d{2}-\d{2}\)/.exec(s || ''); return m ? +m[1] : null; };   // "A 73/26 (2026-10-01)" → 2026
+const aipVar = (A, hoy = new Date().getFullYear(), pub = null) => {
   const d = A.declinacion;
   if (d && d.grados != null && !d.descartada) {
-    const c = d.anio != null ? d.cambio_min : null, v = d.grados + (c != null ? (hoy - d.anio) * c / 60 : 0);
-    return { magvar: Math.round(v * 10) / 10, magsrc: `AIP${d.anio != null ? ` ${d.anio}` : ''}${c != null ? `, ${c < 0 ? '−' : '+'}${Math.abs(c)}′/año` : ''}` };
+    const c = d.anio != null ? d.cambio_min : null; let nota = '';
+    if (c != null) {
+      const desde = pub != null ? pub : d.anio, h = Number.isFinite(hoy) ? Math.min(Math.max(hoy, desde), desde + 3) : desde;
+      if (h !== hoy) nota = ' · fecha del equipo fuera de rango';
+      hoy = h;
+    }
+    const v = d.grados + (c != null ? (hoy - d.anio) * c / 60 : 0);
+    return { magvar: Math.round(v * 10) / 10, magsrc: `AIP${d.anio != null ? ` ${d.anio}` : ''}${c != null ? `, ${c < 0 ? '−' : '+'}${Math.abs(c)}′/año` : ''}${nota}` };
   }
   const v = aipMagVar(A);
   return { magvar: v, magsrc: v == null ? '' : 'estimada con los rumbos de pista' };
@@ -864,10 +872,14 @@ const aipNota = A => (A.runways || []).filter(r => r.desplazado && r.desplazado.
 async function resolveAirport(txt) {
   const t = txt.trim().toUpperCase();
   const coords = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(txt.trim());
+  if (coords && (Math.abs(+coords[1]) > 90 || Math.abs(+coords[2]) > 180)) {       // fuera de rango: error de entrada, no cambia nada (ver loadAirport)
+    const e = new Error(`Coordenada fuera de rango: la latitud va de −90° a 90° y la longitud de −180° a 180°${Math.abs(+coords[1]) <= 180 && Math.abs(+coords[2]) <= 90 ? ' (¿invirtió latitud y longitud?)' : ''}.`);
+    e.entrada = true; throw e;
+  }
   if (coords) return { key: `${(+coords[1]).toFixed(4)},${(+coords[2]).toFixed(4)}`, code: 'PUNTO', name: 'Punto personalizado', lat: +coords[1], lon: +coords[2], runways: [] };
   if (!/^[A-Z]{4}$/.test(t)) throw new Error('Escribe un código OACI de 4 letras o "lat, lon".');
   const aip = await loadAIP(), A = aip && aip.aerodromes && aip.aerodromes[t];
-  if (A && A.arp) return { key: t, code: t, name: A.name || t, lat: A.arp.lat, lon: A.arp.lon, runways: aipRunways(A), ...aipVar(A), aip: { ciclo: aip.ciclo, estado: A.estado, nota: aipNota(A) } };
+  if (A && A.arp) return { key: t, code: t, name: A.name || t, lat: A.arp.lat, lon: A.arp.lon, runways: aipRunways(A), ...aipVar(A, undefined, anioCiclo(aip.ciclo)), aip: { ciclo: aip.ciclo, estado: A.estado, nota: aipNota(A) } };
   if (AIRPORTS[t]) return { key: t, code: t, ...AIRPORTS[t] };
   let j;
   try { j = await overpass(`[out:json][timeout:30];nwr["icao"="${t}"];out center 1;`, { nonEmpty: true, label: `Búsqueda de ${t}` }); }
@@ -1109,7 +1121,7 @@ async function loadAirport(force = false) {
   } catch (e) {
     const m = e.message || String(e);
     showError(m);
-    if (cur) renderInfo(`<p class="note err">Sin datos OSM: ${esc(m)}</p>`);
+    if (cur && !(e && e.entrada)) renderInfo(`<p class="note err">Sin datos OSM: ${esc(m)}</p>`);   // un error de entrada no toca el aeródromo cargado
   }
   finally { loading = false; btn.disabled = false; $('refresh').disabled = false; }
 }
