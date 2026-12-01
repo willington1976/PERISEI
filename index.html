@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PERISEI">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
 <style>
 :root{--bg:#0e1013;--panel:rgba(18,20,24,.95);--panel-s:#121418;--field:#1b1f25;--btn:#232830;--btn-h:#2e343e;--line:rgba(255,255,255,.09);--line-2:rgba(255,255,255,.18);--tx:#eceff3;--mut:#9aa3af;--dim:#707a86;--acc:#ff6a00;--acc-ink:#15110d;--warn-tx:#e9c46a;--warn-bd:rgba(233,196,106,.45);--err:#ff8a80;--ok:#6ee7a0;--mono:ui-monospace,"SF Mono",Consolas,"Liberation Mono",monospace;--serif:Georgia,"Times New Roman",serif;color-scheme:dark}
 :root[data-theme=light]{--panel:rgba(251,250,247,.97);--panel-s:#fbfaf7;--field:#ffffff;--btn:#ebe8e1;--btn-h:#dedad1;--line:rgba(20,24,30,.12);--line-2:rgba(20,24,30,.28);--tx:#15191f;--mut:#4b5563;--dim:#6b7280;--acc:#c44e00;--acc-ink:#ffffff;--warn-tx:#7a4b00;--warn-bd:#d9a43f;--err:#b42318;--ok:#0b7a3e;color-scheme:light}
@@ -388,7 +388,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 
 <script src="firebase-config.js"></script>
 <script src="picker.js"></script>
-<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
 <script>
 'use strict';
 
@@ -580,7 +580,9 @@ async function overpass(query, { nonEmpty = false, label = 'OpenStreetMap' } = {
         if (intento) await new Promise(r => setTimeout(r, 1500));
         const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), lim);
         try {
-          const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(query), signal: ctl.signal });
+          const hd = { 'Content-Type': 'application/x-www-form-urlencoded' };
+          if (u === PROXY) { try { const t = window.PERISEI_FS && await window.PERISEI_FS.token(); if (t) hd.Authorization = 'Bearer ' + t; } catch { /* sin sesión: el proxy responderá 401 y se sigue con el siguiente servidor */ } }   // el proxy exige ID token (H-12)
+          const r = await fetch(u, { method: 'POST', headers: hd, body: 'data=' + encodeURIComponent(query), signal: ctl.signal });
           if (!r.ok) {
             let d = ''; try { const x = await r.json(); d = x.detail ? ` (${x.detail.join(', ')})` : ''; } catch { /* sin detalle */ }
             throw new Error(`respondió ${r.status}${d}`);
