@@ -1502,10 +1502,12 @@ function renderLoc() {
     const gl = gridLabelFor(lat, lon); if (gl) h += `<div class="mut">Cuadrícula: <b>${esc(gl)}</b></div>`;
     for (const rw of cur.runways || []) {
       const ids = String(rw.ref || '').split('/');
-      [[ids[0], rw.a], [ids[1], rw.b]].forEach(([id, p]) => {
+      const t = rw.thr || [rw.a, rw.b];                       // umbral real del AIP (a/b son el extremo físico si hay umbral desplazado)
+      [[ids[0], t[0]], [ids[1], t[1]]].forEach(([id, p]) => {
         if (!id || !p) return;
         const dd = distance(p[0], p[1], lat, lon);
-        h += `<div class="mut">Desde cabecera ${esc(id)}: ${(dd / 1852).toFixed(2)} NM · radial ${brgTxt(bearing(p[0], p[1], lat, lon), mv)}</div>`;
+        h += dd < 15 ? `<div class="mut">En la cabecera ${esc(id)}</div>`
+          : `<div class="mut">Desde cabecera ${esc(id)}: ${(dd / 1852).toFixed(2)} NM · radial ${brgTxt(bearing(p[0], p[1], lat, lon), mv)}</div>`;
       });
     }
     h += mv != null
@@ -1542,7 +1544,9 @@ function renderLoc() {
 
 /* ===== CORREDOR de aproximación y salida + exportación a Google Earth (módulo aislado) =====
    Se quita borrando este bloque, el botón #kmlgo y #corrinfo, , el checkbox data-l="corr", la fuente/capas 'corr',
-   LAYER_MAP.corr, las líneas marcadas "CORREDOR" y los campos ids/thr/thrElev de aipRunways. Nada más depende de él. */
+   LAYER_MAP.corr y las líneas marcadas "CORREDOR". OJO: "Ubicar" (renderLoc) usa thr de aipRunways para medir los radiales
+   desde el umbral real. Al quitar este módulo hay que conservar ids/thr/thrElev, o mover ese cálculo del umbral; si falta thr,
+   "Ubicar" mide sin avisar desde el extremo físico (400 m de diferencia donde hay umbral desplazado). */
 const corrDem = new Map();                    // tesela z12 → Promise<rejilla>; sin suavizar (solo elevación)
 async function elevAt(lat, lon) {
   const z = DEM_MAXZ, n = 2 ** z, lr = lat * RAD, B = DEM_B, S = 256 + 2 * B;
