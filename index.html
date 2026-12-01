@@ -479,6 +479,7 @@ async function loadTile(z, x, y) {
     } catch { return null; }
   })();
   tileCache.set(key, p);
+  p.then(r => { if (r === null && tileCache.get(key) === p) tileCache.delete(key); });   // un fallo no se guarda: el siguiente intento vuelve a pedirla
   if (tileCache.size > 240) tileCache.delete(tileCache.keys().next().value);
   return p;
 }
@@ -833,7 +834,7 @@ function addStack() {
 
 /* ---------- Carga de un aeródromo ---------- */
 let aipP = null;                              // data/aerodromes.json (generado por ingestion/aip-a-json.mjs desde el eAIP)
-const loadAIP = () => aipP || (aipP = fetch('data/aerodromes.json').then(r => r.ok ? r.json() : null).catch(() => null));
+const loadAIP = () => aipP || (aipP = fetch('data/aerodromes.json').then(r => r.ok ? r.json() : null).catch(() => null).then(j => { if (!j) aipP = null; return j; }));   // el éxito se guarda; un fallo no: la siguiente petición reintenta
 const aipRunways = A => (A.runways || []).filter(r => r.ends && r.ends.length === 2 && r.ends.every(e => e.lat != null))
   .map(r => ({ ref: r.ref, ids: [r.ends[0].id, r.ends[1].id],
     thr: [[r.ends[0].lat, r.ends[0].lon], [r.ends[1].lat, r.ends[1].lon]],      // umbrales reales (para la senda)
@@ -1092,7 +1093,8 @@ async function loadAirport(force = false) {
     map.jumpTo({ center: [cur.lon, cur.lat], zoom: Math.max(8, 12.2 - Math.log2(R / 5)), pitch: 55, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     ['vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero'].forEach(s => map.getSource(s).setData(FC([])));
     rebuildGeometry(); estLoad(); renderInfo(); if (loc) renderLoc();
-    sampleDEM(cur.lat, cur.lon).then(s => { if (s && cur) { cur.elev = s.elev; renderInfo(); } });
+    const mio = cur;                                                       // si el DEM llega cuando ya se cargó otro aeródromo, el resultado se descarta
+    sampleDEM(mio.lat, mio.lon).then(s => { if (s && cur === mio) { cur.elev = s.elev; renderInfo(); } });
     setStatus('Descargando datos de OpenStreetMap…');
     const rec = await getOSM('base', force);
     applyOSM(rec, 'base');
@@ -1592,7 +1594,7 @@ async function elevAt(lat, lon) {
   const tx = Math.floor(xf), ty = Math.floor(yf), key = `${tx}/${ty}`;
   if (!corrDem.has(key)) corrDem.set(key, demGrid(z, tx, ty));
   const elev = await corrDem.get(key);
-  if (!elev) return null;
+  if (!elev) { corrDem.delete(key); return null; }          // un fallo no se guarda: el siguiente intento vuelve a pedir la rejilla
   const gx = (xf - tx) * 256 + B - 0.5, gy = (yf - ty) * 256 + B - 0.5;
   const x0 = Math.min(Math.max(Math.floor(gx), 0), S - 2), y0 = Math.min(Math.max(Math.floor(gy), 0), S - 2), fx = gx - x0, fy = gy - y0;
   const v = (a, b) => elev[b * S + a];

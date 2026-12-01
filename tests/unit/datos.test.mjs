@@ -107,12 +107,12 @@ test('aipMagVar (derivada): coincide con var_mag redondeado en los 46', () => {
 });
 test('con el rumbo verdadero 090° y variación 10.2° W el magnético es 100.2°', () => { assert.ok(Math.abs(90 + aipVar(AER.SKYP, 2026).magvar - 100.2) < 1e-9); });
 
-/* ---------- hallazgos confirmados (hoy fallan; ver informe) ---------- */
+/* ---------- hallazgos confirmados (los de la lista de abajo con { todo } hoy fallan; ver informe) ---------- */
 test('H-05: un reloj del equipo mal puesto no debería mover la variación más de 2° (SKYP, años 1970, 2000 y 2040)', { todo: 'H-05: aipVar extrapola con el año del reloj sin límite' }, () => {
   const base = aipVar(AER.SKYP, 2026).magvar;
   for (const y of [1970, 2000, 2040]) assert.ok(Math.abs(aipVar(AER.SKYP, y).magvar - base) <= 2, `año ${y}: ${aipVar(AER.SKYP, y).magvar} vs ${base}`);
 });
-test('H-06: un fallo pasajero al leer data/aerodromes.json no debería quedar guardado para siempre', { todo: 'H-06: loadAIP cachea el null del primer fallo' }, async () => {
+test('H-06 (corregido): un fallo pasajero al leer data/aerodromes.json no queda guardado para siempre', async () => {
   let llamadas = 0;
   const R = cargarDatos({ fetch: async () => { llamadas++; if (llamadas === 1) throw new TypeError('Failed to fetch'); return { ok: true, json: async () => ({ aerodromes: { SKYP: { arp: { lat: 5.3, lon: -72.4 } } } }) }; } });
   assert.equal(await R.loadAIP(), null); const segundo = await R.loadAIP();
