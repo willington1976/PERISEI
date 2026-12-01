@@ -842,6 +842,12 @@ const aipRunways = A => (A.runways || []).filter(r => r.ends && r.ends.length ==
     // si hay umbral desplazado se dibuja la pista física (r.fisica), no solo entre umbrales
     a: r.fisica ? [r.fisica.a.lat, r.fisica.a.lon] : [r.ends[0].lat, r.ends[0].lon],
     b: r.fisica ? [r.fisica.b.lat, r.fisica.b.lon] : [r.ends[1].lat, r.ends[1].lon] }));
+// Orígenes de los ejes prolongados y de sus marcas de km: el UMBRAL del AIP (rw.thr), no el extremo físico (a/b) si hay umbral desplazado.
+// Sin rw.thr (pista de OSM) o sin desplazado, thr = a/b y el resultado es el de siempre. thr[0] va con a, thr[1] con b.
+const rwOrigins = rw => {
+  const brg = bearing(rw.a[0], rw.a[1], rw.b[0], rw.b[1]), t = rw.thr || [rw.a, rw.b];
+  return [{ from: t[1], dir: brg }, { from: t[0], dir: (brg + 180) % 360 }];
+};
 const aipMagVar = A => {                      // respaldo: variación (° al W positiva) = rumbo magnético del AIP − rumbo verdadero entre umbrales
   const d = [];
   for (const r of A.runways || []) for (const e of r.ends || []) if (e.brg_geo != null && e.brg_mag != null) d.push(((e.brg_mag - e.brg_geo + 540) % 360) - 180);
@@ -879,7 +885,7 @@ async function resolveAirport(txt) {
   if (coords) return { key: `${(+coords[1]).toFixed(4)},${(+coords[2]).toFixed(4)}`, code: 'PUNTO', name: 'Punto personalizado', lat: +coords[1], lon: +coords[2], runways: [] };
   if (!/^[A-Z]{4}$/.test(t)) throw new Error('Escribe un código OACI de 4 letras o "lat, lon".');
   const aip = await loadAIP(), A = aip && aip.aerodromes && aip.aerodromes[t];
-  if (A && A.arp) return { key: t, code: t, name: A.name || t, lat: A.arp.lat, lon: A.arp.lon, runways: aipRunways(A), ...aipVar(A, undefined, anioCiclo(aip.ciclo)), aip: { ciclo: aip.ciclo, estado: A.estado, nota: aipNota(A) } };
+  if (A && A.arp) return { key: t, code: t, name: A.name || t, lat: A.arp.lat, lon: A.arp.lon, runways: aipRunways(A), elevAip: A.elev_m != null ? A.elev_m : (A.elev_ft != null ? A.elev_ft * 0.3048 : null), ...aipVar(A, undefined, anioCiclo(aip.ciclo)), aip: { ciclo: aip.ciclo, estado: A.estado, nota: aipNota(A) } };
   if (AIRPORTS[t]) return { key: t, code: t, ...AIRPORTS[t] };
   let j;
   try { j = await overpass(`[out:json][timeout:30];nwr["icao"="${t}"];out center 1;`, { nonEmpty: true, label: `Búsqueda de ${t}` }); }
@@ -1038,8 +1044,7 @@ function rebuildGeometry() {
   placeRingLabels();
   const axes = [], ticks = [];
   for (const rw of cur.runways) {
-    const brg = bearing(rw.a[0], rw.a[1], rw.b[0], rw.b[1]);
-    for (const [from, dir] of [[rw.b, brg], [rw.a, (brg + 180) % 360]]) {
+    for (const { from, dir } of rwOrigins(rw)) {
       const coords = [[from[1], from[0]], dest(from[0], from[1], dir, R * 1000)];
       axes.push(feat({ type: 'LineString', coordinates: coords }, { ref: rw.ref }));
       for (let k = 1; k <= Math.floor(R); k++) ticks.push(feat({ type: 'Point', coordinates: dest(from[0], from[1], dir, k * 1000) }, { km: k }));
@@ -1085,9 +1090,11 @@ function renderInfo(extra = '') {
   $('info').className = 'dat';
   $('info').innerHTML = `<div class="dh"><b class="dc">${esc(cur.code)}</b><span>${esc(cur.name)}</span></div>
     <dl class="dl"><dt>ARP</dt><dd class="mono">${cur.lat.toFixed(5)}, ${cur.lon.toFixed(5)}</dd>
-    <dt>Elevación</dt><dd>${cur.elev != null ? `${cur.elev.toFixed(0)} m` : '…'}</dd>
+    <dt>Elevación del terreno (DEM)</dt><dd>${cur.elev != null ? `${cur.elev.toFixed(0)} m` : '…'}</dd>
+    ${cur.elevAip != null ? `<dt>Elevación del aeródromo (AIP)</dt><dd>${Math.round(cur.elevAip)} m</dd>` : ''}
     <dt>Radio</dt><dd>${cur.R} km</dd>
     <dt>Pista</dt><dd>${esc(cur.rwSource || '—')}</dd></dl>
+    ${(cur.runways || []).some(r => r.thr) ? '<p class="mut">Marcas de km de los ejes: desde el umbral (AIP).</p>' : ''}
     <p class="cnt">${c.vias ?? 0} vías · ${c.agua ?? 0} tramos de agua · ${c.pois ?? 0} servicios de emergencia${c.calles != null ? ` · ${c.calles} calles` : ''}</p>${extra}`;
 }
 
@@ -1580,7 +1587,7 @@ function renderLoc() {
     const list = Object.values(near).sort((a, b) => a.d - b.d).slice(0, 4);
     if (list.length) h += `<div style="margin-top:4px"><span class="mut">Servicios más cercanos (según OSM, puede estar incompleto):</span>${list.map(n => `<br>${esc(n.f.properties.name || POI_NAMES[n.f.properties.kind])} — ${(n.d / 1000).toFixed(1)} km`).join('')}</div>`;
   }
-  h += `<div id="locel" class="mut" style="margin-top:4px">Elevación: …</div>`;
+  h += `<div id="locel" class="mut" style="margin-top:4px">Elevación del terreno (DEM): …</div>`;
   h += `<div class="row"><button id="lc">Centrar</button><button id="lq">Quitar</button></div>`;
   h += `<div class="mut" style="font-size:11px">Es la coordenada tal como se escribió: confírmela con la torre o la baliza. Herramienta de planeación, no de navegación.</div>`;
   box.hidden = false; box.innerHTML = h;
@@ -1590,7 +1597,7 @@ function renderLoc() {
   sampleDEM(lat, lon).then(s => {
     if (loc !== mine) return;
     const n = $('locel');
-    if (n) n.textContent = s ? `Elevación del terreno: ${s.elev.toFixed(0)} m · pendiente local ${s.slope.toFixed(1)}°` : 'Elevación: sin datos';
+    if (n) n.textContent = s ? `Elevación del terreno (DEM): ${s.elev.toFixed(0)} m · pendiente local ${s.slope.toFixed(1)}°` : 'Elevación del terreno (DEM): sin datos';
   });
 }
 
@@ -1791,8 +1798,8 @@ const bindMapClick = () => map.on('click', async e => {
   showPopup(e.lngLat, `<b>Punto</b><br>${lat.toFixed(5)}, ${lng.toFixed(5)}<br>
     Desde ARP: ${(distance(cur.lat, cur.lon, lat, lng) / 1000).toFixed(2)} km · rumbo ${bearing(cur.lat, cur.lon, lat, lng).toFixed(0)}°<br>
     ${gridLabelFor(lat, lng) ? `Cuadrícula: <b>${esc(gridLabelFor(lat, lng))}</b><br>` : ''}<span style="font:11px var(--mono)">${esc(fmtUTM(lat, lng))}</span><br>
-    <span id="el">Elevación: …</span>`, el => {
-    sampleDEM(lat, lng).then(s => { const n = el.querySelector('#el'); if (n) n.textContent = s ? `Elevación: ${s.elev.toFixed(0)} m · pendiente local ${s.slope.toFixed(1)}°` : 'Elevación: sin datos'; });
+    <span id="el">Elevación del terreno (DEM): …</span>`, el => {
+    sampleDEM(lat, lng).then(s => { const n = el.querySelector('#el'); if (n) n.textContent = s ? `Elevación del terreno (DEM): ${s.elev.toFixed(0)} m · pendiente local ${s.slope.toFixed(1)}°` : 'Elevación del terreno (DEM): sin datos'; });
   });
 });
 

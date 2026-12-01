@@ -14,7 +14,7 @@ Convención de la columna *Comprobado*:
 | Severidad | Hallazgos |
 |---|---|
 | Alta | 0 |
-| Media | 7 (H-01 a H-07); **corregidos: H-02, H-04 (parcial), H-05, H-06 y H-07** |
+| Media | 7 (H-01 a H-07); **corregidos: H-01, H-02, H-03, H-04 (parcial), H-05, H-06 y H-07** |
 | Baja | 7 (H-08 a H-14) |
 
 No se encontró inyección de HTML/JS (datos de OSM, Firestore, administración y campo del usuario hacia `innerHTML`/popups): ver «Sin hallazgo».
@@ -25,6 +25,7 @@ Las funciones de coordenadas, cuadrícula, UTM, rumbos y variación magnética d
 ### Media
 
 **H-01 · «Elevación» del panel es la del modelo digital (DEM), no la del AIP, y difiere hasta 23 m** — `index.html:1075` (valor de `sampleDEM`, `:1095`)
+**Estado: CORREGIDO** (2026-12-01, rama `ejes-desde-umbral`): el panel rotula «Elevación del terreno (DEM)» y, debajo, «Elevación del aeródromo (AIP)» con `elev_m` (o `elev_ft`×0,3048) del JSON; sin dato del AIP no se muestra la fila. «Ubicar» y el popup del mapa también dicen «del terreno (DEM)». Pruebas: `ejes-umbral.test.mjs`.
 El panel muestra «Elevación 311 m» sin fuente para el ARP. La elevación del AIP está en `data/aerodromes.json` (`elev_m`) pero no se muestra. Con el DEM de 30 m
 (superficie, incluye copas y construcciones) contra el AIP, en los 46 ARP: mediana 3,9 m, p90 13,3 m, **máximo 23,1 m** (SKPS −23,1; SKCC −22,7; SKRG −21,8; SKTM −17,8);
 16 aeródromos difieren más de 5 m y 7 más de 10 m. El pie del panel avisa de la resolución del DEM, pero un bombero lee «Elevación» como la del aeródromo.
@@ -38,6 +39,7 @@ Con `renderLoc` ya se evita (`if (loc !== mine) return`, `:1577`); aquí falta l
 Comprobado: **Navegador**, con una demora simulada de 4 s en `sampleDEM` de SKMD: tras cargar SKBO, el panel de SKBO pasó de 222 m a **1111 m** (la de SKMD). No se reprodujo con red real.
 
 **H-03 · Los ejes prolongados y sus marcas de km parten del extremo físico de la pista, no del umbral** — `index.html:1029-1033`
+**Estado: CORREGIDO** (2026-12-01, rama `ejes-desde-umbral`): `rwOrigins(rw)` toma el umbral del AIP (`rw.thr`) como origen de ejes y marcas; sin `thr` (pista de OSM) o sin desplazado el resultado es idéntico. SKSA y SKUI: las marcas de la cabecera desplazada quedan 400 m más adentro (medido en Chrome). El panel dice «Marcas de km de los ejes: desde el umbral (AIP)». KML de CORREDOR y radiales de «Ubicar» sin tocar. Pruebas: `ejes-umbral.test.mjs`.
 `rebuildGeometry` usa `rw.a`/`rw.b` (extremo físico si hay umbral desplazado). En SKSA (cab. 16) y SKUI (cab. 31) la diferencia con el umbral es de 400 m; «Ubicar» y las
 sendas de Google Earth sí miden desde el umbral. Dos capas del mismo mapa usan orígenes distintos. Puede ser intencional (distancia desde el fin del pavimento), pero no está dicho en ningún sitio.
 Comprobado: **Prueba en repo** (`datos.test.mjs`: `a` y `thr` difieren 400 m en SKSA y SKUI) + **solo lectura** del dibujo.

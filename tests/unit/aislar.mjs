@@ -17,7 +17,7 @@ const aip = entre('let aipP = null;', 'async function getOSM(');
 export function cargarDatos({ fetch: f = globalThis.fetch, anio = null } = {}) {
   const Fecha = anio == null ? Date : class extends Date { constructor(...a) { if (a.length) super(...a); else super(Date.UTC(anio, 5, 15)); } };
   return new Function('fetch', 'AIRPORTS', 'overpass', 'OverpassEmpty', 'Date',
-    `${geo}\n${aip}\nreturn { RAD, ER, dest, bearing, distance, esc, loadAIP, aipRunways, aipMagVar, aipVar, aipNota, resolveAirport, anioCiclo: typeof anioCiclo === 'function' ? anioCiclo : undefined };`)(
+    `${geo}\n${aip}\nreturn { RAD, ER, dest, bearing, distance, esc, loadAIP, aipRunways, rwOrigins, aipMagVar, aipVar, aipNota, resolveAirport, anioCiclo: typeof anioCiclo === 'function' ? anioCiclo : undefined };`)(
     f, { SKYP: { name: 'El Alcaraván (Yopal)', lat: 5.319144, lon: -72.384228, runways: [] } },
     async () => { throw new Error('Overpass no disponible en la prueba'); }, class OverpassEmpty extends Error {}, Fecha);
 }
