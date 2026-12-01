@@ -14,7 +14,7 @@ Convención de la columna *Comprobado*:
 | Severidad | Hallazgos |
 |---|---|
 | Alta | 0 |
-| Media | 7 (H-01 a H-07); **corregidos: H-01, H-02, H-03, H-04 (parcial), H-05, H-06 y H-07** |
+| Media | 7 (H-01 a H-07); **corregidos: H-01 a H-07 (H-04 parcial); H-11 (SRI; CSP no puesta) y H-12 corregidos** |
 | Baja | 7 (H-08 a H-14) |
 
 No se encontró inyección de HTML/JS (datos de OSM, Firestore, administración y campo del usuario hacia `innerHTML`/popups): ver «Sin hallazgo».
@@ -68,10 +68,12 @@ Comprobado: **Prueba en repo** (`datos.test.mjs` H-06, `todo`).
 Comprobado: **Navegador** (los tres casos) y **Prueba en repo** (`datos.test.mjs` H-07, `todo`).
 
 **H-11 · Se carga MapLibre desde unpkg sin `integrity` ni política CSP** — `index.html:391`, `vercel.json`
+**Estado: CORREGIDO en lo del SRI; CSP NO puesta a propósito** (2026-12-01, rama `seguridad-externa`): `maplibre-gl.js` y `maplibre-gl.css` 5.24.1 llevan `integrity="sha384-…"` (hash calculado sobre los archivos exactos de unpkg: js 1 058 059 bytes, css 70 024) y `crossorigin="anonymous"`. El SDK de Firebase (gstatic, import dinámico en `auth.js`) sigue sin SRI: un `import()` no admite el atributo. Con `crossorigin` el SW pasa a guardar MapLibre en caché (antes la respuesta opaca no se guardaba, `res.ok` es falso). CSP no añadida: la app es un solo HTML con ~900 líneas de JS y CSS en línea, así que una CSP útil exigiría quitar `'unsafe-inline'` (nonces/hashes y un paso de build, o reescribir), y una CSP a medias podría romper login, mapa o DEM sin avisar. Recomendación: publicarla primero como `Content-Security-Policy-Report-Only` con `default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com; connect-src 'self' https://overpass.osm.lat https://overpass-api.de https://overpass.private.coffee https://s3.amazonaws.com https://unpkg.com https://*.googleapis.com https://*.firebaseio.com https://studio-4995135505-1bdf2.firebaseapp.com; worker-src blob:; child-src blob:; frame-src https://studio-4995135505-1bdf2.firebaseapp.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`, revisar los informes en un uso real y solo entonces pasarla a bloqueante (la lista de hosts sale de leer el código, no de una prueba en navegador).
 Un compromiso de unpkg o del paquete ejecutaría código en la sesión de un usuario @aerocivil.gov.co con acceso a Firebase. La versión está fijada (5.24.1) pero no hay `integrity=` ni cabecera `Content-Security-Policy`.
 (El SDK de Firebase se carga desde gstatic con versión fija, también sin SRI.) Comprobado: **Solo lectura** (no hay `integrity` ni CSP en el repo; no se revisaron las cabeceras en producción).
 
 **H-12 · `api/overpass.js` es un proxy abierto** — `api/overpass.js:13-16`
+**Estado: CORREGIDO** (2026-12-01, rama `seguridad-externa`): el proxy exige `Authorization: Bearer <ID token>` de Firebase, verificado con `firebase-admin` (misma variable `FIREBASE_SERVICE_ACCOUNT` que `api/correo.js`), con `email_verified` y correo `@aerocivil.gov.co` exacto; solo acepta `[out:json]` con `timeout` ≤ 180 y ≤ 8 000 caracteres (la app manda ≤ 520); el destino es la lista fija de tres espejos (el cuerpo no puede elegir otro). Códigos: 401 sin token o token inválido, 403 cuenta no autorizada, 413 consulta grande, 400 consulta no válida, 405, 500 si falta la variable (no queda abierto). Cliente: `index.html` añade el token solo al llamar al proxy; `auth.js` expone `PERISEI_FS.token()` (una línea). Sin sesión (Firebase sin configurar) el proxy responde 401 y la app sigue con los demás espejos. Límite que sigue: no hay límite de frecuencia por usuario (una cuenta verificada puede insistir). Pruebas: `proxy-overpass.test.mjs` (20).
 Cualquier POST anónimo con hasta 20 000 caracteres se reenvía a Overpass con el User-Agent de PERISEI: sin sesión, sin comprobar `Origin`, sin límite de frecuencia. Puede usarse para abusar de los espejos públicos a nombre del proyecto (y agotar la cuota de funciones).
 Comprobado: **Solo lectura** (fuera del alcance pedido; se leyó para entender el flujo del respaldo).
 

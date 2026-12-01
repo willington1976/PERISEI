@@ -72,7 +72,7 @@ async function boot() {
   async function enter(user) {
     window.PERISEI_HOME = await homeOf(user);
     stopPoll(); gate.hidden = true; gate.removeAttribute('data-wait');
-    window.PERISEI_FS = { F, db, uid: user.uid, email: String(user.email).toLowerCase() };   // ESTACION: puntos compartidos (index.html)
+    window.PERISEI_FS = { F, db, uid: user.uid, email: String(user.email).toLowerCase(), token: () => user.getIdToken() };   // ESTACION: puntos compartidos (index.html)
     const w = $('who'); if (w) { w.hidden = false; $('whoname').textContent = user.displayName ? `${user.displayName} · ${user.email}` : user.email; }
     if (!started) { started = true; start(); }
     profile(user);
