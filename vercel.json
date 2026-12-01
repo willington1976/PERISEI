@@ -2,5 +2,8 @@
   "functions": {
     "api/overpass.js": { "maxDuration": 60 },
     "api/correo.js": { "maxDuration": 15 }
-  }
+  },
+  "headers": [
+    { "source": "/manifest.webmanifest", "headers": [{ "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" }] }
+  ]
 }
