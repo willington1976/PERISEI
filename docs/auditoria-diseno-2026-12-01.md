@@ -94,18 +94,21 @@ Orden: por impacto para el bombero. Esfuerzo: pequeño (≤ 1 h, CSS o un atribu
 - **Ajuste mínimo:** panel móvil al 100 % de opacidad (`--panel-s`) y atribución compacta con `bottom` por encima de la hoja. **Esfuerzo: pequeño.**
 
 **D-08 · Formulario de punto y administración sin etiquetas**
+- **Estado: CORREGIDO** (2026-12-01, rama `accesibilidad`): `aria-label` en tipo («Tipo de punto»), nombre («Nombre del punto») y aviso («Restricción o aviso») del formulario, en el buscador de administración y en el campo OACI de cada fila, y «Hacer editor a <nombre>» en cada botón (empieza con el texto visible). Comprobado con el árbol de accesibilidad de Chrome. Además se nombró `select#base` («Mapa base»), que la prueba encontró sin nombre.
 - **Dónde:** `22-nuevo-punto-formulario.jpg`, `24-admin-editores-busqueda.png`, `index.html:1267-1290` (formulario), `:375` y `:1338` (administración).
 - **Qué ocurre (se comprobó):** `select#et` (tipo), `input#en` (nombre) y `textarea#eo` (aviso) no tienen etiqueta ni `aria-label` (solo marcador de posición, que desaparece al escribir); el campo de búsqueda `#admq` y los campos OACI de cada fila tampoco. Solo «Vence (opcional)» tiene etiqueta. Contraste OK pero texto auxiliar de 11 px.
 - **Por qué importa:** quien edita y escribe rápido pierde el contexto del campo; un lector de pantalla anuncia «cuadro de edición» sin nombre.
 - **Ajuste mínimo:** `aria-label` en esos campos y etiqueta visible corta sobre el tipo. **Esfuerzo: pequeño.**
 
 **D-09 · Controles y rótulos de MapLibre en inglés**
+- **Estado: CORREGIDO** (2026-12-01, rama `accesibilidad`): opción `locale` del mapa (`MAP_ES`): «Acercar», «Alejar», «Arrastre para girar el mapa; clic para volver al norte», «Mostrar u ocultar la atribución», «Cerrar», «Mapa», «Marcador en el mapa». Misma versión (5.24.1) y mismos hashes SRI.
 - **Dónde:** `50-foco-teclado-ejemplo.jpg`, medición de nombres accesibles.
 - **Qué ocurre (se comprobó):** «Zoom in», «Zoom out», «Drag to rotate map, click to reset», «Toggle attribution», «Close popup» y el nombre del lienzo «Map». El resto de la app está en español.
 - **Por qué importa:** inconsistencia de idioma para quien usa lector de pantalla (y en la ayuda emergente de los botones).
 - **Ajuste mínimo:** pasar `locale` en `new maplibregl.Map(...)` (`index.html:710`) con las cadenas en español. **Esfuerzo: pequeño.**
 
 **D-10 · El progreso y los resultados no se anuncian**
+- **Estado: CORREGIDO** (2026-12-01, rama `accesibilidad`): región `#sr` (`role="status"`, `aria-live="polite"`, `aria-atomic`, fuera de pantalla). Dice «Listo: SKMD. 8108 vías, 1295 tramos de agua, 238 servicios de emergencia.» al terminar la carga, el progreso intermedio solo tras 2,5 s sin cambios, y el resultado de «Ubicar» («Punto ubicado. 1.35 NM 2.49 km · rumbo 073° M (065° V) desde el ARP SKMD.») o su error de entrada. Los errores rojos siguen en `#alert` y NO pasan por `#sr` (sin duplicar).
 - **Dónde:** `index.html:703` (`#status`), `#info`, `#locres`.
 - **Qué ocurre (se comprobó en el DOM):** `#alert` sí tiene `role="alert"`; `#status` (progreso de carga, «Listo.»), `#info` y el resultado de «Ubicar» no tienen `aria-live` ni `role`. Los avisos de error del acceso sí (`role="alert"`).
 - **Por qué importa:** un lector de pantalla no avisa que terminó la carga ni qué distancia dio «Ubicar».
