@@ -698,7 +698,7 @@ function classify(osm) {
   const o = { vias: [], calles: [], aguaLin: [], aguaPol: [], pois: [], aero: [], lugares: [] };
   const centroid = cs => [cs.reduce((s, c) => s + c[0], 0) / cs.length, cs.reduce((s, c) => s + c[1], 0) / cs.length];
   for (const e of osm.elements || []) {
-    const t = e.tags || {}, props = { name: t.name || '', ref: t.ref || '', highway: t.highway || '', amenity: t.amenity || '', aeroway: t.aeroway || '', place: t.place || '' };
+    const t = e.tags || {}, props = { name: t.name || '', ref: t.ref || '', highway: t.highway || '', amenity: t.amenity || '', aeroway: t.aeroway || '', place: t.place || '', population: t.population || '' };
     const k = poiKind(t);
     if (k) {
       const ll = e.type === 'node' ? [e.lon, e.lat]
@@ -1062,6 +1062,75 @@ function toUTM(lat, lon) {
 }
 const fmtUTM = (lat, lon) => { const u = toUTM(lat, lon); return `UTM ${u.zone}${u.hem} E ${Math.round(u.e)} N ${Math.round(u.n)}`; };
 
+/* Nombres de poblados sin colisión (D-02). Los nombres son marcadores DOM: se muestra solo el más importante cuando dos se solapan, y ninguno sobre el rótulo del
+   aeródromo, los rótulos de anillo, los controles, el panel ni los pines (los pines siempre ganan y no se tocan). Se recalcula en moveend / resize / casilla, no por fotograma. */
+/*NAMES-START*/
+const NAME_DX = 8, NAME_PAD = 2;                                      // el marcador va anclado a la izquierda con 8 px de desplazamiento; 2 px de aire entre rótulos
+const PLACE_RANK = { city: 100, town: 80, village: 60, suburb: 50, quarter: 45, neighbourhood: 40, hamlet: 35, locality: 30, isolated_dwelling: 20 };
+const placeRank = tag => PLACE_RANK[tag] ?? 25;
+const NAME_COLLATOR = new Intl.Collator('es');                            // una sola instancia: localeCompare con idioma crea un colador en cada comparación (lento)
+const nameRect = (it, pad = 0) => ({ x0: it.x + NAME_DX - pad, y0: it.y - it.h / 2 - pad, x1: it.x + NAME_DX + it.w + pad, y1: it.y + it.h / 2 + pad });
+const rectsHit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+// items: [{ id, x, y, w, h, rank, pop, name }] (x, y = punto del lugar en pantalla); blockers: [{ x0, y0, x1, y1 }]; view: { x0, y0, x1, y1 }.
+// Los pines van entre los blockers (cajas estimadas). Devuelve los id visibles. Determinista: orden por importancia, población, nombre e id.
+function chooseNames(items, blockers, view) {
+  const orden = [...items].sort((a, b) => (b.rank - a.rank) || (b.pop - a.pop) || NAME_COLLATOR.compare(String(a.name), String(b.name)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const shown = [], ids = new Set();
+  for (const it of orden) {
+    if (!(it.w > 0 && it.h > 0)) continue;
+    const r = nameRect(it, NAME_PAD);
+    if (r.x0 < view.x0 || r.y0 < view.y0 || r.x1 > view.x1 || r.y1 > view.y1) continue;           // fuera de la pantalla (o cortado por el borde)
+    if (blockers.some(b => rectsHit(r, b))) continue;
+    if (shown.some(b => rectsHit(r, b))) continue;
+    shown.push(r); ids.add(it.id);
+  }
+  return ids;
+}
+/*NAMES-END*/
+// map.project con relieve cuesta ~0,3 ms por punto (calcula las teselas que cubren la vista para hallar la elevación): con 240 pines serían ~70 ms por cálculo.
+// Ese cálculo no depende del punto: se averigua una vez qué zoom de DEM usa (comparando 5 pines con la respuesta exacta) y luego cada pin cuesta ~4 µs.
+// Mismo resultado que map.project (diferencia máxima 0 px medida en SKMD a cinco zooms); si algo falla, se usa map.project. (MapLibre 5.24.1 fija la versión: SRI.)
+function pinProjector(muestra) {
+  const exacto = (lon, lat) => map.project([lon, lat]);
+  try {
+    const tr = map.transform, terr = map.terrain; if (!terr) return exacto;
+    const refs = muestra.slice(0, 5).map(c => maplibregl.LngLat.convert(c)); if (!refs.length) return exacto;
+    const real = refs.map(l => terr.getElevationForLngLat(l, tr));
+    let mejor = null;
+    for (let z = terr.tileManager.maxzoom; z >= terr.tileManager.minzoom; z--) { let sc = 0; refs.forEach((l, i) => { sc += Math.abs(terr.getElevationForLngLatZoom(l, z) - real[i]); }); if (mejor === null || sc < mejor.sc - 1e-9) mejor = { z, sc }; }
+    return (lon, lat) => { try { const ll = maplibregl.LngLat.convert([lon, lat]), e = terr.getElevationForLngLatZoom(ll, mejor.z); return tr.locationToScreenPoint(ll, { getElevationForLngLat: () => e }); } catch { return exacto(lon, lat); } };
+  } catch { return exacto; }
+}
+function placeNames() {
+  if (!map || !placeMarkers.length) return;
+  const ck = document.querySelector('[data-l=lugares]'); if (!ck || !ck.checked) return;         // casilla apagada: todos con display none, nada que calcular
+  const c = map.getContainer(), cr = c.getBoundingClientRect(), W = c.clientWidth, H = c.clientHeight;
+  const rel = r => ({ x0: r.left - cr.left, y0: r.top - cr.top, x1: r.right - cr.left, y1: r.bottom - cr.top });
+  const blockers = [];
+  const add = el => { if (el && el.getBoundingClientRect) { const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) blockers.push(rel(r)); } };
+  if (arpMarker) { add(arpMarker.getElement()); add(arpMarker.getElement().querySelector('.arptag')); }
+  ringMarkers.forEach(m => add(m.getElement()));
+  add($('panel')); c.querySelectorAll('.maplibregl-ctrl-top-right, .maplibregl-ctrl-top-left, .maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left').forEach(add);
+  // nombres: posición y tamaño reales del marcador (lectura del DOM: sin proyectar); todas las lecturas antes de escribir estilos
+  const items = [];
+  placeMarkers.forEach((m, i) => {
+    const el = m.getElement(), nm = el._nm; if (!nm) return;
+    const r = el.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return;
+    if (r.right < cr.left - 50 || r.left > cr.right + 50 || r.bottom < cr.top - 50 || r.top > cr.bottom + 50) return;       // lejos de la pantalla
+    items.push({ id: i, x: r.left - cr.left - NAME_DX, y: (r.top + r.bottom) / 2 - cr.top, w: r.width, h: r.height, rank: nm.rank, pop: nm.pop, name: nm.name });
+  });
+  // pines (siempre ganan): cajas estimadas desde sus coordenadas; imagen de 56 × 72 px a pixelRatio 2 = 28 × 36 px, anclada abajo, tamaño por zoom (0,5 en z10 → 1 en z16).
+  const z = map.getZoom(), sz = z <= 10 ? 0.5 : z <= 13 ? 0.5 + (z - 10) / 3 * 0.25 : z <= 16 ? 0.75 + (z - 13) / 3 * 0.25 : 1, pw = 14 * sz + 2, ph = 36 * sz + 2;
+  const encendida = id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none';
+  const salud = encendida('pois'), resto = encendida('pois-x') && z >= 12.5, pts = [];
+  ((cur && cur.pois) || []).forEach(f => { const k = f.properties.kind, esSalud = k === 'hospital' || k === 'clinica'; if (esSalud ? salud : resto) pts.push(f.geometry.coordinates); });
+  if (encendida('est')) for (const p of est.pts.values()) pts.push([p.lon, p.lat]);
+  const proy = pinProjector(pts);
+  for (const [lon, lat] of pts) { const p = proy(lon, lat); if (p.x > -pw && p.x < W + pw && p.y > 0 && p.y < H + ph) blockers.push({ x0: p.x - pw, y0: p.y - ph, x1: p.x + pw, y1: p.y + 2 }); }
+  const ver = chooseNames(items, blockers, { x0: 0, y0: 0, x1: W, y1: H });
+  placeMarkers.forEach((m, i) => { const el = m.getElement(); el.style.visibility = ver.has(i) ? '' : 'hidden'; });
+}
+
 /* Rótulos de distancia: en cada anillo, el punto visible más bajo en pantalla (zona del frente, fuera de la hoja inferior y de los controles). Si ninguno es visible, queda al norte. */
 function placeRingLabels() {
   if (!map || !cur || !ringMarkers.length) return;
@@ -1116,6 +1185,7 @@ function applyOSM(rec, which) {
     placeMarkers.forEach(m => m.remove()); placeMarkers = [];
     o.lugares.filter(f => f.properties.name).forEach(f => {
       const el = Object.assign(document.createElement('div'), { className: 'lbl', textContent: f.properties.name });
+      el._nm = { name: f.properties.name, rank: placeRank(f.properties.place), pop: parseInt(String(f.properties.population).replace(/\D/g, ''), 10) || 0, w: 0 };   // importancia (D-02)
       el.dataset.kind = 'lugares'; el.style.display = document.querySelector('[data-l=lugares]').checked ? '' : 'none';
       placeMarkers.push(new maplibregl.Marker({ element: el, anchor: 'left', offset: [8, 0] }).setLngLat(f.geometry.coordinates).addTo(map));
     });
@@ -1128,6 +1198,7 @@ function applyOSM(rec, which) {
       if (osmRw.length) cur.runways = osmRw;
     }
     rebuildGeometry(); if (loc) renderLoc();
+    placeNames();
     cur.counts = { vias: o.vias.length, agua: o.aguaLin.length + o.aguaPol.length, pois: o.pois.length, lugares: o.lugares.length };
   } else {
     map.getSource('calles').setData(FC(o.calles)); cur.counts.calles = o.calles.length;
@@ -1873,7 +1944,7 @@ function bindUI() {
   $('refresh').onclick = () => cur && loadAirport(true);
   document.querySelectorAll('[data-l]').forEach(ck => ck.addEventListener('change', async () => {
     const k = ck.dataset.l;
-    if (k === 'lugares') { document.querySelectorAll('.lbl').forEach(n => n.style.display = ck.checked ? '' : 'none'); return; }
+    if (k === 'lugares') { document.querySelectorAll('.lbl').forEach(n => n.style.display = ck.checked ? '' : 'none'); placeNames(); return; }
     if (k === 'rings') ringMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none');
     if (k === 'grid') { gridMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none'); drawGridCells(); }
     if (k === 'corr') corrToggle(ck.checked);
@@ -1884,6 +1955,9 @@ function bindUI() {
   flyBind();
   map.on('moveend', drawGridCells);
   map.on('moveend', placeRingLabels);
+  map.on('moveend', placeNames);
+  map.on('idle', placeNames);                                                                  // al terminar de cargar teselas y relieve: los pines se mueven al llegar el DEM
+  map.on('resize', placeNames);
 
   $('base').onchange = () => { const v = $('base').value; setVisible(['base-sat'], v === 'sat'); setVisible(['base-osm'], v === 'osm'); };
   $('exag').oninput = () => { const v = +$('exag').value; $('exv').textContent = v; map.setTerrain({ source: 'dem', exaggeration: v }); };
@@ -1895,7 +1969,7 @@ function bindUI() {
   $('vnorth').onclick = () => map.easeTo({ bearing: 0, duration: 400 });
   $('legend').innerHTML = `<div class="ramp">${SLOPE_CLASSES.map(c => `<i style="background:rgb(${c.rgb})" title="${c.label}"></i>`).join('')}</div><div class="rampl">${SLOPE_CLASSES.slice(0, -1).map((c, i) => `<span style="left:${((i + 1) / SLOPE_CLASSES.length * 100).toFixed(2)}%">${c.max}°</span>`).join('')}</div><div class="rampe"><span>Casi plano</span><span>Más de 15°</span></div>`;
   $('pinleg').innerHTML = Object.values(PINS).map(d => `<span><img alt="" src="${pinCanvas(d).toDataURL()}">${d.short}</span>`).join('');
-  $('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = t; try { localStorage.setItem('perisei:tema', t); } catch { /* sin almacenamiento */ } };
+  $('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = t; try { localStorage.setItem('perisei:tema', t); } catch { /* sin almacenamiento */ } placeNames(); };
   $('offline').onclick = saveOffline;
 }
 
