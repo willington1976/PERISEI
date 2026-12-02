@@ -53,6 +53,7 @@ Orden: por impacto para el bombero. Esfuerzo: pequeño (≤ 1 h, CSS o un atribu
 ### Medio
 
 **D-04 · Contraste por debajo de AA en texto secundario**
+- **Estado: CORREGIDO** (2026-12-01, rama `legibilidad`): variables nuevas solo para texto, `--dim-t` (oscuro `#8a94a1`, claro `#5f6673`) en «Casi plano»/«Más de 15°» y `--ph` (oscuro `#9aa3af`) en los marcadores de posición del panel; en claro el subtítulo del botón de Google Earth sin opacidad (4,73:1) y los enlaces Android/iPhone `#b84700` (4,8:1, solo esos enlaces: `--acc` no se tocó); `.estm` `#595959`. Medido en Chrome (1280 y 390 px, oscuro y claro): todos ≥ 4,5:1 (antes 3,59 a 4,53). Ningún otro color cambió (`--dim` sigue en el asa de la hoja).
 - **Dónde:** `12-leyenda-pendiente.png`, `30-escritorio-claro-skyp.jpg`; medición en `index.html:20` (`--dim`), `:45`, y el botón `.kml small` (opacidad .85).
 - **Qué ocurre (se comprobó):**
 
@@ -79,6 +80,7 @@ Orden: por impacto para el bombero. Esfuerzo: pequeño (≤ 1 h, CSS o un atribu
 - **Ajuste mínimo:** columnas `auto 1fr` o etiquetas cortas («Elev. aeródromo (AIP)», «Elev. terreno (DEM)») y la del AIP primero. **Esfuerzo: pequeño.**
 
 **D-06 · La leyenda de pendiente queda escondida bajo «Ajustes avanzados» y lejos del mapa**
+- **Estado: CORREGIDO** (2026-12-01, rama `legibilidad`): la leyenda (con su nota) pasó de «Relieve» a «Capas», justo bajo «Pendiente por colores», con el mismo aspecto; «Ajustes avanzados» solo conserva exageración, opacidad y suavizado y sigue cerrado. Aviso: «Capas» queda 107 px más arriba, pero la leyenda en sí queda más abajo en la lista (de 740 a 861 px en escritorio; de 798 a 975 px en celular); el largo total del panel no cambia (celular +8 px).
 - **Dónde:** `10-escritorio-oscuro-skyp.jpg`, `index.html:322-336` (la leyenda, línea 336, va después del plegable «Ajustes avanzados», línea 328).
 - **Qué ocurre (se comprobó):** en escritorio aparece en el último tercio del panel; en el celular, en hoja media/máxima, hay que bajar para verla. Los colores del mapa no se pueden interpretar sin ella. Ya tiene marcas 1/3/5/10/15° (bien).
 - **Por qué importa:** es la clave para leer el relieve, y al sol/con prisa nadie la busca.

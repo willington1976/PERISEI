@@ -59,11 +59,11 @@ test('D-03: la asa en apaisado solo alterna plegado / desplegado (min ↔ mid)',
 });
 
 test('escritorio sin cambios: el CSS fuera de las consultas nuevas es idéntico al de main (hash)', () => {
-  // Hash del <style> de main (7e863b9) con un único cambio de escritorio: D-05 (.dl: columna de rótulos 72 → 100 px). Si se cambia a propósito el CSS de escritorio, actualice el hash.
+  // Hash del <style> con los cambios de escritorio acordados: D-05 (.dl: columna de rótulos 72 → 100 px) y D-04 (variables --dim-t / --ph y sus reglas de texto). Si se cambia a propósito el CSS de escritorio, actualice el hash.
   const i = css.indexOf('/* Táctil (D-01)'), j = css.indexOf('.grab{display:none;position:sticky');   // las cuatro consultas nuevas son un bloque contiguo
   assert.ok(i > 0 && j > i);
   const resto = css.slice(0, i) + css.slice(j);
-  assert.equal(createHash('sha1').update(resto).digest('hex'), '9b337a8ebc4a075e72fefdbe4bfb07c7fa50702c');
+  assert.equal(createHash('sha1').update(resto).digest('hex'), '8e502ede73ebd2deae09369f0c317a9d9cfede50');
 });
 
 /* ---------- lógica de la hoja (isMobile / isLand / isCompact / sheetPad) con matchMedia simulado ---------- */
