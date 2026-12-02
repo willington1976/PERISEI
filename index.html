@@ -65,6 +65,7 @@ input[type=range]{width:100%}
 .loc::before{left:50%;top:-10px;bottom:-10px;width:3px;margin-left:-1.5px}.loc::after{top:50%;left:-10px;right:-10px;height:3px;margin-top:-1.5px}
 #locres{font-size:12px;line-height:1.5}#locres code{display:block;font:12px/1.6 var(--mono);color:var(--tx);white-space:pre-wrap;margin:8px 0}
 #locres .lnote{margin:8px 0 0;padding:0 0 0 8px;border-left:2px solid var(--warn-bd);color:var(--warn-tx)}#locres .lerr{color:var(--err)}#locres .row button{padding:6px 10px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 .warn{margin-top:16px;font-size:11.5px;color:var(--mut);border-left:2px solid var(--warn-bd);padding:0 0 0 10px}
 .hovtip{pointer-events:none}.hovtip .maplibregl-popup-content{padding:3px 8px;font:600 12px system-ui,sans-serif;color:#111;white-space:nowrap}
 .pp{font-size:12.5px;line-height:1.5;min-width:210px;color:#111}
@@ -311,6 +312,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 </div>
 
 <div id="map"></div>
+<div id="sr" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="alert" role="alert" hidden><span id="alertmsg"></span><button id="alertx" aria-label="Cerrar aviso">×</button></div>
 <div id="crear" role="status" hidden><span>Toca el mapa donde va el punto</span><button id="crearx" type="button">Cancelar</button></div>
 
@@ -361,7 +363,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
   <details open>
     <summary>Capas</summary>
     <div class="row"><span class="mut">Base:</span>
-      <select id="base" class="grow"><option value="sat">Satélite (Esri)</option><option value="osm">Mapa OSM</option><option value="none">Sin base</option></select></div>
+      <select id="base" class="grow" aria-label="Mapa base"><option value="sat">Satélite (Esri)</option><option value="osm">Mapa OSM</option><option value="none">Sin base</option></select></div>
     <label class="ck"><input type="checkbox" data-l="slope" checked> Pendiente por colores</label>
     <div class="legend" id="legend"></div>
     <div class="mut" style="font-size:11.5px;margin:4px 0 8px">Pendiente sobre un DEM de 30 m suavizado: no detecta taludes, zanjas ni muros pequeños.</div>
@@ -395,7 +397,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
   <details id="adm" hidden>
     <summary>Administrar editores</summary>
     <div class="mut">Quién puede publicar puntos en cada estación. Solo lo ves tú.</div>
-    <input id="admq" type="text" placeholder="Buscar nombre, correo o estación" autocomplete="off">
+    <input id="admq" type="text" aria-label="Buscar usuario por nombre, correo o estación" placeholder="Buscar nombre, correo o estación" autocomplete="off">
     <div id="admlist" class="mut">Abre y busca un usuario.</div>
   </details>
 
@@ -721,9 +723,23 @@ function classify(osm) {
 }
 
 /* ---------- Estado y mapa ---------- */
+// Textos de la interfaz de MapLibre (zoom, brújula, atribución, cerrar popup, marcador, lienzo) en español.
+const MAP_ES = {
+  'AttributionControl.ToggleAttribution': 'Mostrar u ocultar la atribución', 'AttributionControl.MapFeedback': 'Comentarios sobre el mapa',
+  'LogoControl.Title': 'Logotipo de MapLibre', 'Map.Title': 'Mapa', 'Marker.Title': 'Marcador en el mapa',
+  'NavigationControl.ResetBearing': 'Arrastre para girar el mapa; clic para volver al norte', 'NavigationControl.ZoomIn': 'Acercar', 'NavigationControl.ZoomOut': 'Alejar',
+  'Popup.Close': 'Cerrar'
+};
 let cur = null, map, ringMarkers = [], placeMarkers = [], arpMarker = null, popup = null;
 const $ = id => document.getElementById(id);
-const setStatus = (m, k = '') => { const s = $('status'); s.textContent = m; s.className = k; };
+// Región en vivo (#sr, solo para lectores de pantalla): hitos de la carga y resultado de «Ubicar». Los errores NO pasan por aquí: ya los anuncia #alert (role=alert).
+// El progreso intermedio se reúne (espera 2,5 s sin cambios) para no leer cada intento de espejo; «Listo» y el resultado de «Ubicar» se dicen de inmediato.
+let srT = null;
+const srSay = (m, ya) => { clearTimeout(srT); const r = $('sr'); if (!r) return; r.textContent = ''; const poner = () => { r.textContent = m; }; if (ya) poner(); else srT = setTimeout(poner, 2500); };
+const setStatus = (m, k = '') => {
+  const s = $('status'); s.textContent = m; s.className = k;
+  if (k !== 'err') { if (m === 'Listo.' && cur && cur.counts) srSay(`Listo: ${cur.code}. ${cur.counts.vias} vías, ${cur.counts.agua} tramos de agua, ${cur.counts.pois} servicios de emergencia.`, true); else srSay(m); }
+};
 const showAlert = m => { $('alertmsg').textContent = m; $('alert').hidden = false; };
 const hideAlert = () => { $('alert').hidden = true; };
 const showError = m => { setStatus(m, 'err'); showAlert(m); };
@@ -732,6 +748,7 @@ const isOnline = () => navigator.onLine !== false;
 function initMap(center) {
   map = new maplibregl.Map({
     container: 'map', center, zoom: 11, pitch: 55, maxPitch: 80, bearing: 0,
+    locale: MAP_ES,
     style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#0f1620' } }] }
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
@@ -1288,9 +1305,9 @@ function estPopup(id) {
 function estForm(ll, p) {                                           // ll = {lat, lng} para uno nuevo; p = punto existente para editar
   const lat = p ? p.lat : ll.lat, lon = p ? p.lon : ll.lng, oaci = est.oaci;   // se publica en la estación que dice el título
   showPopup([lon, lat], `<b>${p ? 'Editar punto' : 'Nuevo punto en la estación'} ${esc(oaci)}</b><br><span class="estm">Lo verán todos los usuarios.</span>
-    <select id="et">${Object.entries(EST_TYPES).map(([k, v]) => `<option value="${k}"${p && p.tipo === k ? ' selected' : ''}>${v.l}</option>`).join('')}</select>
-    <input id="en" type="text" maxlength="80" placeholder="Qué es (ej. Puente angosto)" value="${esc(p ? p.nombre : '')}">
-    <textarea id="eo" maxlength="300" rows="2" placeholder="Restricción o aviso (ej. No apto para vehículos pesados)">${esc(p ? p.nota : '')}</textarea>
+    <select id="et" aria-label="Tipo de punto">${Object.entries(EST_TYPES).map(([k, v]) => `<option value="${k}"${p && p.tipo === k ? ' selected' : ''}>${v.l}</option>`).join('')}</select>
+    <input id="en" type="text" maxlength="80" aria-label="Nombre del punto" placeholder="Qué es (ej. Puente angosto)" value="${esc(p ? p.nombre : '')}">
+    <textarea id="eo" maxlength="300" rows="2" aria-label="Restricción o aviso" placeholder="Restricción o aviso (ej. No apto para vehículos pesados)">${esc(p ? p.nota : '')}</textarea>
     <label class="estm">Vence (opcional) <input id="ev" type="date" value="${p && p.vence ? ymd(p.vence) : ''}"></label>
     <div id="em" class="estw"></div><button id="es">${p ? 'Publicar' : 'Publicar en la estación'}</button> <button class="sec" id="ec">Cancelar</button>`, el => {
     const msg = el.querySelector('#em'), btn = el.querySelector('#es');
@@ -1359,7 +1376,7 @@ function admRender() {
     const mine = [...adm.ed].filter(([, l]) => l.includes(u.email)).map(([k]) => k);
     return `<div class="admu" data-e="${esc(u.email)}"><b>${esc(u.nombre || u.email)}</b><span class="mut">${esc(u.email)}${u.estacion ? ' · declaró ' + esc(u.estacion) : ''}</span>
       <div>${mine.map(k => `<span class="admc">Editor ${esc(k)}<button type="button" data-rm="${esc(k)}" title="Quitar" aria-label="Quitar editor de ${esc(k)}">✕</button></span>`).join('')}</div>
-      <div class="row"><input class="admo" maxlength="4" placeholder="OACI" value="${esc(/^[A-Z]{4}$/.test(u.estacion) ? u.estacion : '')}"><button type="button" data-add="1">Hacer editor</button></div></div>`;
+      <div class="row"><input class="admo" maxlength="4" aria-label="Código OACI de la estación donde será editor" placeholder="OACI" value="${esc(/^[A-Z]{4}$/.test(u.estacion) ? u.estacion : '')}"><button type="button" data-add="1" aria-label="Hacer editor a ${esc(u.nombre || u.email)}">Hacer editor</button></div></div>`;
   }).join('') + (rows.length > 8 ? `<div class="mut">Hay ${rows.length - 8} más: afina la búsqueda.</div>` : '') || 'Sin resultados.';
 }
 async function admSet(email, oaci, add) {
@@ -1561,6 +1578,7 @@ function locate() {
     loc = { lat: r.lat, lon: r.lon, notes: r.notes, fmt: r.fmt, raw: txt };
   } catch (e) {
     const box = $('locres'); box.hidden = false; box.innerHTML = `<span class="lerr">${esc(e.message)}</span>`;
+    srSay(e.message, true);
     return;
   }
   if (locMarker) locMarker.remove();
@@ -1572,6 +1590,7 @@ function locate() {
   });
   locMarker = new maplibregl.Marker({ element: mel, anchor: 'center' }).setLngLat([loc.lon, loc.lat]).addTo(map);
   renderLoc();
+  { const rs = $('locres').querySelector('.res'); srSay('Punto ubicado. ' + (rs && cur ? `${[...rs.children].map(c => c.textContent.trim()).join(' ')} desde el ARP ${cur.code}.` : fmtDec(loc.lat, loc.lon)), true); }
   if (isCompact()) { if (sheetState() !== 'mid') sheet('mid'); $('locres').scrollIntoView({ block: 'nearest' }); }
   setTimeout(() => {                          // tras plegar/desplegar, deja el punto visible fuera del panel
     if (cur && distance(cur.lat, cur.lon, loc.lat, loc.lon) > cur.R * 1000) {
