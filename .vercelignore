@@ -1,2 +1,7 @@
 tests/
 docs/
+CLAUDE.md
+README.md
+firestore.rules
+ingestion/
+CLAUDE-SECURITY-*/
