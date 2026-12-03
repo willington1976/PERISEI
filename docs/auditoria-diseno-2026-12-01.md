@@ -129,7 +129,7 @@ Orden: por impacto para el bombero. Esfuerzo: pequeño (≤ 1 h, CSS o un atribu
 **D-14 · Separador decimal mezclado**
 - `13-ubicar-resultado-escritorio.jpg`. «1.06 NM», «1.95 km», «-72.38423» (punto) junto a «Variación 10,2° W» (coma). **Ajuste:** una sola convención (punto en coordenadas y coma en el resto, o todo con punto). **Pequeño.**
 
-**D-15 · El marcador de posición del correo es el nombre del desarrollador**
+**D-15 · El marcador de posición del correo es el nombre del desarrollador** — **RESUELTO 2026-12-03** (`nombre.apellido@aerocivil.gov.co`)
 - `02`, `04`, `05` de acceso: «willington.pena@aerocivil.gov.co» en los tres campos de correo; parece ya escrito y expone un nombre. **Ajuste:** «nombre.apellido@aerocivil.gov.co». **Pequeño.**
 
 **D-16 · El marcador de posición de la estación se corta en el celular**
