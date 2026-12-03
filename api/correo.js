@@ -25,6 +25,16 @@ function limite(visto, clave, ms) {
   return true;
 }
 
+// Anota los límites solo si TODOS pasan: antes, una petición frenada por el límite de IP ya había anotado el correo de la víctima
+// y le bloqueaba 60 s su recuperación real (F3, CWE-799). El mapa tiene tope duro para que claves nuevas no lo hagan crecer sin fin.
+function permitir(visto, pares) {
+  const t = Date.now();
+  if (pares.some(([k, ms]) => t - (visto.get(k) || 0) < ms)) return false;
+  for (const [k] of pares) visto.set(k, t);
+  if (visto.size > 5000) for (const k of visto.keys()) { if (visto.size <= 4000) break; visto.delete(k); }       // Map conserva el orden de inserción: caen las más viejas
+  return true;
+}
+
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function plantilla({ titulo, texto, boton, enlace, nota }) {
@@ -89,7 +99,7 @@ return async (req, res) => {
       // HTTP ni la demora delaten si el correo tiene cuenta. Los fallos solo se registran en el servidor (sin el correo, por privacidad).
       const t0 = Date.now();
       const generica = async () => { const falta = piso - (Date.now() - t0); if (falta > 0) await esperar(falta); return res.status(200).json({ ok: true }); };
-      if (!limite(visto, 'r:' + mail, 60000) || !limite(visto, 'i:' + ip, 5000)) return generica();
+      if (!permitir(visto, [['i:' + ip, 5000], ['r:' + mail, 60000]])) return generica();
       try {
         const enlace = envolver(await admin.auth().generatePasswordResetLink(mail, cont), 'r');
         await enviar(fetchFn, mail, 'Restablezca su contraseña de PERISEI', plantilla({

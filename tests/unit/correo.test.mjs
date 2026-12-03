@@ -83,3 +83,19 @@ test('F1: lo que no depende de la cuenta no cambia: dominio ajeno = 400; el corr
   try { const m = montar({ piso: 0, erroresAdmin: { reset: 'auth/internal-error' } }); await rec(m.h, 'existe@aerocivil.gov.co', '6.0.0.2'); } finally { console.error = orig; }
   assert.ok(log.length >= 1 && !log.join(' ').includes('existe@'));
 });
+
+/* ---- F3: el límite por IP ya no deja anotado el correo de la víctima ---- */
+test('F3: una petición frenada por IP no anota el correo: la recuperación real de la víctima no se descarta', async () => {
+  const { h, enviados } = montar({ piso: 0, existentes: ['otro@aerocivil.gov.co', 'victima@aerocivil.gov.co'] });
+  await rec(h, 'otro@aerocivil.gov.co', '7.0.0.1');                       // pasa y anota esa IP
+  await rec(h, 'victima@aerocivil.gov.co', '7.0.0.1');                    // misma IP en < 5 s: frenada
+  assert.equal(enviados.length, 1);
+  await rec(h, 'victima@aerocivil.gov.co', '7.0.0.2');                    // la víctima, desde su IP: debe enviarse
+  assert.equal(enviados.length, 2); assert.deepEqual(enviados[1].cuerpo.to, ['victima@aerocivil.gov.co']);
+});
+test('F3: los límites siguen vigentes (mismo correo en < 60 s, misma IP en < 5 s) y siempre con respuesta genérica', async () => {
+  const { h, enviados } = montar({ piso: 0 });
+  await rec(h, 'existe@aerocivil.gov.co', '8.0.0.1');
+  for (const [m, ip] of [['existe@aerocivil.gov.co', '8.0.0.2'], ['existe@aerocivil.gov.co', '8.0.0.1']]) { const r = await rec(h, m, ip); assert.equal(r.code, 200); assert.deepEqual(r.body, { ok: true }); }
+  assert.equal(enviados.length, 1);
+});
