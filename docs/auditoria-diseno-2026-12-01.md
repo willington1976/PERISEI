@@ -123,7 +123,7 @@ Orden: por impacto para el bombero. Esfuerzo: pequeño (≤ 1 h, CSS o un atribu
 **D-12 · El mapa y sus controles van antes que el panel en el orden de tabulación**
 - `50-foco-teclado-ejemplo.jpg`. Con Tab se pasa por el lienzo (`role="region"`), zoom +/−, brújula y atribución (6 paradas) antes de llegar a «Código OACI»; no hay «saltar al panel». El foco sí es visible (outline naranja de 2 px) en todo el panel; los controles de MapLibre usan un anillo azul propio. **Ajuste:** mover `<aside id="panel">` antes de `#map` en el HTML o añadir un enlace de salto. **Pequeño a mediano.**
 
-**D-13 · Términos: «cabecera», «umbral», «radial» y «(por revisar)»**
+**D-13 · Términos: «cabecera», «umbral», «radial» y «(por revisar)»** — **RESUELTO 2026-12-03** («Desde umbral» / «En el umbral»; «(dato del AIP sin verificar en terreno)»)
 - `14-ubicar-resultado-detalle.png`, `10-escritorio-oscuro-skyp.jpg`. Se dice «Desde cabecera 05» pero las distancias parten del umbral del AIP (la nota lo aclara en otro lugar); «Pista AIP A 73/26 (…) (por revisar)» no dice por qué ni quién revisa. **Ajuste:** «Desde umbral 05» y «Pista: AIP A 73/26 · sin validar en terreno». **Pequeño.** (Solo lectura del texto.)
 
 **D-14 · Separador decimal mezclado**

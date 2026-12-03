@@ -105,6 +105,8 @@ Implementado 2026-12-03 (rama `pulido-cargando`): la espera de sesión del acces
 
 Corregido 2026-12-03 (rama `pulido-textos-atribucion`, D-15 de `docs/auditoria-diseno-2026-12-01.md`): el texto de ayuda de los tres campos de correo del acceso (ingresar, registro, recuperar) era un nombre real; ahora es `nombre.apellido@aerocivil.gov.co`. No quedaba ese nombre en otro lugar del código ni de los tests. Prueba: `tests/unit/textos.test.mjs`.
 
+Corregido 2026-12-03 (rama `pulido-textos-atribucion`, D-13): en «Ubicar» el texto dice «Desde umbral XX» y «En el umbral XX» (antes «cabecera»; la medida siempre fue desde el umbral del AIP) y el estado `por_revisar` del AIP se muestra como «(dato del AIP sin verificar en terreno)» en el dato «Pista» del panel. Sin cambio de cálculo ni del campo `estado` del JSON. Quedan «cabecera» en el botón y la ayuda de Google Earth («las dos cabeceras de la pista») y en nombres internos (`d.cabecera`): son la pista y no una medida. Ningún test comparaba estos textos; pruebas nuevas en `tests/unit/textos.test.mjs`.
+
 Dato: el eAIP no permite acceso automatizado desde las herramientas de Claude (robots.txt); el script se corre en el PC del usuario con 1 petición/s.
 
 ## Pendiente (en orden)

@@ -1239,7 +1239,7 @@ async function loadAirport(force = false) {
   try {
     const a = await resolveAirport($('code').value);
     const R = Math.min(25, Math.max(2, +$('rad').value || 10));
-    cur = { ...a, R, counts: {}, rwSource: (a.aip && a.runways && a.runways.length) ? `AIP ${a.aip.ciclo}${a.aip.estado === 'por_revisar' ? ' (por revisar)' : ''}${a.aip.nota ? ' · ' + a.aip.nota : ''}` : '', runways: (a.runways || []).map(r => ({ ...r })) };
+    cur = { ...a, R, counts: {}, rwSource: (a.aip && a.runways && a.runways.length) ? `AIP ${a.aip.ciclo}${a.aip.estado === 'por_revisar' ? ' (dato del AIP sin verificar en terreno)' : ''}${a.aip.nota ? ' · ' + a.aip.nota : ''}` : '', runways: (a.runways || []).map(r => ({ ...r })) };
     map.jumpTo({ center: [cur.lon, cur.lat], zoom: Math.max(8, 12.2 - Math.log2(R / 5)), pitch: 55, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     ['vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero'].forEach(s => map.getSource(s).setData(FC([])));
     rebuildGeometry(); estLoad(); renderInfo(); if (loc) renderLoc();
@@ -1707,8 +1707,8 @@ function renderLoc() {
       [[ids[0], t[0]], [ids[1], t[1]]].forEach(([id, p]) => {
         if (!id || !p) return;
         const dd = distance(p[0], p[1], lat, lon);
-        h += dd < 15 ? `<div class="mut">En la cabecera ${esc(id)}</div>`
-          : `<div class="mut">Desde cabecera ${esc(id)}: ${(dd / 1852).toFixed(2)} NM · radial ${brgTxt(bearing(p[0], p[1], lat, lon), mv)}</div>`;
+        h += dd < 15 ? `<div class="mut">En el umbral ${esc(id)}</div>`
+          : `<div class="mut">Desde umbral ${esc(id)}: ${(dd / 1852).toFixed(2)} NM · radial ${brgTxt(bearing(p[0], p[1], lat, lon), mv)}</div>`;
       });
     }
     h += mv != null
