@@ -135,7 +135,7 @@ Orden: por impacto para el bombero. Esfuerzo: pequeño (≤ 1 h, CSS o un atribu
 **D-16 · El marcador de posición de la estación se corta en el celular**
 - `08-acceso-registro-movil.png`: «Su estación: escriba ciudad o códig…». **Ajuste:** «Ciudad o código (ej. Yopal)». **Pequeño.**
 
-**D-17 · Escala de pendiente verde → rojo difícil para daltónicos**
+**D-17 · Escala de pendiente verde → rojo difícil para daltónicos** — **RESUELTO 2026-12-03** (paleta crema → arena → gris → azul → azul noche, luminosidad monótona y ΔE2000 ≥ 10 entre clases en las 3 simulaciones; capturas en `docs/daltonismo-capturas/`; sin probar con personas con daltonismo)
 - `12-leyenda-pendiente.png`. Verde/amarillo/naranja/rojo se confunden con deuteranopía; lo mitigan las marcas numéricas 1/3/5/10/15° bajo la barra. **Ajuste:** si hay quejas, una rampa verde-azul → amarillo → rojo oscuro. **Mediano.** (Solo lectura de la paleta; no se simuló daltonismo.)
 
 **D-18 · En una ventana angosta el panel tapa parte de la atribución del mapa** — **RESUELTO 2026-12-03** (escala y atribución a la derecha del panel; la atribución se parte en líneas; capturas en `docs/atribucion-capturas/`)
