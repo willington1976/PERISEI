@@ -126,7 +126,7 @@ async function boot() {
     if (!emailOk(mail)) return say('recover', `Use su correo institucional (@${DOMS[0]}).`);
     busy(f, true, 'Enviando…');
     try { await mandar('recuperar', null, mail); } catch (e) { if (e.code && !/user-not-found/.test(e.code)) { say('recover', errTxt(e)); busy(f, false); return; } }
-    say('recover', 'Si el correo tiene cuenta, recibirá un enlace en unos minutos. Revise también el correo no deseado.', true); busy(f, false);
+    say('recover', 'Si la cuenta existe, recibirás un correo en unos minutos. Si no llega, revisa la carpeta de no deseado o inténtalo de nuevo más tarde.', true); busy(f, false);
   });
   $('vf-check').addEventListener('click', async () => { try { await auth.currentUser.reload(); } catch (e) { return say('verify', errTxt(e)); } auth.currentUser.emailVerified ? handle(auth.currentUser) : say('verify', 'Aún no aparece verificado. Abra el enlace del correo y pruebe de nuevo.'); });
   const rs = $('vf-resend'), rsLabel = rs.textContent;
