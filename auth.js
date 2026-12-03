@@ -14,6 +14,11 @@ const ERR = {
   'auth/network-request-failed': 'Sin conexión. Revise su internet e intente de nuevo.', 'auth/user-disabled': 'Esta cuenta está deshabilitada.',
   'auth/operation-not-allowed': 'El acceso por correo no está habilitado en Firebase.', 'auth/unauthorized-domain': 'Este sitio no está autorizado en Firebase (Authentication > Configuración > Dominios autorizados).'
 };
+/*LIMPIAR-START*/
+// F5: al salir no debe quedar en el navegador nada que solo una cuenta verificada puede leer (puntos de estación y estación base).
+// Se conservan `perisei:pend` (solo uid y OACI elegido al registrarse: sin él, salir antes de verificar perdería la estación), preferencias sin datos de cuenta (tema, bienvenida) y los datos públicos de relieve/OSM (IndexedDB).
+const limpiarLocal = (st = localStorage) => { try { const ks = []; for (let i = 0; i < st.length; i++) ks.push(st.key(i)); ks.filter(k => k.startsWith('estacion:') || k.startsWith('perisei:base:')).forEach(k => st.removeItem(k)); } catch { /* sin almacenamiento */ } };
+/*LIMPIAR-END*/
 const errTxt = e => ERR[e && e.code] || `No se pudo completar (${(e && (e.code || e.message)) || 'error'}).`;
 
 async function boot() {
@@ -79,7 +84,7 @@ async function boot() {
   }
   async function handle(user) {
     if (!user) { stopPoll(); gate.removeAttribute('data-wait'); gate.hidden = false; if (!['login', 'register', 'recover'].includes(gate.dataset.form)) show('login', gate.dataset.view); return; }
-    if (!emailOk(user.email)) { await A.signOut(auth); gate.removeAttribute('data-wait'); gate.hidden = false; show('login'); say('login', 'Esta cuenta no tiene un correo institucional autorizado.'); return; }
+    if (!emailOk(user.email)) { limpiarLocal(); await A.signOut(auth); gate.removeAttribute('data-wait'); gate.hidden = false; show('login'); say('login', 'Esta cuenta no tiene un correo institucional autorizado.'); return; }
     if (!user.emailVerified) {
       try { await user.reload(); } catch { /* sin red: se decide con lo que hay */ }
       user = auth.currentUser || user;
@@ -134,7 +139,7 @@ async function boot() {
     if (Date.now() < cool) return;
     try { await mandar('verificar', auth.currentUser); coolDown(); say('verify', 'Correo reenviado. Puede tardar hasta 2 minutos.', true); } catch (e) { say('verify', errTxt(e)); }
   });
-  const out = async () => { stopPoll(); try { await A.signOut(auth); } catch { /* sigue */ } location.reload(); };
+  const out = async () => { stopPoll(); try { await A.signOut(auth); } catch { /* sigue */ } limpiarLocal(); location.reload(); };
   $('vf-out').addEventListener('click', out);
   const so = $('signout'); if (so) so.addEventListener('click', out);
   let visto = false; try { visto = !!localStorage.getItem('perisei:visto'); } catch { /* primera vez */ }

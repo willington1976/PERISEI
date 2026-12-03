@@ -93,6 +93,8 @@ Implementado 2026-12-01 (rama `nombres-sin-colision`): corrige D-02 de `docs/aud
 
 Corregido 2026-12-03 (rama `fix/seguridad-escaneo`, escaneo Claude Security, F4): `.vercelignore` ahora excluye `CLAUDE.md`, `README.md`, `firestore.rules`, `ingestion/` y `CLAUDE-SECURITY-*/` (antes solo `tests/` y `docs/`, y las notas internas se servían en `/CLAUDE.md`); `package.json` y `vercel.json` se siguen publicando (las funciones los necesitan). `CLAUDE-SECURITY-*/` también en `.gitignore`. Prueba: `tests/unit/vercelignore.test.mjs`. SIN verificar en el despliegue real (que `/CLAUDE.md` dé 404 tras el próximo deploy).
 
+Corregido 2026-12-03 (F5): al cerrar sesión, y al expulsar una cuenta no institucional, `auth.js` (`limpiarLocal`) borra de localStorage `estacion:*` (puntos de estación guardados) y `perisei:base:*`; conserva `perisei:pend` (solo uid y OACI del registro: si se borrara, salir antes de verificar perdería la estación elegida), tema y bienvenida. Costo: tras salir, los puntos de la estación no se ven sin conexión hasta volver a entrar con conexión. No se cambió la clave por usuario (`estacion:{OACI}`). Prueba: `tests/unit/cerrar-sesion.test.mjs`. SIN probar en navegador real.
+
 Dato: el eAIP no permite acceso automatizado desde las herramientas de Claude (robots.txt); el script se corre en el PC del usuario con 1 petición/s.
 
 ## Pendiente (en orden)
