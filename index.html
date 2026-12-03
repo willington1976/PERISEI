@@ -121,6 +121,10 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 @media(max-width:700px),(min-width:701px) and (max-height:500px){#panel{background:var(--panel-s)}}
 /* Celular (≤ 700 px): la atribución y la escala del mapa quedan justo encima de la hoja (--sh la mide index.html), no debajo de ella. */
 @media(max-width:700px){#map .maplibregl-ctrl-bottom-left,#map .maplibregl-ctrl-bottom-right{bottom:var(--sh,0px)}}
+/* Escritorio y apaisado (D-18): el panel flotante (12 px + 336 px) no debe tapar la atribución ni la escala: quedan a su derecha y la atribución se
+   parte en varias líneas si hace falta, con todos sus textos. En apaisado el panel mide 280 px. */
+@media(min-width:701px){#map .maplibregl-ctrl-bottom-left{margin-left:360px}#map .maplibregl-ctrl-bottom-right{max-width:calc(100% - 360px)}}
+@media(min-width:701px) and (max-height:500px){#map .maplibregl-ctrl-bottom-left{margin-left:304px}#map .maplibregl-ctrl-bottom-right{max-width:calc(100% - 304px)}}
 /* Celular apaisado (D-03): el mismo panel, más angosto, con la misma asa (min / mid) y sin el alto fijo del escritorio. */
 @media(min-width:701px) and (max-height:500px){
 #panel{width:280px;padding:0 12px 12px;max-height:calc(100% - 24px);max-height:calc(100dvh - 24px)}

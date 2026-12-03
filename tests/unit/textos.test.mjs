@@ -18,3 +18,19 @@ test('D-13: el estado «por revisar» del AIP se explica en lenguaje sencillo; e
 test('D-13: sin cambio de cálculo: distancia y radial siguen saliendo de la misma expresión', () => {
   assert.match(html, /\(dd \/ 1852\)\.toFixed\(2\)\} NM · radial \$\{brgTxt\(bearing\(p\[0\], p\[1\], lat, lon\), mv\)\}/); assert.match(html, /dd < 15 \?/);
 });
+
+/* ---- D-18: la atribución y la escala del mapa no quedan bajo el panel de escritorio ---- */
+const css18 = html.slice(html.indexOf('/* Escritorio y apaisado (D-18)'), html.indexOf('/* Celular apaisado (D-03)'));
+test('D-18: en escritorio (≥ 701 px) la escala y la atribución quedan a la derecha del panel (12 + 336 px) y la atribución puede partirse en líneas', () => {
+  assert.match(css18, /@media\(min-width:701px\)\{#map \.maplibregl-ctrl-bottom-left\{margin-left:360px\}#map \.maplibregl-ctrl-bottom-right\{max-width:calc\(100% - 360px\)\}\}/);
+});
+test('D-18: en apaisado de celular (panel de 280 px) el margen se reduce a 304 px', () => {
+  assert.match(css18, /@media\(min-width:701px\) and \(max-height:500px\)\{#map \.maplibregl-ctrl-bottom-left\{margin-left:304px\}#map \.maplibregl-ctrl-bottom-right\{max-width:calc\(100% - 304px\)\}\}/);
+});
+test('D-18: no se acortan ni se quitan los textos de atribución de las fuentes', () => {
+  for (const t of ["attribution: 'Elevación: AWS Terrain Tiles (SRTM y otras fuentes)'", "attribution: '© OpenStreetMap contributors'", "attribution: 'Imagen: Esri, Maxar, Earthstar Geographics'"]) assert.ok(html.includes(t), t);
+  assert.ok(!/customAttribution|attributionControl:\s*false/.test(html));
+});
+test('D-18: la regla de celular (≤ 700 px, sobre la hoja) sigue igual', () => {
+  assert.match(html, /@media\(max-width:700px\)\{#map \.maplibregl-ctrl-bottom-left,#map \.maplibregl-ctrl-bottom-right\{bottom:var\(--sh,0px\)\}\}/);
+});

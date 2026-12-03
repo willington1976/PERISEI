@@ -138,7 +138,7 @@ Orden: por impacto para el bombero. Esfuerzo: pequeño (≤ 1 h, CSS o un atribu
 **D-17 · Escala de pendiente verde → rojo difícil para daltónicos**
 - `12-leyenda-pendiente.png`. Verde/amarillo/naranja/rojo se confunden con deuteranopía; lo mitigan las marcas numéricas 1/3/5/10/15° bajo la barra. **Ajuste:** si hay quejas, una rampa verde-azul → amarillo → rojo oscuro. **Mediano.** (Solo lectura de la paleta; no se simuló daltonismo.)
 
-**D-18 · En una ventana angosta el panel tapa parte de la atribución del mapa**
+**D-18 · En una ventana angosta el panel tapa parte de la atribución del mapa** — **RESUELTO 2026-12-03** (escala y atribución a la derecha del panel; la atribución se parte en líneas; capturas en `docs/atribucion-capturas/`)
 - `71-escritorio-800x600.jpg` (se comprobó en captura). A 800 × 600 el panel (336 px) deja 464 px de mapa y la línea «Imagen: Esri, Maxar… | MapLibre» queda cortada por el borde del panel (se lee «…Geographics | Elevación…»). Es la atribución que exigen Esri y OSM. **Ajuste:** `bottom` de la atribución desplazado a la derecha del panel (`margin-left:348px` por encima de 701 px) o atribución compacta. **Pequeño.**
 
 **Total: 3 altos · 7 medios · 8 bajos = 18.**
