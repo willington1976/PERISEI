@@ -54,7 +54,8 @@ async function enviar(fetchFn, to, asunto, cuerpo) {
 }
 
 // crear() recibe admin y fetch para poder probar el manejador sin Firebase ni Resend reales (igual que api/overpass.js).
-function crear({ admin: adminFn = () => require('firebase-admin'), fetchFn = (...a) => fetch(...a), ahora = () => new Date() } = {}) {
+function crear({ admin: adminFn = () => require('firebase-admin'), fetchFn = (...a) => fetch(...a), ahora = () => new Date(), piso = 1500 } = {}) {
+const esperar = ms => new Promise(r => setTimeout(r, ms));
 const visto = new Map();                       // límite simple por correo/IP (por instancia; es una barrera básica)
 return async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST' });
@@ -84,14 +85,18 @@ return async (req, res) => {
     if (b.tipo === 'recuperar') {
       const mail = String(b.email || '').trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+$/.test(mail) || !mail.endsWith('@' + DOMINIO)) return res.status(400).json({ error: 'Correo no permitido' });
-      if (!limite(visto, 'r:' + mail, 60000) || !limite(visto, 'i:' + ip, 5000)) return res.status(200).json({ ok: true });   // respuesta genérica
-      let enlace;
-      try { enlace = envolver(await admin.auth().generatePasswordResetLink(mail, cont), 'r'); }
-      catch (e) { if (e.code === 'auth/user-not-found') return res.status(200).json({ ok: true }); throw e; }
-      await enviar(fetchFn, mail, 'Restablezca su contraseña de PERISEI', plantilla({
-        titulo: 'Restablecer contraseña', texto: 'Recibimos una solicitud para cambiar la contraseña de su cuenta en PERISEI.',
-        boton: 'Cambiar contraseña', enlace, nota: 'Si usted no lo solicitó, ignore este mensaje: su contraseña no cambia.' }));
-      return res.status(200).json({ ok: true });
+      // F1: misma respuesta (200 {ok:true}) exista o no la cuenta, falle o no Admin/Resend, y con un tiempo mínimo igual, para que ni el código
+      // HTTP ni la demora delaten si el correo tiene cuenta. Los fallos solo se registran en el servidor (sin el correo, por privacidad).
+      const t0 = Date.now();
+      const generica = async () => { const falta = piso - (Date.now() - t0); if (falta > 0) await esperar(falta); return res.status(200).json({ ok: true }); };
+      if (!limite(visto, 'r:' + mail, 60000) || !limite(visto, 'i:' + ip, 5000)) return generica();
+      try {
+        const enlace = envolver(await admin.auth().generatePasswordResetLink(mail, cont), 'r');
+        await enviar(fetchFn, mail, 'Restablezca su contraseña de PERISEI', plantilla({
+          titulo: 'Restablecer contraseña', texto: 'Recibimos una solicitud para cambiar la contraseña de su cuenta en PERISEI.',
+          boton: 'Cambiar contraseña', enlace, nota: 'Si usted no lo solicitó, ignore este mensaje: su contraseña no cambia.' }));
+      } catch (e) { if (!(e && /user-not-found|email-not-found/.test(e.code || ''))) console.error('correo (recuperar):', e && (e.code || e.message)); }
+      return generica();
     }
     return res.status(400).json({ error: 'tipo inválido' });
   } catch (e) {
