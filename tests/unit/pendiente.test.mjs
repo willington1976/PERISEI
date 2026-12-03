@@ -32,6 +32,6 @@ test('pendiente: terreno plano = 0° y un pico aislado de 1 píxel no se amplifi
   const pico = rejilla((i, j) => i === 2 && j === 2 ? 10 : 0); assert.equal(slopeAt(pico, 5, 12, 30), 0);        // el píxel central no entra en su propio cálculo (Horn)
 });
 test('clases de pendiente: bordes 1°, 3°, 5°, 10°, 15° y más', () => {
-  const idx = d => { const c = slopeColor(d); return [[46, 160, 67], [163, 196, 60], [240, 214, 60], [240, 150, 50], [214, 60, 50], [128, 40, 140]].findIndex(x => x.join() === c.join()); };
+  const idx = d => { const c = slopeColor(d); return [[244, 239, 192], [210, 192, 108], [149, 143, 120], [102, 105, 112], [49, 68, 107], [0, 32, 77]].findIndex(x => x.join() === c.join()); };
   assert.deepEqual([0, 0.99, 1, 2.99, 3, 4.99, 5, 9.99, 10, 14.99, 15, 60, 90].map(idx), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5]);
 });

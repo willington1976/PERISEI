@@ -456,13 +456,15 @@ const OVERPASS = [
   'https://overpass.private.coffee/api/interpreter'
 ];
 const PROXY = '/api/overpass';                // función de Vercel que añade User-Agent; en localhost no existe
+/* Escala de pendiente (D-17): crema claro → arena → gris → azul → azul noche. Más pendiente = más oscuro (L* estrictamente decreciente), así se lee
+   también con daltonismo; ΔE2000 ≥ 10 entre clases vecinas en visión normal y en protanopía, deuteranopía y tritanopía (tests/daltonismo, Machado 2009). */
 const SLOPE_CLASSES = [
-  { max: 1,  rgb: [46, 160, 67],  label: '< 1° casi plano' },
-  { max: 3,  rgb: [163, 196, 60], label: '1–3°' },
-  { max: 5,  rgb: [240, 214, 60], label: '3–5°' },
-  { max: 10, rgb: [240, 150, 50], label: '5–10°' },
-  { max: 15, rgb: [214, 60, 50],  label: '10–15°' },
-  { max: 91, rgb: [128, 40, 140], label: '> 15°' }
+  { max: 1,  rgb: [244, 239, 192], label: '< 1° casi plano' },
+  { max: 3,  rgb: [210, 192, 108], label: '1–3°' },
+  { max: 5,  rgb: [149, 143, 120], label: '3–5°' },
+  { max: 10, rgb: [102, 105, 112], label: '5–10°' },
+  { max: 15, rgb: [49, 68, 107],   label: '10–15°' },
+  { max: 91, rgb: [0, 32, 77],     label: '> 15°' }
 ];
 const PT_RESTR = new Set(['cierre', 'puente', 'obstaculo']);                                // restricciones: llevan aviso en el popup
 
