@@ -121,6 +121,10 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 @media(max-width:700px),(min-width:701px) and (max-height:500px){#panel{background:var(--panel-s)}}
 /* Celular (≤ 700 px): la atribución y la escala del mapa quedan justo encima de la hoja (--sh la mide index.html), no debajo de ella. */
 @media(max-width:700px){#map .maplibregl-ctrl-bottom-left,#map .maplibregl-ctrl-bottom-right{bottom:var(--sh,0px)}}
+/* Escritorio y apaisado (D-18): el panel flotante (12 px + 336 px) no debe tapar la atribución ni la escala: quedan a su derecha y la atribución se
+   parte en varias líneas si hace falta, con todos sus textos. En apaisado el panel mide 280 px. */
+@media(min-width:701px){#map .maplibregl-ctrl-bottom-left{margin-left:360px}#map .maplibregl-ctrl-bottom-right{max-width:calc(100% - 360px)}}
+@media(min-width:701px) and (max-height:500px){#map .maplibregl-ctrl-bottom-left{margin-left:304px}#map .maplibregl-ctrl-bottom-right{max-width:calc(100% - 304px)}}
 /* Celular apaisado (D-03): el mismo panel, más angosto, con la misma asa (min / mid) y sin el alto fijo del escritorio. */
 @media(min-width:701px) and (max-height:500px){
 #panel{width:280px;padding:0 12px 12px;max-height:calc(100% - 24px);max-height:calc(100dvh - 24px)}
@@ -171,6 +175,12 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 .fld:focus-within{border-color:var(--g-paper);background:rgba(255,255,255,.08)}
 .fld .ic{width:18px;height:18px;flex:none;stroke:var(--g-az-l);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #gate .fld input{flex:1 1 auto;min-width:0;width:100%;height:100%;border:0;outline:0;background:transparent;color:var(--g-paper);font:15px var(--g-sans);padding:0}
+/* Ojito de la contraseña: botón a la derecha del campo; el texto no pasa por debajo (el botón es hermano del input, no está encima) */
+.g-eye{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0 -8px 0 0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--g-az-l);cursor:pointer;transition:background-color .15s,color .15s}
+.g-eye .ic{stroke:currentColor}
+.g-eye:hover{color:var(--g-paper);background:rgba(255,255,255,.10)}
+.g-eye[aria-pressed="true"]{color:var(--g-paper)}
+@media(max-width:700px),(pointer:coarse){.g-eye{width:44px;height:44px;margin-right:-12px}}
 #gate .fld input:-webkit-autofill{-webkit-box-shadow:0 0 0 100px var(--g-az) inset;-webkit-text-fill-color:var(--g-paper);caret-color:var(--g-paper)}
 #gate .fld input::placeholder{color:var(--g-az-l);opacity:.9}
 .g-ck{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.35;margin:4px 4px 6px;color:var(--g-paper);cursor:pointer}
@@ -207,6 +217,8 @@ label.ck{margin:12px 0}summary{padding:6px 0}
 <div class="g-load" role="status" aria-live="polite"><span class="g-rings" aria-hidden="true"><i></i><i></i><i></i><b></b></span><span class="g-lt">Cargando…</span></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.5 20c.8-4 3.8-5.8 7.5-5.8s6.7 1.8 7.5 5.8"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6.5-6 6.5-11A6.5 6.5 0 0 0 5.5 10c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
@@ -263,8 +275,8 @@ label.ck{margin:12px 0}summary{padding:6px 0}
         <path class="s" d="M127 30h6"/>
       </g>
     </svg>
-    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="lg-mail" type="email" inputmode="email" autocomplete="username" placeholder="willington.pena@aerocivil.gov.co" aria-label="Correo institucional" required></label>
-    <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="lg-pass" type="password" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña" required></label>
+    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="lg-mail" type="email" inputmode="email" autocomplete="username" placeholder="nombre.apellido@aerocivil.gov.co" aria-label="Correo institucional" required></label>
+    <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="lg-pass" type="password" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña" required><button class="g-eye" type="button" aria-label="Mostrar contraseña" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button></label>
     <label class="g-ck"><input id="lg-keep" type="checkbox" checked> Mantener la sesión en este equipo</label>
     <p class="g-msg" role="alert" aria-live="polite"></p>
     <button class="g-btn g-btn-go" type="submit">Ingresar</button>
@@ -275,9 +287,9 @@ label.ck{margin:12px 0}summary{padding:6px 0}
     <h2 class="g-h2">Crear cuenta</h2>
     <label class="fld"><svg class="ic"><use href="#i-user"/></svg><input id="rg-name" type="text" autocomplete="name" placeholder="Nombre completo" aria-label="Nombre completo" required></label>
     <label class="fld"><svg class="ic"><use href="#i-pin"/></svg><input id="rg-st" type="text" autocomplete="off" spellcheck="false" placeholder="Su estación: escriba ciudad o código (ej. Yopal)" aria-label="Su estación: escriba ciudad o código" role="combobox" aria-autocomplete="list"></label>
-    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="rg-mail" type="email" inputmode="email" autocomplete="email" placeholder="willington.pena@aerocivil.gov.co" aria-label="Correo institucional" required></label>
-    <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="rg-pass" type="password" autocomplete="new-password" placeholder="Contraseña (mínimo 8)" aria-label="Contraseña" required></label>
-    <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="rg-pass2" type="password" autocomplete="new-password" placeholder="Repita la contraseña" aria-label="Repita la contraseña" required></label>
+    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="rg-mail" type="email" inputmode="email" autocomplete="email" placeholder="nombre.apellido@aerocivil.gov.co" aria-label="Correo institucional" required></label>
+    <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="rg-pass" type="password" autocomplete="new-password" placeholder="Contraseña (mínimo 8)" aria-label="Contraseña" required><button class="g-eye" type="button" aria-label="Mostrar contraseña" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button></label>
+    <label class="fld"><svg class="ic"><use href="#i-lock"/></svg><input id="rg-pass2" type="password" autocomplete="new-password" placeholder="Repita la contraseña" aria-label="Repita la contraseña" required><button class="g-eye" type="button" aria-label="Mostrar contraseña" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button></label>
     <label class="g-ck"><input id="rg-ok" type="checkbox"> Entiendo que PERISEI es una herramienta de estudio y planeación, no de navegación operativa.</label>
     <p class="g-msg" role="alert" aria-live="polite"></p>
     <button class="g-btn g-btn-go" type="submit">Crear cuenta</button>
@@ -297,7 +309,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
       <path class="s" d="M10 160h240"/>
     </svg>
     <p class="g-note">Escriba su correo institucional y le enviaremos un enlace para crear una contraseña nueva.</p>
-    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="rc-mail" type="email" inputmode="email" autocomplete="username" placeholder="willington.pena@aerocivil.gov.co" aria-label="Correo institucional" required></label>
+    <label class="fld"><svg class="ic"><use href="#i-mail"/></svg><input id="rc-mail" type="email" inputmode="email" autocomplete="username" placeholder="nombre.apellido@aerocivil.gov.co" aria-label="Correo institucional" required></label>
     <p class="g-msg" role="alert" aria-live="polite"></p>
     <button class="g-btn g-btn-go" type="submit">Enviar enlace</button>
     <div class="g-links"><button class="g-link" type="button" data-go="login">Volver a ingresar</button></div>
@@ -1239,7 +1251,7 @@ async function loadAirport(force = false) {
   try {
     const a = await resolveAirport($('code').value);
     const R = Math.min(25, Math.max(2, +$('rad').value || 10));
-    cur = { ...a, R, counts: {}, rwSource: (a.aip && a.runways && a.runways.length) ? `AIP ${a.aip.ciclo}${a.aip.estado === 'por_revisar' ? ' (por revisar)' : ''}${a.aip.nota ? ' · ' + a.aip.nota : ''}` : '', runways: (a.runways || []).map(r => ({ ...r })) };
+    cur = { ...a, R, counts: {}, rwSource: (a.aip && a.runways && a.runways.length) ? `AIP ${a.aip.ciclo}${a.aip.estado === 'por_revisar' ? ' (dato del AIP sin verificar en terreno)' : ''}${a.aip.nota ? ' · ' + a.aip.nota : ''}` : '', runways: (a.runways || []).map(r => ({ ...r })) };
     map.jumpTo({ center: [cur.lon, cur.lat], zoom: Math.max(8, 12.2 - Math.log2(R / 5)), pitch: 55, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     ['vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero'].forEach(s => map.getSource(s).setData(FC([])));
     rebuildGeometry(); estLoad(); renderInfo(); if (loc) renderLoc();
@@ -1707,8 +1719,8 @@ function renderLoc() {
       [[ids[0], t[0]], [ids[1], t[1]]].forEach(([id, p]) => {
         if (!id || !p) return;
         const dd = distance(p[0], p[1], lat, lon);
-        h += dd < 15 ? `<div class="mut">En la cabecera ${esc(id)}</div>`
-          : `<div class="mut">Desde cabecera ${esc(id)}: ${(dd / 1852).toFixed(2)} NM · radial ${brgTxt(bearing(p[0], p[1], lat, lon), mv)}</div>`;
+        h += dd < 15 ? `<div class="mut">En el umbral ${esc(id)}</div>`
+          : `<div class="mut">Desde umbral ${esc(id)}: ${(dd / 1852).toFixed(2)} NM · radial ${brgTxt(bearing(p[0], p[1], lat, lon), mv)}</div>`;
       });
     }
     h += mv != null
@@ -2010,6 +2022,36 @@ window.PERISEI_START = async () => {           // lo llama auth.js cuando hay se
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   loadAirport(false);
 };
+</script>
+<script>
+/*EYE-START*/
+/* Ojito de la contraseña del acceso: alterna type="password" / "text" del campo vecino. Por defecto oculta; vuelve a oculta al cambiar de tarjeta
+   (data-form / data-view de #gate) y al enviar cualquier formulario. No toca auth.js: solo lee el DOM del acceso. */
+function ojoContrasena(gate, Observer) {
+  const ojos = () => [...gate.querySelectorAll('.g-eye')];
+  const campo = b => b.parentNode.querySelector('input');
+  const poner = (b, ver) => {
+    campo(b).type = ver ? 'text' : 'password';
+    b.setAttribute('aria-pressed', ver ? 'true' : 'false');
+    b.setAttribute('aria-label', ver ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    b.querySelector('use').setAttribute('href', ver ? '#i-eye-off' : '#i-eye');
+  };
+  const ocultar = () => ojos().forEach(b => poner(b, false));
+  const ojoDe = e => e.target && e.target.closest ? e.target.closest('.g-eye') : null;
+  gate.addEventListener('mousedown', e => { if (ojoDe(e)) e.preventDefault(); });        // el campo no pierde el foco (ni se cierra el teclado del teléfono)
+  gate.addEventListener('click', e => {
+    const b = ojoDe(e); if (!b) return;
+    e.preventDefault();
+    const inp = campo(b), a = inp.selectionStart, z = inp.selectionEnd;
+    poner(b, inp.type === 'password');
+    try { inp.setSelectionRange(a, z); } catch (_) {}                                     // conserva la posición del cursor
+  });
+  gate.addEventListener('submit', ocultar, true);
+  if (Observer) new Observer(ocultar).observe(gate, { attributes: true, attributeFilter: ['data-form', 'data-view'] });
+  return { ocultar };
+}
+/*EYE-END*/
+(() => { const g = document.getElementById('gate'); if (g) ojoContrasena(g, window.MutationObserver); })();
 </script>
 <script type="module" src="auth.js"></script>
 </body>

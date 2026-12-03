@@ -123,13 +123,13 @@ Orden: por impacto para el bombero. Esfuerzo: pequeño (≤ 1 h, CSS o un atribu
 **D-12 · El mapa y sus controles van antes que el panel en el orden de tabulación**
 - `50-foco-teclado-ejemplo.jpg`. Con Tab se pasa por el lienzo (`role="region"`), zoom +/−, brújula y atribución (6 paradas) antes de llegar a «Código OACI»; no hay «saltar al panel». El foco sí es visible (outline naranja de 2 px) en todo el panel; los controles de MapLibre usan un anillo azul propio. **Ajuste:** mover `<aside id="panel">` antes de `#map` en el HTML o añadir un enlace de salto. **Pequeño a mediano.**
 
-**D-13 · Términos: «cabecera», «umbral», «radial» y «(por revisar)»**
+**D-13 · Términos: «cabecera», «umbral», «radial» y «(por revisar)»** — **RESUELTO 2026-12-03** («Desde umbral» / «En el umbral»; «(dato del AIP sin verificar en terreno)»)
 - `14-ubicar-resultado-detalle.png`, `10-escritorio-oscuro-skyp.jpg`. Se dice «Desde cabecera 05» pero las distancias parten del umbral del AIP (la nota lo aclara en otro lugar); «Pista AIP A 73/26 (…) (por revisar)» no dice por qué ni quién revisa. **Ajuste:** «Desde umbral 05» y «Pista: AIP A 73/26 · sin validar en terreno». **Pequeño.** (Solo lectura del texto.)
 
 **D-14 · Separador decimal mezclado**
 - `13-ubicar-resultado-escritorio.jpg`. «1.06 NM», «1.95 km», «-72.38423» (punto) junto a «Variación 10,2° W» (coma). **Ajuste:** una sola convención (punto en coordenadas y coma en el resto, o todo con punto). **Pequeño.**
 
-**D-15 · El marcador de posición del correo es el nombre del desarrollador**
+**D-15 · El marcador de posición del correo es el nombre del desarrollador** — **RESUELTO 2026-12-03** (`nombre.apellido@aerocivil.gov.co`)
 - `02`, `04`, `05` de acceso: «willington.pena@aerocivil.gov.co» en los tres campos de correo; parece ya escrito y expone un nombre. **Ajuste:** «nombre.apellido@aerocivil.gov.co». **Pequeño.**
 
 **D-16 · El marcador de posición de la estación se corta en el celular**
@@ -138,7 +138,7 @@ Orden: por impacto para el bombero. Esfuerzo: pequeño (≤ 1 h, CSS o un atribu
 **D-17 · Escala de pendiente verde → rojo difícil para daltónicos**
 - `12-leyenda-pendiente.png`. Verde/amarillo/naranja/rojo se confunden con deuteranopía; lo mitigan las marcas numéricas 1/3/5/10/15° bajo la barra. **Ajuste:** si hay quejas, una rampa verde-azul → amarillo → rojo oscuro. **Mediano.** (Solo lectura de la paleta; no se simuló daltonismo.)
 
-**D-18 · En una ventana angosta el panel tapa parte de la atribución del mapa**
+**D-18 · En una ventana angosta el panel tapa parte de la atribución del mapa** — **RESUELTO 2026-12-03** (escala y atribución a la derecha del panel; la atribución se parte en líneas; capturas en `docs/atribucion-capturas/`)
 - `71-escritorio-800x600.jpg` (se comprobó en captura). A 800 × 600 el panel (336 px) deja 464 px de mapa y la línea «Imagen: Esri, Maxar… | MapLibre» queda cortada por el borde del panel (se lee «…Geographics | Elevación…»). Es la atribución que exigen Esri y OSM. **Ajuste:** `bottom` de la atribución desplazado a la derecha del panel (`margin-left:348px` por encima de 701 px) o atribución compacta. **Pequeño.**
 
 **Total: 3 altos · 7 medios · 8 bajos = 18.**

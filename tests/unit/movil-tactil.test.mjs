@@ -18,8 +18,8 @@ function medias(src) {
 const M = medias(css);
 const TACTIL = M.find(m => /pointer:coarse/.test(m.cond));
 const OPACO = M.find(m => /#panel\{background:var\(--panel-s\)\}/.test(m.cuerpo));
-const APAISADO = M.find(m => m.cond === '(min-width:701px) and (max-height:500px)');
-const ATRIB = M.find(m => /maplibregl-ctrl-bottom-left/.test(m.cuerpo));
+const APAISADO = M.find(m => m.cond === '(min-width:701px) and (max-height:500px)' && /#panel\{width:280px;/.test(m.cuerpo));   // (D-18 añade otra consulta con la misma condición, solo para la atribución)
+const ATRIB = M.find(m => m.cond === '(max-width:700px)' && /maplibregl-ctrl-bottom-left/.test(m.cuerpo));
 
 test('D-01: bloque táctil con el mismo corte (≤ 700 px) y el celular apaisado solo con puntero táctil', () => {
   assert.ok(TACTIL, 'falta el bloque táctil');
@@ -59,11 +59,11 @@ test('D-03: la asa en apaisado solo alterna plegado / desplegado (min ↔ mid)',
 });
 
 test('escritorio sin cambios: el CSS fuera de las consultas nuevas es idéntico al de main (hash)', () => {
-  // Hash del <style> con los cambios de escritorio acordados: D-05 (.dl: columna de rótulos 72 → 100 px) , D-04 (variables --dim-t / --ph y sus reglas de texto) D-10 (clase .sr-only, sin efecto visual) y la animación de espera del acceso (.g-load/.g-rings, solo visible en #gate[data-wait]). Si se cambia a propósito el CSS de escritorio, actualice el hash.
+  // Hash del <style> con los cambios de escritorio acordados: D-05 (.dl: columna de rótulos 72 → 100 px) , D-04 (variables --dim-t / --ph y sus reglas de texto) D-10 (clase .sr-only, sin efecto visual) y la animación de espera del acceso (.g-load/.g-rings, solo visible en #gate[data-wait]), D-18 (escala y atribución a la derecha del panel en escritorio) y el ojito de la contraseña (.g-eye, solo en el acceso). Si se cambia a propósito el CSS de escritorio, actualice el hash.
   const i = css.indexOf('/* Táctil (D-01)'), j = css.indexOf('.grab{display:none;position:sticky');   // las cuatro consultas nuevas son un bloque contiguo
   assert.ok(i > 0 && j > i);
   const resto = css.slice(0, i) + css.slice(j);
-  assert.equal(createHash('sha1').update(resto).digest('hex'), 'bab5d0b3b838231bb6e784884b2eb8be46ea4df0');
+  assert.equal(createHash('sha1').update(resto).digest('hex'), '7dbf3ad31240db00cc8d887df094cfd74f5aa4f6');
 });
 
 /* ---------- lógica de la hoja (isMobile / isLand / isCompact / sheetPad) con matchMedia simulado ---------- */
