@@ -22,7 +22,3 @@ test('la página aplica la acción con el SDK y ya no redirige al enlace de Fire
   assert.match(html, /applyActionCode/); assert.match(html, /confirmPasswordReset/); assert.match(html, /verifyPasswordResetCode/);
   assert.doesNotMatch(html, /location\.href\s*=\s*url/);
 });
-test('verificar no aplica el código al cargar: solo dentro del clic del botón', () => {
-  const i = html.indexOf('applyActionCode(auth'), j = html.indexOf('v.onclick');
-  assert.ok(j > 0 && i > j);
-});

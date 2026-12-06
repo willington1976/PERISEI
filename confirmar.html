@@ -31,7 +31,6 @@
     <input id="n2" type="password" autocomplete="new-password" minlength="8" placeholder="Repita la contraseña" aria-label="Repita la contraseña" required>
     <button id="b" type="submit">Guardar contraseña</button>
   </form>
-  <button id="v" type="button" hidden>Confirmar mi correo</button>
   <a id="go" class="btn" href="./" hidden>Ir a PERISEI</a>
 </div>
 <script src="firebase-config.js"></script>
@@ -64,14 +63,8 @@ const fin = (titulo, texto, error) => { t.textContent = titulo; p.textContent = 
     const [app, A] = await Promise.all([import(CDN + 'firebase-app.js'), import(CDN + 'firebase-auth.js')]);
     const auth = A.getAuth(app.initializeApp(cfg)); auth.languageCode = 'es';
     if (!rec) {
-      // Solo al pulsar: un filtro de correo que ejecute la página no debe gastar el enlace de un solo uso.
-      p.textContent = 'Pulse el botón para confirmar que este correo es suyo y activar su acceso a PERISEI.'; const v = $('v'); v.hidden = false;
-      v.onclick = async () => {
-        v.disabled = true; v.textContent = 'Confirmando…';
-        try { await A.applyActionCode(auth, a.code); v.hidden = true; fin('Correo confirmado', 'Su correo quedó verificado. Ya puede entrar a PERISEI.'); }
-        catch (e) { v.hidden = true; fin('No se pudo completar', ERR[e && e.code] || 'No se pudo completar la acción. Intente de nuevo o pida un enlace nuevo.', true); }
-      };
-      return;
+      await A.applyActionCode(auth, a.code);
+      return fin('Correo confirmado', 'Su correo quedó verificado. Ya puede entrar a PERISEI.');
     }
     const mail = await A.verifyPasswordResetCode(auth, a.code);    // valida el código y evita pedir contraseña con un enlace muerto
     p.textContent = `Elija la nueva contraseña de ${mail}.`; f.hidden = false; $('n1').focus();
