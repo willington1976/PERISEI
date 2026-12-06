@@ -16,30 +16,66 @@
   p{margin:0 0 22px;line-height:1.5;font-size:15px;color:#cfe0f5}
   button{width:100%;border:0;border-radius:999px;padding:14px 16px;background:#ff6a00;color:#fff;font:600 16px system-ui,Arial,sans-serif;cursor:pointer}
   .e{color:#ffd7c4;font-size:14px}
+  input{width:100%;box-sizing:border-box;border:0;border-radius:12px;padding:13px 14px;margin:0 0 10px;font:16px system-ui,Arial,sans-serif}
+  #f{margin:0}
+  button:disabled{opacity:.6;cursor:default}
+  a.btn{display:block;border-radius:999px;padding:14px 16px;background:#ff6a00;color:#fff;font:600 16px system-ui,Arial,sans-serif;text-decoration:none}
 </style>
 </head>
 <body>
 <div class="c">
   <h1 id="t">Confirmar</h1>
   <p id="p">Un momento…</p>
-  <button id="b" type="button" hidden>Confirmar</button>
+  <form id="f" hidden>
+    <input id="n1" type="password" autocomplete="new-password" minlength="8" placeholder="Nueva contraseña (mín. 8)" aria-label="Nueva contraseña" required>
+    <input id="n2" type="password" autocomplete="new-password" minlength="8" placeholder="Repita la contraseña" aria-label="Repita la contraseña" required>
+    <button id="b" type="submit">Guardar contraseña</button>
+  </form>
+  <a id="go" class="btn" href="./" hidden>Ir a PERISEI</a>
 </div>
 <script src="firebase-config.js"></script>
-<script>
-(() => {
-  const q = new URLSearchParams(location.search), rec = q.get('t') === 'r';
-  const t = document.getElementById('t'), p = document.getElementById('p'), b = document.getElementById('b');
-  t.textContent = rec ? 'Cambiar contraseña' : 'Confirmar su correo';
-  let url = null;
+<script type="module">
+const V = '10.14.1', CDN = `https://www.gstatic.com/firebasejs/${V}/`;
+const $ = id => document.getElementById(id), t = $('t'), p = $('p'), f = $('f'), go = $('go');
+/*ENLACE-START*/
+// El correo trae el enlace de Firebase en `k`; solo se acepta https en el authDomain y se leen mode y oobCode. Nada se abre: la acción la aplicamos aquí.
+const leerEnlace = (k, authDomain) => {
   try {
-    url = new URL(q.get('k') || '');
-    const ok = url.protocol === 'https:' && url.hostname === ((window.PERISEI_FIREBASE || {}).authDomain || '');   // solo enlaces de nuestro Firebase
-    if (!ok) url = null;
-  } catch { url = null; }
-  if (!url) { p.className = 'e'; p.textContent = 'Este enlace no es válido. Pida uno nuevo desde PERISEI.'; return; }
-  p.textContent = rec ? 'Pulse el botón para elegir su nueva contraseña.' : 'Pulse el botón para confirmar que este correo es suyo y activar su acceso a PERISEI.';
-  b.textContent = rec ? 'Elegir nueva contraseña' : 'Confirmar mi correo'; b.hidden = false;
-  b.onclick = () => { b.disabled = true; b.textContent = 'Abriendo…'; location.href = url.href; };
+    const u = new URL(k || '');
+    if (u.protocol !== 'https:' || !authDomain || u.hostname !== authDomain) return null;
+    const mode = u.searchParams.get('mode'), code = u.searchParams.get('oobCode');
+    return code && (mode === 'verifyEmail' || mode === 'resetPassword') ? { mode, code } : null;
+  } catch { return null; }
+};
+/*ENLACE-END*/
+const ERR = {
+  'auth/expired-action-code': 'Este enlace caducó. Pida uno nuevo desde PERISEI.', 'auth/invalid-action-code': 'Este enlace ya se usó o no es válido. Pida uno nuevo desde PERISEI.',
+  'auth/weak-password': 'La contraseña es muy débil: use al menos 8 caracteres.', 'auth/network-request-failed': 'Sin conexión. Revise su internet e intente de nuevo.',
+  'auth/user-disabled': 'Esta cuenta está deshabilitada.'
+};
+const fin = (titulo, texto, error) => { t.textContent = titulo; p.textContent = texto; p.className = error ? 'e' : ''; f.hidden = true; go.hidden = false; };
+(async () => {
+  const cfg = window.PERISEI_FIREBASE || {}, a = leerEnlace(new URLSearchParams(location.search).get('k'), cfg.authDomain);
+  if (!a) return fin('Enlace no válido', 'Este enlace no es válido. Pida uno nuevo desde PERISEI.', true);
+  const rec = a.mode === 'resetPassword';
+  t.textContent = rec ? 'Cambiar contraseña' : 'Confirmar su correo';
+  try {
+    const [app, A] = await Promise.all([import(CDN + 'firebase-app.js'), import(CDN + 'firebase-auth.js')]);
+    const auth = A.getAuth(app.initializeApp(cfg)); auth.languageCode = 'es';
+    if (!rec) {
+      await A.applyActionCode(auth, a.code);
+      return fin('Correo confirmado', 'Su correo quedó verificado. Ya puede entrar a PERISEI.');
+    }
+    const mail = await A.verifyPasswordResetCode(auth, a.code);    // valida el código y evita pedir contraseña con un enlace muerto
+    p.textContent = `Elija la nueva contraseña de ${mail}.`; f.hidden = false; $('n1').focus();
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      if ($('n1').value !== $('n2').value) { p.className = 'e'; p.textContent = 'Las contraseñas no coinciden.'; return; }
+      $('b').disabled = true; p.className = ''; p.textContent = 'Guardando…';
+      try { await A.confirmPasswordReset(auth, a.code, $('n1').value); fin('Contraseña cambiada', 'Ya puede entrar a PERISEI con su nueva contraseña.'); }
+      catch (e) { $('b').disabled = false; p.className = 'e'; p.textContent = ERR[e && e.code] || 'No se pudo cambiar la contraseña. Intente de nuevo.'; }
+    };
+  } catch (e) { fin('No se pudo completar', ERR[e && e.code] || 'No se pudo completar la acción. Intente de nuevo o pida un enlace nuevo.', true); }
 })();
 </script>
 </body>
