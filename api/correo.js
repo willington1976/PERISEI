@@ -3,7 +3,7 @@
 // Variables de entorno (solo en Vercel, nunca en el repo):
 //   RESEND_API_KEY, RESEND_FROM (ej. PERISEI <acceso@fisiofire.com>), FIREBASE_SERVICE_ACCOUNT (JSON o JSON en base64)
 const DOMINIO = 'aerocivil.gov.co';
-const SITIO = process.env.PERISEI_URL || 'https://persei-ten.vercel.app';
+const SITIO = process.env.PERISEI_URL || 'https://perisei.fisiofire.com';
 // El correo no lleva el enlace de Firebase directo: lleva una página de PERISEI con un botón. Así los filtros de seguridad
 // que abren los enlaces antes de entregar el mensaje no gastan el enlace de un solo uso.
 const envolver = (enlace, t) => `${SITIO}/confirmar.html?t=${t}&k=${encodeURIComponent(enlace)}`;
