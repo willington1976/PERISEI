@@ -94,7 +94,7 @@ try {
   chk(await s.ev(`!coordlg.open && !!document.querySelector('#et') && window.__writes.length === 0`), 'segundo «Continuar»: cierra, abre el formulario y NO escribe en Firestore');
   const c0 = await s.ev(`JSON.stringify(map.getCenter())`); chk(Math.abs(JSON.parse(c0).lat - 5.50) < 0.02, 'el mapa se centró en la coordenada');
   chk(await s.ev(`[...document.querySelectorAll('#et optgroup')].map(g => g.label + ':' + g.children.length).join('|')`) === 'Servicios de emergencia:7|Puntos de la estación:6', 'el formulario agrupa 7 servicios y 6 puntos');
-  chk(await s.ev(`et.value === 'cierre' && !et.closest('div,form,body').querySelector('#ev').closest('label').hidden`), 'por defecto «Vía cerrada / obra» con campo Vence visible');
+  chk(await s.ev(`et.value === 'cierre' && !et.closest('div,form,body').querySelector('#ev').closest('label').hidden`), 'por defecto «Impedimento de acceso» con campo Vence visible');
   await s.ev(`(() => { et.value = 'hospital'; et.onchange(); })()`);
   chk(await s.ev(`document.querySelector('#ev').closest('label').hidden && document.querySelector('#ev').value === ''`), 'al elegir un servicio el campo Vence se oculta y queda vacío');
   await foto(s, 'formulario-servicio-escritorio.jpg');

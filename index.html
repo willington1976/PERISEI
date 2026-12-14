@@ -63,6 +63,12 @@ input[type=range]{width:100%}
 .isolbl{background:rgba(8,12,16,.86);color:#67e8f9;border:1.5px solid #22d3ee;border-radius:10px;padding:1px 7px;font:600 12px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
 #isoaviso{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:9;max-width:calc(100% - 24px);background:var(--panel-s);color:var(--tx);border:1px solid #22d3ee;border-radius:10px;padding:6px 12px;font-size:12px;text-align:center}#isoaviso[hidden]{display:none}
 #rutabox{margin-top:6px}#rutabox:empty{display:none}#rutabox .lnote{margin-top:6px}
+.imp{position:relative;width:32px;height:41px;z-index:3;cursor:pointer;outline-offset:2px}.imp-pin{position:absolute;inset:0;display:block;transform-origin:50% 100%}.imp-pin canvas{display:block;width:32px;height:41px}
+.imp-ring{position:absolute;left:50%;bottom:0;width:46px;height:46px;margin:0 0 -23px -23px;border:2.5px solid #e5322d;border-radius:50%;opacity:0;pointer-events:none}
+.imp.anim .imp-ring{animation:impring 2s ease-out infinite}.imp.anim .imp-pin{animation:imppin 2s ease-in-out infinite}
+@keyframes impring{0%{transform:scale(.25);opacity:.75}100%{transform:scale(1);opacity:0}}@keyframes imppin{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+.tabhidden .imp .imp-ring,.tabhidden .imp .imp-pin{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.imp.anim .imp-ring,.imp.anim .imp-pin{animation:none}}
 .locpin{width:42px;height:54px;z-index:4;cursor:pointer}.locpin canvas{display:block;width:42px;height:54px}
 #locres{font-size:12px;line-height:1.5}#locres code{display:block;font:12px/1.6 var(--mono);color:var(--tx);white-space:pre-wrap;margin:8px 0}
 #locres .lnote{margin:8px 0 0;padding:0 0 0 8px;border-left:2px solid var(--warn-bd);color:var(--warn-tx)}#locres .lerr{color:var(--err)}#locres .row button{padding:6px 10px}
@@ -829,7 +835,7 @@ const PINS = {
 const LOC_PIN = { drop: 1, flat: 1, ring: '#e5322d', fill: '#ffffff', g: 'plane' };
 /* Pines de PUNTOS de la estación: cabeza cuadrada, para no confundirlos con los servicios (redondos). Restricciones = color pleno; el resto, fondo oscuro. */
 const PT_PINS = {
-  cierre:    { sq: 1, ring: '#f43f5e', fill: '#f43f5e', gc: '#fff',    g: 'warn' },
+  cierre:    { tri: 1, ring: '#e5322d', light: '#ffb000' },                // impedimento de acceso: señal triangular con barrera y una luz ámbar (dibujo plano propio)
   puente:    { sq: 1, ring: '#fb923c', fill: '#fb923c', gc: '#14171c', g: 'warn' },
   obstaculo: { sq: 1, ring: '#facc15', fill: '#facc15', gc: '#14171c', g: 'warn' },
   acceso:    { sq: 1, ring: '#2dd4bf', g: 'gate' },
@@ -837,11 +843,24 @@ const PT_PINS = {
   otro:      { sq: 1, ring: '#9ca3af', g: 'dot' }
 };
 Object.assign(PT_PINS, PINS);                                                                // servicios de la estación: el mismo pin que los de OSM (sin cuadrado)
-const ptGrey = d => ({ ...d, ring: '#6b7280', fill: d.fill ? '#6b7280' : undefined, gc: d.fill ? '#e5e7eb' : undefined });   // sin verificar / vencido
+const ptGrey = d => ({ ...d, ring: '#6b7280', fill: d.fill ? '#6b7280' : undefined, gc: d.fill ? '#e5e7eb' : undefined, light: d.light ? '#9ca3af' : undefined });   // sin verificar / vencido
 /* Marcador: disco oscuro con aro de color por tipo y un pictograma blanco; el aro blanco exterior lo separa del satélite. */
 function pinCanvas(def) {
   const W = 56, H = 72, cx = 28, cy = 28, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
+  if (def.tri) {                                  // señal triangular de advertencia: borde de color, interior blanco, barrera a rayas y una luz; punta inferior = coordenada. Todo plano, sin sombras
+    const P = () => { x.beginPath(); x.moveTo(28, 7); x.lineTo(50, 50); x.lineTo(6, 50); x.closePath(); };
+    x.lineJoin = 'round'; x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineWidth = 14; P(); x.stroke(); P(); x.fill();
+    x.strokeStyle = def.ring; x.lineWidth = 8; P(); x.stroke();
+    x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.moveTo(20, 54); x.lineTo(36, 54); x.lineTo(28, 71); x.closePath(); x.stroke(); x.fill();
+    x.fillStyle = def.ring; x.beginPath(); x.moveTo(23.5, 54); x.lineTo(32.5, 54); x.lineTo(28, 66); x.closePath(); x.fill();
+    x.fillStyle = def.ring; [[21, 39, 3, 6], [34.5, 39, 3, 6]].forEach(([lx, ly, lw, lh]) => x.fillRect(lx, ly, lw, lh));           // patas
+    x.save(); x.beginPath(); x.rect(19, 32, 18, 7); x.clip(); x.fillStyle = '#fff'; x.fillRect(19, 32, 18, 7);
+    x.fillStyle = def.ring; for (let i = -1; i < 4; i++) { const x0 = 19 + i * 6; x.beginPath(); x.moveTo(x0, 39); x.lineTo(x0 + 3, 39); x.lineTo(x0 + 7, 32); x.lineTo(x0 + 4, 32); x.closePath(); x.fill(); }
+    x.restore(); x.strokeStyle = def.ring; x.lineWidth = 1.4; x.strokeRect(19, 32, 18, 7);
+    x.fillStyle = def.light || def.ring; x.beginPath(); x.arc(28, 26.5, 3.3, 0, Math.PI * 2); x.fill(); x.strokeStyle = def.ring; x.lineWidth = 1.2; x.stroke();
+    return c;
+  }
   const disc = (r, col) => { x.fillStyle = col; x.beginPath();
     if (def.sq) { const h = r * 0.92, k = r * 0.38; x.moveTo(cx - h + k, cy - h); x.arcTo(cx + h, cy - h, cx + h, cy + h, k); x.arcTo(cx + h, cy + h, cx - h, cy + h, k); x.arcTo(cx - h, cy + h, cx - h, cy - h, k); x.arcTo(cx - h, cy - h, cx + h, cy - h, k); x.closePath(); }
     else x.arc(cx, cy, r, 0, Math.PI * 2);
@@ -1333,11 +1352,25 @@ async function ensureStreets(force) {
    Firestore: estaciones/{OACI} {editores:[correos]} (a mano en la consola) y estaciones/{OACI}/puntos/{id}.
    Los ve todo usuario verificado; solo los editores crean, editan o borran. Sin historial: cada punto guarda su última verificación. */
 const EST_TYPES = {
-  cierre: { l: 'Vía cerrada / obra', c: '#f43f5e' }, puente: { l: 'Puente o paso restringido', c: '#fb923c' }, obstaculo: { l: 'Obstáculo', c: '#facc15' },
+  cierre: { l: 'Impedimento de acceso', c: '#e5322d' }, puente: { l: 'Puente o paso restringido', c: '#fb923c' }, obstaculo: { l: 'Obstáculo', c: '#facc15' },
   acceso: { l: 'Acceso / portón', c: '#2dd4bf' }, agua: { l: 'Punto de agua', c: '#38bdf8' }, otro: { l: 'Otro', c: '#e5e7eb' }
 };
 /* Servicios de emergencia registrados por la estación: mismas claves y pines que PINS (OSM). No caducan: los borra el administrador cuando dejan de existir. */
 for (const [k, d] of Object.entries(PINS)) EST_TYPES[k] = { l: d.name, c: d.ring, serv: 1 };
+/*IMPED-START*/
+/* IMPEDIMENTO DE ACCESO = tipo 'cierre' (la clave no cambia: hay puntos guardados y las reglas la admiten). 'motivo' solo existe en ese tipo. */
+const MOTIVOS = { puente: 'Puente averiado o caído', obra: 'Vía cerrada por obra', derrumbe: 'Derrumbe o deslizamiento', inundacion: 'Inundación', evento: 'Cierre por evento', barrera: 'Portón o barrera cerrada', otro: 'Otro' };
+const motivoValido = (tipo, m) => tipo === 'cierre' && typeof m === 'string' && Object.prototype.hasOwnProperty.call(MOTIVOS, m);
+const motivoTxt = (tipo, m) => (motivoValido(tipo, m) ? MOTIVOS[m] : '');
+const IMP_MAX_ANIM = 30;
+const ayudaTipo = t => t === 'cierre' ? 'El carro del SEI no puede pasar. PERISEI lo evitará al trazar rutas.'
+  : (t === 'puente' || t === 'obstaculo') ? 'Se puede pasar con cuidado. Si el carro no pasa, use Impedimento de acceso.' : '';
+const sugiereVence = (tipo, motivo) => tipo === 'cierre' && motivo === 'obra';                // solo una obra se propone vencer a 30 días
+/* Cómo se dibuja un punto: los impedimentos vigentes ('ok') son marcadores DOM (los primeros 30 con pulso, el resto quietos); el resto, la capa 'est'. n = cuántos hay ya. */
+const impModo = (tipo, estado, n) => tipo !== 'cierre' || estado !== 'ok' ? 'capa' : n < IMP_MAX_ANIM ? 'anim' : 'quieto';
+const impTitulo = (p) => ['Impedimento de acceso', motivoTxt('cierre', p.motivo), p.nombre].filter(Boolean).join(' · ');      // hover
+const impAria = p => `Impedimento de acceso: ${[motivoTxt('cierre', p.motivo), p.nombre].filter(Boolean).join(', ')}`;
+/*IMPED-END*/
 /*SERV-START*/
 /* Servicios de la estación frente a OSM: un pin OSM a menos de 80 m de un servicio de la estación del mismo tipo no se dibuja (cur.pois conserva todos). */
 function pinsSinDuplicados(pois, servicios, m = 80) {
@@ -1460,16 +1493,40 @@ function pintaPois() {                                              // pines OSM
   map.getSource('pois').setData(FC(pinsSinDuplicados(cur.pois, sv)));
 }
 function estRender() {
-  const out = [];
+  const out = [], imp = []; let nImp = 0;
   for (const p of est.pts.values()) {
     const s = estState(p);
     if (s === 'vencido' && !estCanEdit()) continue;               // los vencidos solo los ve un editor, para renovarlos o borrarlos
-    out.push(feat({ type: 'Point', coordinates: [p.lon, p.lat] }, { id: p.id, tipo: p.tipo, nombre: p.nombre, estado: s, ic: s === 'ok' ? p.tipo : 'g-' + p.tipo }));
+    const m = impModo(p.tipo, s, nImp);
+    if (m !== 'capa') { imp.push([p, m === 'anim']); nImp++; continue; }       // los impedimentos vigentes van como marcadores DOM, no en la capa
+    out.push(feat({ type: 'Point', coordinates: [p.lon, p.lat] }, { id: p.id, tipo: p.tipo, nombre: p.nombre, motivo: motivoTxt(p.tipo, p.motivo), estado: s, ic: s === 'ok' ? p.tipo : 'g-' + p.tipo }));
   }
-  map.getSource('est').setData(FC(out)); pintaPois(); estInfo(); isoOrigenCambio();
+  map.getSource('est').setData(FC(out)); impRender(imp); pintaPois(); estInfo(); isoOrigenCambio();
 }
+const impMarkers = [];
+function impClear() { impMarkers.splice(0).forEach(m => m.remove()); }
+function impRender(lista) {                                         // marcadores DOM de los impedimentos vigentes; se rehacen en cada estRender
+  impClear();
+  const ck = document.querySelector('[data-l="est"]'), ver = !ck || ck.checked;
+  for (const [p, anim] of lista) {
+    const el = Object.assign(document.createElement('div'), { className: 'imp' + (anim ? ' anim' : ''), tabIndex: 0 });
+    el.setAttribute('role', 'button'); el.setAttribute('aria-label', impAria(p));
+    el.innerHTML = '<span class="imp-ring" aria-hidden="true"></span><span class="imp-pin" aria-hidden="true"></span>';
+    el.querySelector('.imp-pin').appendChild(pinCanvas(PT_PINS.cierre));
+    const abrir = ev => { if (creando) return; ev.stopPropagation(); if (hov) { hov.remove(); hov = null; } estPopup(p.id); };   // en modo crear el toque pasa al mapa y coloca el punto
+    el.addEventListener('click', abrir);
+    el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrir(ev); } });
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      el.addEventListener('mouseenter', () => { if (creando) return; if (hov) hov.remove(); hov = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: 'none', className: 'hovtip', anchor: 'bottom', offset: [0, -46] }).addTo(map).setLngLat([p.lon, p.lat]).setText(impTitulo(p)); });
+      el.addEventListener('mouseleave', () => { if (hov) { hov.remove(); hov = null; } });
+    }
+    if (!ver) el.style.display = 'none';
+    impMarkers.push(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([p.lon, p.lat]).addTo(map));
+  }
+}
+document.addEventListener('visibilitychange', () => document.body.classList.toggle('tabhidden', document.hidden));   // el pulso se pausa con la pestaña oculta
 async function estLoad() {
-  isoReset(); rutaClear();
+  isoReset(); rutaClear(); impClear();
   if (est.unsub) { est.unsub(); est.unsub = null; }
   Object.assign(est, { oaci: /^[A-Z]{4}$/.test(cur.code) ? cur.code : null, editor: false, pts: new Map(), st: 'carga', t: null });
   map.getSource('est').setData(FC([]));
@@ -1491,7 +1548,7 @@ async function estLoad() {
     snap.forEach(d => {
       const x = d.data({ serverTimestamps: 'estimate' });
       if (!x.verificado || typeof x.lat !== 'number' || typeof x.lon !== 'number') return;
-      est.pts.set(d.id, { id: d.id, tipo: x.tipo, nombre: x.nombre || '', nota: x.nota || '', lat: x.lat, lon: x.lon, verificado: x.verificado.toDate(), vence: x.vence ? x.vence.toDate() : null });
+      est.pts.set(d.id, { id: d.id, tipo: x.tipo, nombre: x.nombre || '', nota: x.nota || '', motivo: motivoValido(x.tipo, x.motivo) ? x.motivo : null, lat: x.lat, lon: x.lon, verificado: x.verificado.toDate(), vence: x.vence ? x.vence.toDate() : null });
     });
     try { localStorage.setItem(ck, JSON.stringify({ t: est.t, pts: [...est.pts.values()].map(p => ({ ...p, verificado: +p.verificado, vence: p.vence ? +p.vence : null })) })); } catch { /* sin almacenamiento */ }
     estRender();
@@ -1501,7 +1558,7 @@ function estPopup(id) {
   const p = est.pts.get(id); if (!p) return;
   const s = estState(p), t = EST_TYPES[p.tipo] || EST_TYPES.otro;
   const ver = estServ(p.tipo) ? `Registrado el ${p.verificado.toLocaleDateString('es-CO')}` : s === 'viejo' ? `<span class="estw">Sin verificar: última revisión ${estAgo(p.verificado)}</span>` : s === 'vencido' ? '<span class="esto">Vencido</span>' : `Verificado ${estAgo(p.verificado)}`;
-  showPopup([p.lon, p.lat], `${PT_RESTR.has(p.tipo) ? `<span class="ptban" style="background:${t.c}">Restricción</span><br>` : ''}<b>${esc(p.nombre)}</b><br>${esc(t.l)}${p.nota ? `<br>${esc(p.nota)}` : ''}<br>${ver}${p.vence ? `<br>Vence: ${p.vence.toLocaleDateString('es-CO')}` : ''}
+  showPopup([p.lon, p.lat], `${PT_RESTR.has(p.tipo) ? `<span class="ptban" style="background:${t.c}">${p.tipo === 'cierre' ? 'Impedimento de acceso' : 'Restricción'}</span><br>` : ''}<b>${esc(p.nombre)}</b><br>${p.tipo === 'cierre' ? (motivoTxt('cierre', p.motivo) ? `<b>Motivo: ${esc(motivoTxt('cierre', p.motivo))}</b>` : '') : esc(t.l)}${p.nota ? `<br>${esc(p.nota)}` : ''}<br>${ver}${p.vence ? `<br>Vence: ${p.vence.toLocaleDateString('es-CO')}` : ''}
     <br>Desde ARP: ${(distance(cur.lat, cur.lon, p.lat, p.lon) / 1000).toFixed(2)} km · ${bearing(cur.lat, cur.lon, p.lat, p.lon).toFixed(0)}°
     <br><span class="estm">Informado por el personal de la estación ${esc(est.oaci)}, sin validación oficial. Confirme en campo.</span>
     ${estCanEdit() ? `<div>${estServ(p.tipo) ? '' : '<button id="ev">Verificado hoy</button> '}<button class="sec" id="ee">Editar</button> <button class="sec" id="ed">Eliminar</button></div><div id="em" class="estw"></div>` : ''}`, el => {
@@ -1518,23 +1575,27 @@ function estForm(ll, p) {                                           // ll = {lat
   const lat = p ? p.lat : ll.lat, lon = p ? p.lon : ll.lng, oaci = est.oaci;   // se publica en la estación que dice el título
   showPopup([lon, lat], `<b>${p ? 'Editar punto' : 'Nuevo punto en la estación'} ${esc(oaci)}</b><br><span class="estm">Lo verán todos los usuarios.</span>
     <select id="et" aria-label="Tipo de punto"${p && p.tipo === 'estacionsei' ? ' disabled' : ''}>${[['Servicios de emergencia', 1], ['Puntos de la estación', 0]].map(([g, sv]) => `<optgroup label="${g}">${Object.entries(EST_TYPES).filter(([k, v]) => !!v.serv === !!sv && (k !== 'estacionsei' || !p || p.tipo === 'estacionsei')).map(([k, v]) => `<option value="${k}"${p ? (p.tipo === k ? ' selected' : '') : (k === 'cierre' ? ' selected' : '')}>${v.l}</option>`).join('')}</optgroup>`).join('')}</select>
+    <div id="eh" class="estm"></div>
+    <select id="emo" aria-label="Motivo del impedimento" hidden><option value="">Elige el motivo</option>${Object.entries(MOTIVOS).map(([k, v]) => `<option value="${k}"${p && p.motivo === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
     <input id="en" type="text" maxlength="80" aria-label="Nombre del punto" placeholder="Qué es (ej. Puente angosto)" value="${esc(p ? p.nombre : '')}">
     <textarea id="eo" maxlength="300" rows="2" aria-label="Restricción o aviso" placeholder="Restricción o aviso (ej. No apto para vehículos pesados)">${esc(p ? p.nota : '')}</textarea>
     <label class="estm">Vence (opcional) <input id="ev" type="date" value="${p && p.vence ? ymd(p.vence) : ''}"></label>
     <div id="em" class="estw"></div><button id="es">${p ? 'Publicar' : 'Publicar en la estación'}</button> <button class="sec" id="ec">Cancelar</button>`, el => {
     const msg = el.querySelector('#em'), btn = el.querySelector('#es');
-    const et = el.querySelector('#et'), evn = el.querySelector('#ev'); let auto = false;       // obra: se propone vencer a 30 días (se puede cambiar o borrar)
-    const sug = () => { if (p) return; if (et.value === 'cierre') { if (!evn.value) { evn.value = ymd(new Date(Date.now() + 30 * DAY_MS)); auto = true; } } else if (auto) { evn.value = ''; auto = false; } };
+    const et = el.querySelector('#et'), evn = el.querySelector('#ev'), mo = el.querySelector('#emo'), eh = el.querySelector('#eh'); let auto = false;       // obra: se propone vencer a 30 días (se puede cambiar o borrar)
+    const sug = () => { if (p) return; if (sugiereVence(et.value, mo.value)) { if (!evn.value) { evn.value = ymd(new Date(Date.now() + 30 * DAY_MS)); auto = true; } } else if (auto) { evn.value = ''; auto = false; } };
     const nm = el.querySelector('#en'), aviso = 'Ya hay una Estación SEI: publicar la reemplaza.';
     const tg = () => { const sv = estServ(et.value); evn.closest('label').hidden = sv; if (sv) { evn.value = ''; auto = false; }   // los servicios no vencen
       const sei = et.value === 'estacionsei';
       if (sei && !nm.value.trim()) nm.value = 'Estación SEI';
       if (sei && est.pts.has(SEI_ID) && !(p && p.id === SEI_ID)) msg.textContent = aviso; else if (msg.textContent === aviso) msg.textContent = ''; };
-    et.onchange = () => { tg(); sug(); }; evn.oninput = () => { auto = false; }; tg(); sug();
+    const ay = () => { eh.textContent = ayudaTipo(et.value); eh.hidden = !eh.textContent; mo.hidden = et.value !== 'cierre'; if (mo.hidden) mo.value = ''; };
+    et.onchange = () => { tg(); ay(); sug(); }; mo.onchange = sug; evn.oninput = () => { auto = false; }; tg(); ay(); sug();
     el.querySelector('#ec').onclick = () => popup.remove();
     btn.onclick = async () => {
       const nombre = el.querySelector('#en').value.trim(), dv = el.querySelector('#ev').value;
       if (!nombre) { msg.textContent = 'Escribe qué es.'; return; }
+      if (et.value === 'cierre' && !motivoValido('cierre', mo.value)) { msg.textContent = 'Elige el motivo.'; mo.focus(); return; }
       const vence = dv && !estServ(et.value) ? new Date(dv + 'T23:59:59') : null;
       if (vence && vence < Date.now()) { msg.textContent = 'La fecha de vencimiento ya pasó.'; return; }
       if (!navigator.onLine) { msg.textContent = 'Sin conexión: no se puede publicar.'; return; }
@@ -1542,7 +1603,7 @@ function estForm(ll, p) {                                           // ll = {lat
       try {
         const { F, db, email } = estFS(), col = F.collection(db, 'estaciones', oaci, 'puntos'), ref = et.value === 'estacionsei' ? F.doc(col, SEI_ID) : p ? F.doc(col, p.id) : F.doc(col);   // la Estación SEI es una sola: id fijo, publicar de nuevo la mueve
         await F.setDoc(ref, { tipo: el.querySelector('#et').value, nombre, nota: el.querySelector('#eo').value.trim(), lat: +lat.toFixed(6), lon: +lon.toFixed(6),
-          verificado: F.serverTimestamp(), vence: vence ? F.Timestamp.fromDate(vence) : null, editor: email });
+          verificado: F.serverTimestamp(), vence: vence ? F.Timestamp.fromDate(vence) : null, editor: email, ...(et.value === 'cierre' ? { motivo: mo.value } : {}) });   // 'motivo' solo existe en un impedimento
         popup.remove(); setStatus('Punto publicado en la estación.', 'ok');
       } catch (e) { btn.disabled = false; msg.textContent = estErr(e); }
     };
@@ -2182,7 +2243,7 @@ const bindHover = () => {
     const p = h.properties, c = h.geometry.coordinates.slice();
     const tipo = h.layer.id.startsWith('pois') ? (POI_NAMES[p.kind] || p.kind) : (EST_TYPES[p.tipo]?.l || p.tipo);
     const nom = h.layer.id.startsWith('pois') ? (p.name || tipo) : (p.nombre || tipo);
-    const txt = `${PT_RESTR.has(p.tipo) ? 'Restricción · ' : ''}${nom}${nom !== tipo ? ' · ' + tipo : ''}`;
+    const txt = p.tipo === 'cierre' && !h.layer.id.startsWith('pois') ? impTitulo(p) : `${PT_RESTR.has(p.tipo) ? 'Restricción · ' : ''}${nom}${nom !== tipo ? ' · ' + tipo : ''}`;
     map.getCanvas().style.cursor = 'pointer';
     if (!hov) hov = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: 'none', className: 'hovtip', anchor: 'bottom', offset: [0, -44] }).addTo(map);
     hov.setLngLat(c).setText(txt);
@@ -2231,6 +2292,7 @@ function bindUI() {
     if (k === 'lugares') { document.querySelectorAll('.lbl').forEach(n => n.style.display = ck.checked ? '' : 'none'); placeNames(); return; }
     if (k === 'rings') ringMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none');
     if (k === 'grid') { gridMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none'); drawGridCells(); }
+    if (k === 'est') impMarkers.forEach(m => { m.getElement().style.display = ck.checked ? '' : 'none'; });
     if (k === 'corr') corrToggle(ck.checked);
     if (k === 'iso') isoToggle(ck.checked);
     setVisible(LAYER_MAP[k], ck.checked);

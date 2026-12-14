@@ -315,6 +315,38 @@ caso('7', 'La validación también aplica al editar', [
   ['nombre vacío', 'niega', () => updateDoc(doc(editor(), 'estaciones/SKYP/puntos/p1'), { nombre: '', verificado: serverTimestamp(), editor: EDITOR })]
 ]);
 
+/* 8 · Impedimento de acceso: campo 'motivo' (solo en el tipo cierre; un cierre sin motivo, de datos viejos, sigue siendo válido) */
+const MOT = ['puente', 'obra', 'derrumbe', 'inundacion', 'evento', 'barrera', 'otro'];
+const cierreViejo = () => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'estaciones/SKYP/puntos/cv'), { tipo: 'cierre', nombre: 'Cierre antiguo', nota: '', lat: 5.31, lon: -72.38, verificado: Timestamp.fromMillis(Date.now() - 40 * 864e5), vence: null, editor: EDITOR }));
+const cierreConMotivo = () => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'estaciones/SKYP/puntos/cm'), { tipo: 'cierre', motivo: 'obra', nombre: 'Obra', nota: '', lat: 5.31, lon: -72.38, verificado: Timestamp.fromMillis(Date.now() - 40 * 864e5), vence: null, editor: EDITOR }));
+caso('8', 'Motivo: cada una de las 7 claves con un cierre, el editor de SKYP lo publica', MOT.map(m => con('permite', `cierre con motivo ${m}`, { motivo: m })));
+caso('8', 'Motivo: solo en el tipo cierre', [
+  ...['puente', 'obstaculo', 'acceso', 'agua', 'otro', 'hospital', 'bomberos'].map(t => con('niega', `${t} con motivo`, { tipo: t, motivo: 'obra' })),
+  crea('niega', 'estacionsei con motivo (id estacion-sei)', sei({ motivo: 'obra' })),
+  ['estacionsei con motivo en el id fijo', 'niega', () => setDoc(doc(editor(), 'estaciones/SKYP/puntos/estacion-sei'), sei({ motivo: 'obra' }))]
+]);
+caso('8', 'Motivo: valor inválido', [
+  ...['Obra', 'obras', 'obra ', 'OBRA', 'accidente', 'otro motivo', '', 'estacion-sei'].map(m => con('niega', `"${m}"`, { motivo: m })),
+  con('niega', 'número', { motivo: 1 }), con('niega', 'null', { motivo: null }), con('niega', 'lista', { motivo: ['obra'] })
+]);
+caso('8', 'Cierre sin motivo (datos viejos) y «Verificado hoy»', [
+  crea('permite', 'cierre nuevo sin motivo', sin(punto(), 'motivo')),
+  ['«Verificado hoy» de un cierre viejo sin motivo', 'permite', async () => { await cierreViejo(); await updateDoc(doc(editor(), 'estaciones/SKYP/puntos/cv'), { verificado: serverTimestamp(), editor: EDITOR }); }],
+  ['«Verificado hoy» de un cierre con motivo', 'permite', async () => { await cierreConMotivo(); await updateDoc(doc(editor(), 'estaciones/SKYP/puntos/cm'), { verificado: serverTimestamp(), editor: EDITOR }); }],
+  ['editar un cierre viejo para ponerle motivo', 'permite', async () => { await cierreViejo(); await updateDoc(doc(editor(), 'estaciones/SKYP/puntos/cv'), { motivo: 'derrumbe', verificado: serverTimestamp(), editor: EDITOR }); }],
+  ['ponerle motivo inválido a un cierre existente', 'niega', async () => { await cierreViejo(); await updateDoc(doc(editor(), 'estaciones/SKYP/puntos/cv'), { motivo: 'x', verificado: serverTimestamp(), editor: EDITOR }); }],
+  ['ponerle motivo a un puente existente (p1)', 'niega', () => updateDoc(doc(editor(), 'estaciones/SKYP/puntos/p1'), { motivo: 'obra', verificado: serverTimestamp(), editor: EDITOR })],
+  ['cambiar a otro tipo un cierre con motivo sin quitarlo', 'niega', async () => { await cierreConMotivo(); await updateDoc(doc(editor(), 'estaciones/SKYP/puntos/cm'), { tipo: 'puente', verificado: serverTimestamp(), editor: EDITOR }); }]
+]);
+caso('8', 'Motivo: lector y editor de otra estación no escriben', [
+  ['lector crea un cierre con motivo, con su correo', 'niega', () => setDoc(doc(lector(), 'estaciones/SKYP/puntos/m1'), punto(LECTOR, { motivo: 'obra' }))],
+  ['lector crea un cierre con motivo, firmando como editor', 'niega', () => setDoc(doc(lector(), 'estaciones/SKYP/puntos/m2'), punto(EDITOR, { motivo: 'obra' }))],
+  ['editor de SKIB en SKYP', 'niega', () => setDoc(doc(ibEd(), 'estaciones/SKYP/puntos/m3'), punto(EDITOR_IB, { motivo: 'obra' }))],
+  ['editor de SKIB en la suya', 'permite', () => setDoc(doc(ibEd(), 'estaciones/SKIB/puntos/m4'), punto(EDITOR_IB, { motivo: 'obra' }))],
+  ['sin sesión', 'niega', () => setDoc(doc(anon(), 'estaciones/SKYP/puntos/m5'), punto(EDITOR, { motivo: 'obra' }))],
+  ['correo sin verificar', 'niega', () => setDoc(doc(como('u-sv', SINVER, false), 'estaciones/SKYP/puntos/m6'), punto(SINVER, { motivo: 'obra' }))]
+]);
+
 /* S · Sondeos de bordes. "Esperado" = lo que se deduce leyendo la regla; no implica que sea lo deseable. */
 caso('S', 'Lector recibe un punto vencido (el ocultamiento es solo del cliente)', [
   ['leer vencido', 'permite', async () => {

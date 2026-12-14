@@ -113,7 +113,7 @@ try {
   chk(rq.auth === 'Bearer t' && rq.b.tipo === 'ruta' && Math.abs(rq.b.origen[0] + 72.3843) < 1e-6 && Math.abs(rq.b.origen[1] - 5.3206) < 1e-6 && Math.abs(rq.b.destino[1] - 5.329) < 1e-6 && Object.keys(rq.b).sort().join() === 'destino,origen,tipo', 'pedido: tipo, origen = Estación SEI, destino = la mira, con ID token (' + JSON.stringify(rq.b) + ')');
   const tx = await s.ev(`rutabox.textContent`);
   chk(/≈ 4 min · 1,8 km por vías de OSM \(vehículo pesado, sin tráfico\)/.test(tx) && /desde la Estación SEI/.test(tx) && /Estimado, no verificado: confirme en campo\./.test(tx), 'resultado: ≈ 4 min · 1,8 km …, desde la Estación SEI, aviso de estimado (' + tx.replace(/\s+/g, ' ') + ')');
-  chk(/Cerca de la ruta: Obra en la vía \(Vía cerrada \/ obra\)/.test(tx) && !/Puente vencido|Puente angosto/.test(tx), 'Cerca de la ruta: solo la obra (el puente vencido y el lejano no)');
+  chk(/Cerca de la ruta: Obra en la vía \(Impedimento de acceso\)/.test(tx) && !/Puente vencido|Puente angosto/.test(tx), 'Cerca de la ruta: solo la obra (el puente vencido y el lejano no)');
   chk(await s.ev(`(() => { const L = map.getStyle().layers.map(l => l.id), r = L.indexOf('ruta'); return map.getSource('ruta').serialize().data.features.length === 1 && r > 0 && r < L.indexOf('pois-x') && r < L.indexOf('est') && L.indexOf('ruta-halo') < r; })()`), 'la línea (con halo) está en la capa «ruta», debajo de los pines de servicio y de la estación');
   await foto(s, 'ruta-con-sei-restriccion-escritorio.png');
   chk(await s.ev(`!!document.querySelector('.locpin canvas')`), 'la mira (pin) sigue encima');
