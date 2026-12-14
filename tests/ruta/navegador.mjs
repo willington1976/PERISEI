@@ -87,17 +87,27 @@ await mkdir(SALIDA, { recursive: true });
 const UBICA = c => `(() => { loctxt.value = '${c}'; locate(); })()`;
 const quieto = s => s.ev(`new Promise(r => { const t = setInterval(() => { if (!map.isMoving()) { clearInterval(t); r(); } }, 300); })`);
 const DEST = '5.3290, -72.3760';
+/* Espera con sondeo (tope 20 s) en vez de una pausa fija: si se agota, cuenta como fallo y dice qué se esperaba y qué se vio. */
+const hasta = async (s, cond, esperaba, visto, paso = 250) => {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 20000) { let v = false; try { v = await s.ev(`!!(${cond})`); } catch { v = false; } if (v) return true; await espera(paso); }
+  let obs; try { obs = await s.ev(visto || `(${cond})`); } catch (e) { obs = 'sin lectura: ' + e.message; }
+  chk(false, `ESPERA AGOTADA (20 s): se esperaba ${esperaba}; se vio ${JSON.stringify(obs)}`); return false;
+};
+const RUTA1 = `map.getSource('ruta').serialize().data.features.length === 1`, RUTA0 = `map.getSource('ruta').serialize().data.features.length === 0`;
+const LR = `!!document.getElementById('lr')`, ISO3 = `document.querySelectorAll('.isolbl').length === 3`;
+const ESTADO = `({ruta: map.getSource('ruta').serialize().data.features.length, box: rutabox.textContent.slice(0, 120), alert: !document.getElementById('alert').hidden, msg: alertmsg.textContent, iso: document.getElementById('iso').checked, reqs: window.__reqs.length, status: (document.getElementById('status') || {}).textContent})`;
 
 try {
   /* ---- A · escritorio, con Estación SEI ---- */
   let s = await sesion(1280, 800, false, true, true);
   chk(await s.ev(`!document.getElementById('lr')`), 'sin resultado de Ubicar no hay botón «Ruta desde la estación»');
-  await s.ev(UBICA(DEST)); await espera(1200); await quieto(s);
+  await s.ev(UBICA(DEST)); await hasta(s, LR, 'el botón «Ruta desde la estación»', ESTADO); await quieto(s);
   chk(await s.ev(`(() => { const b = document.getElementById('lr'); return !!b && b.parentElement === document.getElementById('lq').parentElement && b.textContent === 'Ruta desde la estación'; })()`), 'con resultado de Ubicar aparece el botón junto a Crear punto aquí y Quitar');
   chk(await s.ev(`window.__reqs.length === 0`), 'no se consultó nada solo');
-  await s.ev(`(() => { const b = document.getElementById('lr'); b.click(); b.click(); })()`); await espera(300);
+  await s.ev(`(() => { const b = document.getElementById('lr'); b.click(); b.click(); })()`); await hasta(s, `document.getElementById('lr').disabled`, 'el botón bloqueado mientras calcula', ESTADO, 50);
   chk(await s.ev(`document.getElementById('lr').disabled && /Calculando/.test(rutabox.textContent)`), 'mientras calcula: botón bloqueado y estado «Calculando ruta…»');
-  await espera(1500); await quieto(s); await espera(1500);
+  await hasta(s, RUTA1, 'la ruta dibujada', ESTADO); await quieto(s);
   chk(await s.ev(`window.__reqs.length === 1`), 'doble toque: un solo pedido');
   const rq = await s.ev(`window.__reqs[0]`);
   chk(rq.auth === 'Bearer t' && rq.b.tipo === 'ruta' && Math.abs(rq.b.origen[0] + 72.3843) < 1e-6 && Math.abs(rq.b.origen[1] - 5.3206) < 1e-6 && Math.abs(rq.b.destino[1] - 5.329) < 1e-6 && Object.keys(rq.b).sort().join() === 'destino,origen,tipo', 'pedido: tipo, origen = Estación SEI, destino = la mira, con ID token (' + JSON.stringify(rq.b) + ')');
@@ -108,74 +118,74 @@ try {
   await foto(s, 'ruta-con-sei-restriccion-escritorio.png');
   chk(await s.ev(`!!document.querySelector('.locpin canvas')`), 'la mira (pin) sigue encima');
   // repetir Ubicar borra la ruta
-  await s.ev(UBICA('5.3270, -72.3780')); await espera(1000);
+  await s.ev(UBICA('5.3270, -72.3780')); await hasta(s, `${RUTA0} && rutabox.textContent === ''`, 'la ruta borrada al repetir Ubicar', ESTADO);
   chk(await s.ev(`map.getSource('ruta').serialize().data.features.length === 0 && rutabox.textContent === ''`), 'repetir Ubicar borra la ruta');
-  await s.ev(`document.getElementById('lr').click()`); await espera(2500);
+  await s.ev(`document.getElementById('lr').click()`); await hasta(s, RUTA1, 'la nueva ruta', ESTADO);
   chk(await s.ev(`map.getSource('ruta').serialize().data.features.length === 1`), 'nueva ruta tras repetir Ubicar');
-  await s.ev(`document.getElementById('lq').click()`); await espera(300);
+  await s.ev(`document.getElementById('lq').click()`); await hasta(s, `${RUTA0} && document.getElementById('locres').hidden`, 'la ruta borrada al quitar la mira', ESTADO);
   chk(await s.ev(`map.getSource('ruta').serialize().data.features.length === 0`), 'Quitar la mira borra la ruta');
   // sin conexión
-  await s.ev(UBICA(DEST)); await espera(800);
+  await s.ev(UBICA(DEST)); await hasta(s, LR, 'el botón de ruta', ESTADO);
   await s.ev(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })`); const n0 = await s.ev(`window.__reqs.length`);
-  await s.ev(`document.getElementById('lr').click()`); await espera(500);
+  await s.ev(`document.getElementById('lr').click()`); await hasta(s, `/Sin conexión/.test(rutabox.textContent)`, 'el mensaje «Sin conexión»', ESTADO);
   chk(/Sin conexión/.test(await s.ev(`rutabox.textContent`)) && await s.ev(`window.__reqs.length`) === n0, 'sin conexión: mensaje y no llama');
   await s.ev(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })`);
   // isócronas
   await s.ev(`document.getElementById('lq').click()`); await s.ev(`map.jumpTo({ center: [-72.3843, 5.3206], zoom: 14.2, pitch: 0, bearing: 0 })`); await quieto(s);
   const n1 = await s.ev(`window.__reqs.length`);
   chk(await s.ev(`!document.getElementById('iso').checked && window.__reqs.length === ${n1}`), 'las isócronas no se piden solas (casilla apagada)');
-  await s.ev(`document.getElementById('iso').click()`); await espera(300);
-  chk(await s.ev(`/Calculando/.test(document.getElementById('status').textContent || '') || true`), 'estado de carga');
-  await espera(2500); await quieto(s); await espera(1200);
+  await s.ev(`document.getElementById('iso').click()`);
+  chk(await hasta(s, `/Calculando alcance/.test(document.getElementById('status').textContent || '')`, 'el estado «Calculando alcance…»', ESTADO, 50), 'estado de carga mientras se piden las isócronas');
+  await hasta(s, ISO3, 'los tres rótulos de isócronas', ESTADO); await quieto(s);
   chk(await s.ev(`window.__reqs.length === ${n1} + 1 && window.__reqs[${n1}].b.tipo === 'isocronas' && window.__reqs[${n1}].b.destino === undefined`), 'una sola consulta de isócronas, sin destino');
   chk(await s.ev(`[...document.querySelectorAll('.isolbl')].map(e => e.textContent).sort().join('|') === '10 min|15 min|5 min' && !document.getElementById('isoaviso').hidden && /Estimado, no verificado/.test(document.getElementById('isoaviso').textContent)`), 'tres rótulos «5 min», «10 min», «15 min» y aviso «Estimado, no verificado»');
   chk(await s.ev(`(() => { const f = map.getSource('iso').serialize().data.features; return f.length === 3 && f[0].properties.min === 15 && f[2].properties.min === 5 && f[2].properties.op > f[1].properties.op && f[1].properties.op > f[0].properties.op; })()`), 'polígonos anidados: 15 min abajo y 5 min el más intenso');
   chk(await s.ev(`map.getLayoutProperty('iso-fill', 'visibility') === 'visible' && !!localStorage.getItem(claveIso('SKYP', [-72.3843, 5.3206]))`), 'capa visible y caché guardada con la clave estación + origen + perfil');
   await foto(s, 'isocronas-escritorio.png');
-  await s.ev(`document.getElementById('iso').click()`); await espera(300);
+  await s.ev(`document.getElementById('iso').click()`); await hasta(s, `document.getElementById('isoaviso').hidden`, 'el aviso de isócronas oculto', ESTADO);
   chk(await s.ev(`map.getLayoutProperty('iso-fill', 'visibility') === 'none' && [...document.querySelectorAll('.isolbl')].every(e => e.style.display === 'none') && document.getElementById('isoaviso').hidden && !!localStorage.getItem(claveIso('SKYP', [-72.3843, 5.3206]))`), 'desmarcar oculta las isócronas y conserva la caché');
-  await s.ev(`isoLimpiar()`); await s.ev(`document.getElementById('iso').click()`); await espera(800);
+  await s.ev(`isoLimpiar()`); await s.ev(`document.getElementById('iso').click()`); await hasta(s, ISO3, 'las isócronas dibujadas desde la caché', ESTADO);
   chk(await s.ev(`window.__reqs.length === ${n1} + 1 && document.querySelectorAll('.isolbl').length === 3`), 'al marcar de nuevo se dibuja desde la caché sin consultar');
   await s.ev(`document.getElementById('iso').click()`);
   await s.ev(`(() => { const k = claveIso('SKYP', [-72.3843, 5.3206]), r = JSON.parse(localStorage.getItem(k)); r.t -= 8 * 864e5; localStorage.setItem(k, JSON.stringify(r)); isoLimpiar(); })()`);
-  await s.ev(`document.getElementById('iso').click()`); await espera(2500);
+  await s.ev(`document.getElementById('iso').click()`); await hasta(s, `window.__reqs.length === ${n1} + 2 && ${ISO3}`, 'una nueva consulta por caché vencida', ESTADO);
   chk(await s.ev(`window.__reqs.length === ${n1} + 2`), 'con la caché de más de 7 días se vuelve a consultar');
   // origen distinto: la caché no aplica
   await s.ev(`document.getElementById('iso').click()`);
-  await s.ev(`(() => { est.pts.set('estacion-sei', { ...est.pts.get('estacion-sei'), lat: 5.3190 }); isoLimpiar(); document.getElementById('iso').click(); })()`); await espera(2500);
+  await s.ev(`(() => { est.pts.set('estacion-sei', { ...est.pts.get('estacion-sei'), lat: 5.3190 }); isoLimpiar(); document.getElementById('iso').click(); })()`); await hasta(s, `window.__reqs.length === ${n1} + 3 && ${ISO3}`, 'otra consulta al moverse la estación', ESTADO);
   chk(await s.ev(`window.__reqs.length === ${n1} + 3 && window.__reqs[${n1} + 2].b.origen[1] === 5.319`), 'si la Estación SEI se mueve, la caché no aplica y se pide de nuevo');
   await s.cerrar();
 
   /* ---- B · escritorio, sin Estación SEI, y errores ---- */
   s = await sesion(1280, 800, false, true, false);
-  await s.ev(UBICA(DEST)); await espera(1200);
-  await s.ev(`document.getElementById('lr').click()`); await espera(2500); await quieto(s); await espera(1200);
+  await s.ev(UBICA(DEST)); await hasta(s, LR, 'el botón de ruta (sin Estación SEI)', ESTADO);
+  await s.ev(`document.getElementById('lr').click()`); await hasta(s, `${RUTA1} && /≈/.test(rutabox.textContent)`, 'la ruta desde el ARP', ESTADO); await quieto(s);
   const rq2 = await s.ev(`window.__reqs[0].b.origen`);
   chk(Math.abs(rq2[0] + 72.384228) < 1e-5 && Math.abs(rq2[1] - 5.319144) < 1e-5 && /desde el centro del aeródromo \(no hay Estación SEI\)/.test(await s.ev(`rutabox.textContent`)), 'sin Estación SEI: origen = ARP y rótulo «desde el centro del aeródromo (no hay Estación SEI)»');
-  chk(!/Cerca de la ruta/.test(await s.ev(`rutabox.textContent`)) || true, 'sin restricciones cercanas no se muestra la frase');
+  chk(await s.ev(`/Cerca de la ruta/.test(rutabox.textContent) === (restriccionesCercanas(map.getSource('ruta').serialize().data.features[0].geometry.coordinates, [...est.pts.values()]).length > 0)`), 'la frase «Cerca de la ruta» aparece solo si hay restricciones cercanas');
   await foto(s, 'ruta-sin-sei-escritorio.png');
-  await s.ev(`(() => { window.__MODO = 'cuota'; document.getElementById('lr').click(); })()`); await espera(1800);
+  await s.ev(`(() => { window.__MODO = 'cuota'; document.getElementById('lr').click(); })()`); await hasta(s, `/Se agotó el límite diario/.test(rutabox.textContent) && !document.getElementById('alert').hidden`, 'el mensaje de cuota en el resultado y en el aviso rojo', ESTADO);
   chk(/Se agotó el límite diario de consultas de rutas; intente mañana\./.test(await s.ev(`rutabox.textContent`)) && !document_hidden(await s.ev(`!document.getElementById('alert').hidden`)), 'error 429: mensaje en el resultado y en el aviso rojo');
   await foto(s, 'ruta-error-cuota-escritorio.png');
-  await s.ev(`(() => { window.__MODO = 'ok'; document.getElementById('alertx').click(); document.getElementById('lr').click(); })()`); await espera(2500);
+  await s.ev(`(() => { window.__MODO = 'ok'; document.getElementById('alertx').click(); document.getElementById('lr').click(); })()`); await hasta(s, RUTA1, 'la ruta tras reintentar', ESTADO);
   chk(await s.ev(`map.getSource('ruta').serialize().data.features.length === 1`), 'tras el error se puede reintentar');
-  await s.ev(`(() => { window.__MODO = 'cuota'; document.getElementById('lq').click(); document.getElementById('iso').click(); })()`); await espera(8000);
+  await s.ev(`(() => { window.__MODO = 'cuota'; document.getElementById('lq').click(); document.getElementById('iso').click(); })()`); await hasta(s, `!document.getElementById('iso').checked && !document.getElementById('alert').hidden && /límite diario/.test(document.getElementById('alertmsg').textContent)`, 'casilla desmarcada y aviso rojo de cuota en isócronas', ESTADO);
   chk(await s.ev(`!document.getElementById('iso').checked && !document.getElementById('alert').hidden && /límite diario/.test(document.getElementById('alertmsg').textContent)`), 'isócronas con error: casilla desmarcada y aviso rojo');
   await s.cerrar();
 
   /* ---- C · móvil ---- */
   s = await sesion(390, 844, true, true, true);
-  await s.ev(UBICA(DEST)); await espera(1500); await quieto(s);
+  await s.ev(UBICA(DEST)); await hasta(s, LR, 'el botón de ruta (móvil)', ESTADO); await quieto(s);
   const bh = await s.ev(`Math.round(document.getElementById('lr').getBoundingClientRect().height)`);
   chk(bh >= 44, 'móvil: el botón de ruta mide al menos 44 px (' + bh + ')');
-  await s.ev(`document.getElementById('lr').click()`); await espera(2800); await quieto(s); await espera(1500);
+  await s.ev(`document.getElementById('lr').click()`); await hasta(s, RUTA1, 'la ruta dibujada (móvil)', ESTADO); await quieto(s);
   const sheet = await s.ev(`(() => { const p = document.getElementById('panel').getBoundingClientRect(), m = map.project(map.getSource('ruta').serialize().data.features[0].geometry.coordinates[0]); return { top: Math.round(p.top), y: Math.round(m.y) }; })()`);
   chk(sheet.y < sheet.top, 'móvil: la ruta se encuadra por encima de la hoja (' + JSON.stringify(sheet) + ')');
   await foto(s, 'ruta-movil.png');
-  await s.ev(`(() => { window.__MODO = 'sinruta'; document.getElementById('lr').click(); })()`); await espera(1800);
+  await s.ev(`(() => { window.__MODO = 'sinruta'; document.getElementById('lr').click(); })()`); await hasta(s, `/No se encontró una ruta/.test(rutabox.textContent)`, 'el mensaje «sin ruta» (móvil)', ESTADO);
   await foto(s, 'ruta-error-movil.png');
   await s.ev(`(() => { window.__MODO = 'ok'; document.getElementById('alertx').click(); })()`);
-  await s.ev(`document.getElementById('iso').click()`); await espera(3000); await quieto(s); await espera(1500);
+  await s.ev(`document.getElementById('iso').click()`); await hasta(s, ISO3, 'los tres rótulos de isócronas (móvil)', ESTADO); await quieto(s);
   await foto(s, 'isocronas-movil.png');
   await s.cerrar();
 } finally { chrome.kill(); srv.close(); }
