@@ -243,13 +243,21 @@ caso('6', 'Sin config/admin nadie es administrador', [
   ['escribir estación', 'niega', escribe('SKYP', { editores: [LECTOR] })]
 ]);
 
+const SERV = ['hospital', 'clinica', 'bomberos', 'policia', 'cruzroja', 'defensacivil', 'ejercito'];
+/* Servicios de emergencia: mismo permiso que cualquier punto */
+caso('5', 'Servicios: el editor de SKYP los crea (sin vencimiento)', SERV.map(t => [t, 'permite', () => setDoc(doc(editor(), `estaciones/SKYP/puntos/s-${t}`), punto(EDITOR, { tipo: t, nota: '', vence: null }))]));
+caso('4', 'Servicios: un lector no los crea ni firmando como editor', SERV.flatMap(t => [
+  [`${t} (lector)`, 'niega', () => setDoc(doc(lector(), `estaciones/SKYP/puntos/s-${t}`), punto(LECTOR, { tipo: t }))],
+  [`${t} (lector firmando como editor)`, 'niega', () => setDoc(doc(lector(), `estaciones/SKYP/puntos/s-${t}`), punto(EDITOR, { tipo: t }))]]));
+caso('5', 'Servicios: el editor de SKIB no los crea en SKYP', SERV.map(t => [t, 'niega', () => setDoc(doc(como('u-ib', EDITOR_IB), `estaciones/SKYP/puntos/s-${t}`), punto(EDITOR_IB, { tipo: t }))]));
+
 /* 7 · Datos inválidos (cada uno cambia una sola cosa respecto a un punto válido) */
 let n = 0;
 const crea = (esp, d, data) => [d, esp, () => setDoc(doc(editor(), `estaciones/SKYP/puntos/t${++n}`), data)];
 const con = (esp, d, extra) => crea(esp, d, punto(EDITOR, extra));
-caso('7', 'Tipos: los 6 de EST_TYPES sí, el resto no', [
-  ...['cierre', 'puente', 'obstaculo', 'acceso', 'agua', 'otro'].map(t => con('permite', t, { tipo: t })),
-  ...['riesgo', 'referencia', 'reunion', 'hospital', 'Cierre', ''].map(t => con('niega', `"${t}"`, { tipo: t })),
+caso('7', 'Tipos: los 13 de EST_TYPES (6 puntos + 7 servicios) sí, el resto no', [
+  ...['cierre', 'puente', 'obstaculo', 'acceso', 'agua', 'otro', ...SERV].map(t => con('permite', t, { tipo: t })),
+  ...['riesgo', 'referencia', 'reunion', 'Hospital', 'hospitales', 'Cierre', ''].map(t => con('niega', `"${t}"`, { tipo: t })),
   con('niega', 'número', { tipo: 1 })
 ]);
 caso('7', 'Latitud y longitud', [

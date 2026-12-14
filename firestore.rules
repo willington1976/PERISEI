@@ -33,7 +33,8 @@ service cloud.firestore {
       let d = request.resource.data;
       return d.keys().hasOnly(['tipo', 'nombre', 'nota', 'lat', 'lon', 'verificado', 'vence', 'editor'])
         && d.keys().hasAll(['tipo', 'nombre', 'lat', 'lon', 'verificado', 'editor'])
-        && d.tipo in ['cierre', 'puente', 'obstaculo', 'acceso', 'agua', 'otro']
+        && d.tipo in ['cierre', 'puente', 'obstaculo', 'acceso', 'agua', 'otro',
+          'hospital', 'clinica', 'bomberos', 'policia', 'cruzroja', 'defensacivil', 'ejercito']
         && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 80
         && (!('nota' in d) || (d.nota is string && d.nota.size() <= 300))
         && d.lat is number && d.lat >= -90 && d.lat <= 90
