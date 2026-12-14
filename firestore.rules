@@ -29,12 +29,13 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/estaciones/$(oaci))
         && get(/databases/$(database)/documents/estaciones/$(oaci)).data.editores.hasAny([correo()]);
     }
-    function puntoValido() {
+    function puntoValido(id) {
       let d = request.resource.data;
       return d.keys().hasOnly(['tipo', 'nombre', 'nota', 'lat', 'lon', 'verificado', 'vence', 'editor'])
         && d.keys().hasAll(['tipo', 'nombre', 'lat', 'lon', 'verificado', 'editor'])
         && d.tipo in ['cierre', 'puente', 'obstaculo', 'acceso', 'agua', 'otro',
-          'hospital', 'clinica', 'bomberos', 'policia', 'cruzroja', 'defensacivil', 'ejercito']
+          'hospital', 'clinica', 'bomberos', 'policia', 'cruzroja', 'defensacivil', 'ejercito', 'estacionsei']
+        && ((d.tipo == 'estacionsei') == (id == 'estacion-sei'))   // una sola Estación SEI por estación: solo ese tipo usa ese id, y ese id solo ese tipo
         && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 80
         && (!('nota' in d) || (d.nota is string && d.nota.size() <= 300))
         && d.lat is number && d.lat >= -90 && d.lat <= 90
@@ -67,7 +68,7 @@ service cloud.firestore {
       // Puntos de la estación: los ve todo usuario verificado del dominio; solo editan los editores
       match /puntos/{id} {
         allow read: if institucional();
-        allow create, update: if esEditor(oaci) && puntoValido();
+        allow create, update: if esEditor(oaci) && puntoValido(id);
         allow delete: if esEditor(oaci);
       }
     }

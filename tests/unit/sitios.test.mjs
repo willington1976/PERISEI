@@ -13,9 +13,9 @@ const SERV = ['hospital', 'clinica', 'bomberos', 'policia', 'cruzroja', 'defensa
 const DEG = 1 / 111320;                                    // grados de latitud por metro (aprox.)
 const poi = (kind, lat, lon) => ({ type: 'Feature', properties: { kind }, geometry: { type: 'Point', coordinates: [lon, lat] } });
 
-test('los 7 servicios usan las mismas claves que PINS y quedan marcados como servicio', () => {
-  assert.deepEqual(Object.keys(S.PINS), SERV);
-  for (const k of SERV) { assert.equal(S.estServ(k), true); assert.equal(S.EST_TYPES[k].l, S.PINS[k].name); }
+test('los 7 servicios (+ la Estación SEI) usan las mismas claves que PINS y quedan marcados como servicio', () => {
+  assert.deepEqual(Object.keys(S.PINS), [...SERV, 'estacionsei']);
+  for (const k of [...SERV, 'estacionsei']) { assert.equal(S.estServ(k), true); assert.equal(S.EST_TYPES[k].l, S.PINS[k].name); }
   for (const k of ['cierre', 'puente', 'obstaculo', 'acceso', 'agua', 'otro']) assert.equal(S.estServ(k), false);
   assert.equal(S.estServ('inventado'), false);
 });

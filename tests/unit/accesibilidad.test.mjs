@@ -5,7 +5,7 @@ const css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'));
 
 /* ---------- D-08: etiquetas ---------- */
 test('D-08: el formulario de punto tiene nombre accesible en todos sus campos', () => {
-  assert.match(html, /<select id="et" aria-label="Tipo de punto">/);
+  assert.match(html, /<select id="et" aria-label="Tipo de punto"/);
   assert.match(html, /<input id="en" type="text" maxlength="80" aria-label="Nombre del punto"/);
   assert.match(html, /<textarea id="eo" maxlength="300" rows="2" aria-label="Restricción o aviso"/);
   assert.match(html, /<label class="estm">Vence \(opcional\) <input id="ev" type="date"/);      // ya tenía etiqueta asociada

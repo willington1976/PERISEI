@@ -251,13 +251,39 @@ caso('4', 'Servicios: un lector no los crea ni firmando como editor', SERV.flatM
   [`${t} (lector firmando como editor)`, 'niega', () => setDoc(doc(lector(), `estaciones/SKYP/puntos/s-${t}`), punto(EDITOR, { tipo: t }))]]));
 caso('5', 'Servicios: el editor de SKIB no los crea en SKYP', SERV.map(t => [t, 'niega', () => setDoc(doc(como('u-ib', EDITOR_IB), `estaciones/SKYP/puntos/s-${t}`), punto(EDITOR_IB, { tipo: t }))]));
 
+/* Estación SEI: una por estación, siempre en el documento 'estacion-sei' */
+const sei = (extra = {}) => punto(EDITOR, { tipo: 'estacionsei', nombre: 'Estación SEI', nota: '', vence: null, ...extra });
+const ibEd = () => como('u-ib', EDITOR_IB);
+caso('5', 'Estación SEI: el editor de SKYP la crea, la mueve y la borra', [
+  ['crear con id estacion-sei', 'permite', () => setDoc(doc(editor(), 'estaciones/SKYP/puntos/estacion-sei'), sei())],
+  ['volver a publicarla (mueve el punto)', 'permite', async () => { await setDoc(doc(editor(), 'estaciones/SKYP/puntos/estacion-sei'), sei()); await setDoc(doc(editor(), 'estaciones/SKYP/puntos/estacion-sei'), sei({ lat: 5.3, lon: -72.4 })); }],
+  ['borrarla', 'permite', async () => { await setDoc(doc(editor(), 'estaciones/SKYP/puntos/estacion-sei'), sei()); await deleteDoc(doc(editor(), 'estaciones/SKYP/puntos/estacion-sei')); }]
+]);
+caso('5', 'Estación SEI: el id y el tipo van juntos', [
+  ['tipo estacionsei con otro id', 'niega', () => setDoc(doc(editor(), 'estaciones/SKYP/puntos/otra'), sei())],
+  ['tipo estacionsei con id de otro servicio', 'niega', () => setDoc(doc(editor(), 'estaciones/SKYP/puntos/s-bomberos'), sei())],
+  ['id estacion-sei con tipo bomberos', 'niega', () => setDoc(doc(editor(), 'estaciones/SKYP/puntos/estacion-sei'), punto(EDITOR, { tipo: 'bomberos', nota: '' }))],
+  ['id estacion-sei con tipo cierre', 'niega', () => setDoc(doc(editor(), 'estaciones/SKYP/puntos/estacion-sei'), punto())],
+  ['cambiar el tipo de un punto existente a estacionsei', 'niega', () => setDoc(doc(editor(), 'estaciones/SKYP/puntos/p1'), sei())]
+]);
+caso('4', 'Estación SEI: un lector no la crea ni la edita', [
+  ['crear', 'niega', () => setDoc(doc(lector(), 'estaciones/SKYP/puntos/estacion-sei'), sei({ editor: LECTOR }))],
+  ['crear firmando como el editor', 'niega', () => setDoc(doc(lector(), 'estaciones/SKYP/puntos/estacion-sei'), sei())],
+  ['borrar una existente', 'niega', async () => { await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'estaciones/SKYP/puntos/estacion-sei'), { ...sei(), verificado: ayer() })); await deleteDoc(doc(lector(), 'estaciones/SKYP/puntos/estacion-sei')); }]
+]);
+caso('5', 'Estación SEI: el editor de SKIB no la toca en SKYP', [
+  ['crear', 'niega', () => setDoc(doc(ibEd(), 'estaciones/SKYP/puntos/estacion-sei'), sei({ editor: EDITOR_IB }))],
+  ['borrar una existente', 'niega', async () => { await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'estaciones/SKYP/puntos/estacion-sei'), { ...sei(), verificado: ayer() })); await deleteDoc(doc(ibEd(), 'estaciones/SKYP/puntos/estacion-sei')); }],
+  ['crear la suya en SKIB', 'permite', () => setDoc(doc(ibEd(), 'estaciones/SKIB/puntos/estacion-sei'), sei({ editor: EDITOR_IB }))]
+]);
+
 /* 7 · Datos inválidos (cada uno cambia una sola cosa respecto a un punto válido) */
 let n = 0;
 const crea = (esp, d, data) => [d, esp, () => setDoc(doc(editor(), `estaciones/SKYP/puntos/t${++n}`), data)];
 const con = (esp, d, extra) => crea(esp, d, punto(EDITOR, extra));
-caso('7', 'Tipos: los 13 de EST_TYPES (6 puntos + 7 servicios) sí, el resto no', [
+caso('7', 'Tipos: los 6 puntos + 7 servicios sí (la Estación SEI, con su id fijo, arriba), el resto no', [
   ...['cierre', 'puente', 'obstaculo', 'acceso', 'agua', 'otro', ...SERV].map(t => con('permite', t, { tipo: t })),
-  ...['riesgo', 'referencia', 'reunion', 'Hospital', 'hospitales', 'Cierre', ''].map(t => con('niega', `"${t}"`, { tipo: t })),
+  ...['riesgo', 'referencia', 'reunion', 'Hospital', 'hospitales', 'Cierre', 'EstacionSEI', 'estacion-sei', ''].map(t => con('niega', `"${t}"`, { tipo: t })),
   con('niega', 'número', { tipo: 1 })
 ]);
 caso('7', 'Latitud y longitud', [

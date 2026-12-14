@@ -60,9 +60,7 @@ input[type=range]{width:100%}
 .info b{color:var(--tx)}.mut{color:var(--mut)}
 #status{margin-top:12px;font-size:12px;color:var(--mut);min-height:18px}
 #status.err{color:var(--err)}#status.ok{color:var(--ok)}
-.loc{width:30px;height:30px;border:3px solid #ff2d55;border-radius:50%;background:rgba(255,45,85,.18);box-shadow:0 0 0 2px #fff,0 0 8px #000;position:relative}
-.loc::before,.loc::after{content:'';position:absolute;background:#ff2d55;box-shadow:0 0 0 1px #fff}
-.loc::before{left:50%;top:-10px;bottom:-10px;width:3px;margin-left:-1.5px}.loc::after{top:50%;left:-10px;right:-10px;height:3px;margin-top:-1.5px}
+.locpin{width:42px;height:54px;z-index:4;cursor:pointer}.locpin canvas{display:block;width:42px;height:54px}
 #locres{font-size:12px;line-height:1.5}#locres code{display:block;font:12px/1.6 var(--mono);color:var(--tx);white-space:pre-wrap;margin:8px 0}
 #locres .lnote{margin:8px 0 0;padding:0 0 0 8px;border-left:2px solid var(--warn-bd);color:var(--warn-tx)}#locres .lerr{color:var(--err)}#locres .row button{padding:6px 10px}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
@@ -349,6 +347,7 @@ label.ck{margin:12px 0}summary{padding:6px 0}
     <p id="cdd" class="mut">Escribe la coordenada o usa tu ubicación. Después se abre el formulario para publicar el punto en la estación.</p>
     <input id="cdin" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Coordenada del punto" aria-describedby="cder" placeholder="Ej. 5.3191, -72.3842">
     <button id="cdgeo" type="button">Usar mi ubicación</button>
+    <p id="cdsei" class="mut" hidden>Si el punto es la Estación SEI: ya hay una, publicar la reemplaza.</p>
     <div id="cder" class="cderr" role="alert"></div>
     <div id="cdav" class="cdav" aria-live="polite"></div>
     <div class="cdbt"><button id="cdok" class="pri" type="submit">Continuar</button><button id="cdno" type="button">Cancelar</button></div>
@@ -818,8 +817,11 @@ const PINS = {
   policia:      { ring: '#3d7bff', g: 'shield', short: 'Policía',      name: 'Policía' },
   cruzroja:     { ring: '#e5322d', g: 'cross',  fill: '#ffffff', short: 'Cruz Roja', name: 'Cruz Roja' },
   defensacivil: { ring: '#2fb36b', g: 'tri',    short: 'Def. Civil',   name: 'Defensa Civil' },
-  ejercito:     { ring: '#8a9a4b', g: 'star',   short: 'Ejército',     name: 'Ejército / fuerza militar' }
+  ejercito:     { ring: '#8a9a4b', g: 'star',   short: 'Ejército',     name: 'Ejército / fuerza militar' },
+  estacionsei:  { ring: '#ff6a00', g: 'truck',  short: 'Estación SEI', name: 'Estación SEI' }      // solo de la estación (documento 'estacion-sei'); OSM nunca la clasifica
 };
+/* Pin de «Ubicar coordenada»: gota roja con círculo blanco y un avión inclinado en llamas; la punta inferior marca la coordenada. Sin sombra: el aro blanco lo separa del mapa. */
+const LOC_PIN = { drop: 1, flat: 1, ring: '#e5322d', fill: '#ffffff', g: 'plane' };
 /* Pines de PUNTOS de la estación: cabeza cuadrada, para no confundirlos con los servicios (redondos). Restricciones = color pleno; el resto, fondo oscuro. */
 const PT_PINS = {
   cierre:    { sq: 1, ring: '#f43f5e', fill: '#f43f5e', gc: '#fff',    g: 'warn' },
@@ -839,11 +841,12 @@ function pinCanvas(def) {
     if (def.sq) { const h = r * 0.92, k = r * 0.38; x.moveTo(cx - h + k, cy - h); x.arcTo(cx + h, cy - h, cx + h, cy + h, k); x.arcTo(cx + h, cy + h, cx - h, cy + h, k); x.arcTo(cx - h, cy + h, cx - h, cy - h, k); x.arcTo(cx - h, cy - h, cx + h, cy - h, k); x.closePath(); }
     else x.arc(cx, cy, r, 0, Math.PI * 2);
     x.fill(); };
+  const drop = (r, tipY, col) => { const th = Math.acos(r / (tipY - cy)); x.fillStyle = col; x.beginPath(); x.moveTo(cx, tipY); x.lineTo(cx + r * Math.sin(th), cy + r * Math.cos(th)); x.arc(cx, cy, r, Math.PI / 2 - th, Math.PI / 2 + th, true); x.closePath(); x.fill(); };
   const tail = (r, tipY, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(cx - r * 0.62, cy + r * 0.78); x.lineTo(cx, tipY); x.lineTo(cx + r * 0.62, cy + r * 0.78); x.closePath(); x.fill(); };
-  x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 5; x.shadowOffsetY = 2;
-  disc(24, '#fff'); tail(24, 70, '#fff');
+  if (!def.flat) { x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 5; x.shadowOffsetY = 2; }
+  if (def.drop) drop(24, 71, '#fff'); else { disc(24, '#fff'); tail(24, 70, '#fff'); }
   x.shadowColor = 'transparent';
-  disc(21.5, def.ring); tail(21.5, 67, def.ring);
+  if (def.drop) drop(21.5, 68, def.ring); else { disc(21.5, def.ring); tail(21.5, 67, def.ring); }
   disc(16, def.fill || '#14171c');
   const W_ = def.gc || '#fff', line = (w, col, pts) => { x.lineWidth = w; x.strokeStyle = col; x.lineCap = 'butt'; x.beginPath(); pts.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke(); };
   x.fillStyle = W_;
@@ -872,6 +875,22 @@ function pinCanvas(def) {
   else if (def.g === 'warn') { line(5, W_, [[28, 18.5], [28, 31]]); x.fillStyle = W_; x.beginPath(); x.arc(28, 36.5, 3, 0, Math.PI * 2); x.fill(); }
   else if (def.g === 'gate') { line(3.8, W_, [[20, 39], [20, 20]]); line(3.8, W_, [[36, 39], [36, 20]]); line(3.8, W_, [[18, 21], [38, 21]]); line(2.6, W_, [[20, 30], [36, 30]]); }
   else if (def.g === 'drop') { x.beginPath(); x.moveTo(28, 17); x.bezierCurveTo(30, 22, 37, 28, 37, 33.5); x.bezierCurveTo(37, 38, 33, 41, 28, 41); x.bezierCurveTo(23, 41, 19, 38, 19, 33.5); x.bezierCurveTo(19, 28, 26, 22, 28, 17); x.closePath(); x.fill(); }
+  else if (def.g === 'plane') {               // avión negro inclinado (morro arriba a la derecha) con una llama grande en la cola; colores planos
+    x.save(); x.translate(28.5, 28); x.rotate(-Math.PI / 4); x.scale(1.1, 1.1); x.translate(6, 0);
+    x.fillStyle = '#ff6a00'; x.beginPath(); x.moveTo(-8, -3.8); x.bezierCurveTo(-13, -6, -17, -2.5, -21, 0); x.bezierCurveTo(-17, 2.5, -13, 6, -8, 3.8); x.closePath(); x.fill();
+    x.fillStyle = '#ffd23f'; x.beginPath(); x.moveTo(-8, -2); x.bezierCurveTo(-11.5, -3.2, -14, -1.2, -15.5, 0); x.bezierCurveTo(-14, 1.2, -11.5, 3.2, -8, 2); x.closePath(); x.fill();
+    x.fillStyle = '#111'; x.beginPath();
+    const up = [[8, 0], [4, -1.5], [0.5, -8], [-2, -8], [-1.8, -1.8], [-6, -1.3], [-7, -4], [-8.6, -4], [-8.2, 0]];
+    up.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); up.slice(1, -1).reverse().forEach(([px, py]) => x.lineTo(px, -py)); x.closePath(); x.fill();
+    x.restore();
+  }
+  else if (def.g === 'truck') {               // carro de bomberos de perfil: cabina, caja, escalera y dos ruedas
+    x.beginPath(); x.moveTo(16, 24); x.lineTo(31, 24); x.lineTo(31, 29); x.lineTo(36, 29); x.lineTo(39.5, 33); x.lineTo(39.5, 36); x.lineTo(16, 36); x.closePath(); x.fill();
+    x.fillStyle = '#14171c'; x.beginPath(); x.moveTo(33, 30.5); x.lineTo(35.3, 30.5); x.lineTo(37.3, 33.2); x.lineTo(33, 33.2); x.closePath(); x.fill();
+    line(2, W_, [[17, 20.5], [30, 20.5]]); line(1.6, W_, [[19, 20.5], [19, 24]]); line(1.6, W_, [[28, 20.5], [28, 24]]);
+    x.fillStyle = '#14171c'; [[22, 37], [34, 37]].forEach(([wx, wy]) => { x.beginPath(); x.arc(wx, wy, 4.4, 0, Math.PI * 2); x.fill(); });
+    x.fillStyle = W_; [[22, 37], [34, 37]].forEach(([wx, wy]) => { x.beginPath(); x.arc(wx, wy, 2.8, 0, Math.PI * 2); x.fill(); });
+  }
   else if (def.g === 'dot') { x.beginPath(); x.arc(28, 28, 5.5, 0, Math.PI * 2); x.fill(); }
   return c;
 }
@@ -1332,6 +1351,7 @@ const estFS = () => window.PERISEI_FS || null;
 const estCanEdit = () => !!(est.oaci && est.editor && estFS());
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const estAgo = d => { const n = Math.floor((Date.now() - d) / DAY_MS); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : n < 60 ? `hace ${n} días` : `hace ${Math.floor(n / 30)} meses`; };
+const SEI_ID = 'estacion-sei';                                      // id fijo del punto «Estación SEI» (las reglas lo exigen para ese tipo)
 const estServ = t => !!(EST_TYPES[t] && EST_TYPES[t].serv);
 const estState = p => estServ(p.tipo) ? 'ok' : (p.vence && p.vence < Date.now()) ? 'vencido' : (Date.now() - p.verificado > EST_STALE_D * DAY_MS ? 'viejo' : 'ok');
 const estErr = e => (e && e.code === 'permission-denied') ? 'No tienes permiso de editor en esta estación.' : `No se pudo guardar (${(e && (e.code || e.message)) || 'error'}).`;
@@ -1361,7 +1381,7 @@ function crearOff() {
 function coordDlg() {
   if (!estCanEdit()) return;
   const d = $('coordlg'), inp = $('cdin'), err = $('cder'), av = $('cdav');
-  inp.value = ''; err.textContent = ''; av.textContent = '';
+  inp.value = ''; err.textContent = ''; av.textContent = ''; $('cdsei').hidden = !est.pts.has(SEI_ID);
   if (popup) { popup.remove(); popup = null; }
   crearOff(); d.showModal(); inp.focus();
 }
@@ -1422,7 +1442,7 @@ function estInfo() {
   n.textContent = est.st === 'carga' ? `Estación ${est.oaci}: cargando…`
     : est.st === 'error' ? `Estación ${est.oaci}: no se pudieron leer los puntos compartidos${est.t ? ` (copia del ${new Date(est.t).toLocaleDateString('es-CO')}: ${pl})` : ''}.`
     : est.st === 'cache' ? `Estación ${est.oaci}: ${pl} (copia del ${new Date(est.t).toLocaleDateString('es-CO')}, sin conexión).`
-    : `Estación ${est.oaci}: ${pl}.` + (est.editor ? ' Pulsa «Nuevo punto» para marcar algo en el mapa.' : '');
+    : `Estación ${est.oaci}: ${pl}.` + (est.editor ? ' Pulsa «Nuevo punto» para marcar algo en el mapa.' + (est.pts.has(SEI_ID) ? '' : ' Falta ubicar la Estación SEI.') : '');
 }
 function pintaPois() {                                              // pines OSM sin los que ya registró la estación (llega en cualquier orden con estRender)
   if (!cur || !cur.pois || !map.getSource('pois')) return;
@@ -1486,7 +1506,7 @@ function estPopup(id) {
 function estForm(ll, p) {                                           // ll = {lat, lng} para uno nuevo; p = punto existente para editar
   const lat = p ? p.lat : ll.lat, lon = p ? p.lon : ll.lng, oaci = est.oaci;   // se publica en la estación que dice el título
   showPopup([lon, lat], `<b>${p ? 'Editar punto' : 'Nuevo punto en la estación'} ${esc(oaci)}</b><br><span class="estm">Lo verán todos los usuarios.</span>
-    <select id="et" aria-label="Tipo de punto">${[['Servicios de emergencia', 1], ['Puntos de la estación', 0]].map(([g, sv]) => `<optgroup label="${g}">${Object.entries(EST_TYPES).filter(([, v]) => !!v.serv === !!sv).map(([k, v]) => `<option value="${k}"${p ? (p.tipo === k ? ' selected' : '') : (k === 'cierre' ? ' selected' : '')}>${v.l}</option>`).join('')}</optgroup>`).join('')}</select>
+    <select id="et" aria-label="Tipo de punto"${p && p.tipo === 'estacionsei' ? ' disabled' : ''}>${[['Servicios de emergencia', 1], ['Puntos de la estación', 0]].map(([g, sv]) => `<optgroup label="${g}">${Object.entries(EST_TYPES).filter(([k, v]) => !!v.serv === !!sv && (k !== 'estacionsei' || !p || p.tipo === 'estacionsei')).map(([k, v]) => `<option value="${k}"${p ? (p.tipo === k ? ' selected' : '') : (k === 'cierre' ? ' selected' : '')}>${v.l}</option>`).join('')}</optgroup>`).join('')}</select>
     <input id="en" type="text" maxlength="80" aria-label="Nombre del punto" placeholder="Qué es (ej. Puente angosto)" value="${esc(p ? p.nombre : '')}">
     <textarea id="eo" maxlength="300" rows="2" aria-label="Restricción o aviso" placeholder="Restricción o aviso (ej. No apto para vehículos pesados)">${esc(p ? p.nota : '')}</textarea>
     <label class="estm">Vence (opcional) <input id="ev" type="date" value="${p && p.vence ? ymd(p.vence) : ''}"></label>
@@ -1494,7 +1514,11 @@ function estForm(ll, p) {                                           // ll = {lat
     const msg = el.querySelector('#em'), btn = el.querySelector('#es');
     const et = el.querySelector('#et'), evn = el.querySelector('#ev'); let auto = false;       // obra: se propone vencer a 30 días (se puede cambiar o borrar)
     const sug = () => { if (p) return; if (et.value === 'cierre') { if (!evn.value) { evn.value = ymd(new Date(Date.now() + 30 * DAY_MS)); auto = true; } } else if (auto) { evn.value = ''; auto = false; } };
-    const tg = () => { const sv = estServ(et.value); evn.closest('label').hidden = sv; if (sv) { evn.value = ''; auto = false; } };   // los servicios no vencen
+    const nm = el.querySelector('#en'), aviso = 'Ya hay una Estación SEI: publicar la reemplaza.';
+    const tg = () => { const sv = estServ(et.value); evn.closest('label').hidden = sv; if (sv) { evn.value = ''; auto = false; }   // los servicios no vencen
+      const sei = et.value === 'estacionsei';
+      if (sei && !nm.value.trim()) nm.value = 'Estación SEI';
+      if (sei && est.pts.has(SEI_ID) && !(p && p.id === SEI_ID)) msg.textContent = aviso; else if (msg.textContent === aviso) msg.textContent = ''; };
     et.onchange = () => { tg(); sug(); }; evn.oninput = () => { auto = false; }; tg(); sug();
     el.querySelector('#ec').onclick = () => popup.remove();
     btn.onclick = async () => {
@@ -1505,7 +1529,7 @@ function estForm(ll, p) {                                           // ll = {lat
       if (!navigator.onLine) { msg.textContent = 'Sin conexión: no se puede publicar.'; return; }
       btn.disabled = true; msg.textContent = 'Guardando…';
       try {
-        const { F, db, email } = estFS(), col = F.collection(db, 'estaciones', oaci, 'puntos'), ref = p ? F.doc(col, p.id) : F.doc(col);
+        const { F, db, email } = estFS(), col = F.collection(db, 'estaciones', oaci, 'puntos'), ref = et.value === 'estacionsei' ? F.doc(col, SEI_ID) : p ? F.doc(col, p.id) : F.doc(col);   // la Estación SEI es una sola: id fijo, publicar de nuevo la mueve
         await F.setDoc(ref, { tipo: el.querySelector('#et').value, nombre, nota: el.querySelector('#eo').value.trim(), lat: +lat.toFixed(6), lon: +lon.toFixed(6),
           verificado: F.serverTimestamp(), vence: vence ? F.Timestamp.fromDate(vence) : null, editor: email });
         popup.remove(); setStatus('Punto publicado en la estación.', 'ok');
@@ -1764,13 +1788,13 @@ function locate() {
     return;
   }
   if (locMarker) locMarker.remove();
-  const mel = Object.assign(document.createElement('div'), { className: 'loc' });
+  const mel = Object.assign(document.createElement('div'), { className: 'locpin', title: 'Coordenada ubicada' }); mel.appendChild(pinCanvas(LOC_PIN));
   mel.addEventListener('click', ev => {                       // tocar la mira abre un cuadro para quitarla
     if (creando) return;                                      // en modo crear, el toque sobre la mira coloca el punto
     ev.stopPropagation();
     showPopup([loc.lon, loc.lat], `<b>Coordenada ubicada</b><br>${esc(fmtDec(loc.lat, loc.lon))}<br><button id="lq2">Quitar mira</button>`, el => { el.querySelector('#lq2').onclick = () => { popup.remove(); popup = null; clearLoc(); }; });
   });
-  locMarker = new maplibregl.Marker({ element: mel, anchor: 'center' }).setLngLat([loc.lon, loc.lat]).addTo(map);
+  locMarker = new maplibregl.Marker({ element: mel, anchor: 'bottom' }).setLngLat([loc.lon, loc.lat]).addTo(map);
   renderLoc();
   { const rs = $('locres').querySelector('.res'); srSay('Punto ubicado. ' + (rs && cur ? `${[...rs.children].map(c => c.textContent.trim()).join(' ')} desde el ARP ${cur.code}.` : fmtDec(loc.lat, loc.lon)), true); }
   if (isCompact()) { if (sheetState() !== 'mid') sheet('mid'); $('locres').scrollIntoView({ block: 'nearest' }); }
