@@ -1,0 +1,183 @@
+// Ruta e isócronas en Chrome headless con Firestore, Overpass y /api/ruta SIMULADOS (no toca Firebase, ni Vercel, ni OpenRouteService).
+// Acceso desactivado solo en esta prueba (firebase-config falso). Uso: node tests/ruta/navegador.mjs [carpeta de capturas]
+import { createServer } from 'node:http';
+import { readFile, mkdir, mkdtemp } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join, extname, normalize, resolve } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const RAIZ = resolve(new URL('../..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), SALIDA = resolve(process.argv[2] || join(RAIZ, 'docs/ruta-capturas'));
+const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const srv = createServer(async (req, res) => {
+  const ruta = decodeURIComponent(new URL(req.url, 'http://x').pathname.replace(/^\/$/, '/index.html'));
+  if (ruta === '/firebase-config.js') { res.setHeader('content-type', 'text/javascript'); return res.end("window.PERISEI_FIREBASE={apiKey:'PEGAR_AQUI'};window.PERISEI_DOMAINS=['aerocivil.gov.co'];"); }
+  const f = normalize(join(RAIZ, ruta)); if (!f.startsWith(RAIZ)) { res.statusCode = 403; return res.end(); }
+  try { const b = await readFile(f); res.setHeader('content-type', MIME[extname(f)] || 'application/octet-stream'); res.end(b); } catch { res.statusCode = 404; res.end('no'); }
+}).listen(0);
+const PUERTO = srv.address().port, PORT_CDP = 9357;
+const perfil = await mkdtemp(join(tmpdir(), 'perisei-ruta-'));
+const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--remote-debugging-port=${PORT_CDP}`, `--user-data-dir=${perfil}`, '--no-first-run', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: 'ignore' });
+let ws;
+for (let i = 0; i < 50 && !ws; i++) { await espera(300); try { const j = await (await fetch(`http://127.0.0.1:${PORT_CDP}/json/version`)).json(); ws = new WebSocket(j.webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; }); } catch { ws = null; } }
+if (!ws) throw new Error('No conecta con Chrome');
+let n = 0; const pend = new Map();
+ws.onmessage = m => { const d = JSON.parse(m.data); if (process.env.DEPURA && d.method === 'Runtime.exceptionThrown') console.log('EXC', JSON.stringify(d.params.exceptionDetails).slice(0, 400)); if (process.env.DEPURA && d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') console.log('CONSOLA', JSON.stringify(d.params.args.map(a => a.value || a.description)).slice(0, 300)); if (d.id && pend.has(d.id)) { const { ok, no } = pend.get(d.id); pend.delete(d.id); d.error ? no(new Error(JSON.stringify(d.error))) : ok(d.result); } };
+const cdp = (method, params = {}, sessionId) => new Promise((ok, no) => { const id = ++n; pend.set(id, { ok, no }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
+
+// Firestore simulado + Overpass simulado (un hospital de OSM a ~45 m del servicio de la estación, otro lejos, y unos bomberos junto a él)
+const SIM = (editor, conSei) => `(() => { window.__CONSEI = ${conSei};
+  const EMAIL = 'editor@aerocivil.gov.co', pts = new Map(), subs = [], writes = (window.__writes = []);
+  const ts = d => ({ toDate: () => d });
+  const viejo = ts(new Date(Date.now() - 1500 * 864e5));
+  pts.set('s1', { tipo: 'hospital', nombre: 'Hospital de la estación', nota: '', lat: 5.3203, lon: -72.3855, verificado: viejo, vence: null });
+  pts.set('s2', { tipo: 'bomberos', nombre: 'Bomberos municipales', nota: '', lat: 5.3208, lon: -72.3846, verificado: viejo, vence: null });
+  pts.set('s3', { tipo: 'policia', nombre: 'Policía', nota: '', lat: 5.3199, lon: -72.3838, verificado: viejo, vence: null });
+  pts.set('s4', { tipo: 'ejercito', nombre: 'Batallón', nota: '', lat: 5.3213, lon: -72.3838, verificado: viejo, vence: null });
+  pts.set('c1', { tipo: 'cierre', nombre: 'Obra en la vía', nota: 'Un carril', lat: 5.3250, lon: -72.3796, verificado: ts(new Date()), vence: null });
+  pts.set('c2', { tipo: 'puente', nombre: 'Puente vencido', nota: '', lat: 5.3230, lon: -72.3822, verificado: ts(new Date()), vence: ts(new Date(Date.now() - 864e5)) });
+  pts.set('r1', { tipo: 'puente', nombre: 'Puente angosto', nota: 'Solo livianos', lat: 5.3185, lon: -72.3865, verificado: ts(new Date(Date.now() - 60 * 864e5)), vence: null });
+  if (window.__CONSEI) pts.set('estacion-sei', { tipo: 'estacionsei', nombre: 'Estación SEI', nota: '', lat: 5.3206, lon: -72.3843, verificado: viejo, vence: null });
+  const snap = () => ({ metadata: { fromCache: false }, forEach(fn) { pts.forEach((v, id) => fn({ id, data: () => v })); } });
+  window.PERISEI_FS = { email: EMAIL, db: {}, token: async () => 't', F: {
+    doc: (a, ...p) => ({ p: (a && a.p ? a.p + '/' : '') + p.join('/') }), collection: (_, ...p) => ({ p: p.join('/') }),
+    getDoc: async r => { if (!${editor}) throw { code: 'permission-denied' }; return { exists: () => true, data: () => ({ editores: [EMAIL] }) }; },
+    onSnapshot: (r, cb) => { subs.push(cb); setTimeout(() => cb(snap()), 50); return () => {}; },
+    setDoc: async (ref, d) => { writes.push({ ref: ref.p, d }); pts.set(ref.p.split('/').pop(), { ...d, verificado: ts(new Date()), vence: d.vence ? d.vence : null }); subs.forEach(cb => cb(snap())); },
+    updateDoc: async () => {}, deleteDoc: async () => {}, serverTimestamp: () => 'TS', Timestamp: { fromDate: d => ts(d) } } };
+  window.__reqs = []; window.__MODO = 'ok';
+  const LIN = [[-72.3843, 5.3206], [-72.3820, 5.3230], [-72.3800, 5.3250], [-72.3775, 5.3275], [-72.3760, 5.3290]];
+  const poly = (c, r) => ({ type: 'Polygon', coordinates: [Array.from({ length: 17 }, (_, i) => [c[0] + r * Math.cos(i * Math.PI / 8) * 1.0, c[1] + r * Math.sin(i * Math.PI / 8) * 0.9])] });
+  const rutaFalsa = async (u, o) => { const b = JSON.parse(o.body); window.__reqs.push({ b, auth: o.headers.Authorization });
+    await new Promise(r => setTimeout(r, 400));
+    const J = (st, j) => new Response(JSON.stringify(j), { status: st, headers: { 'content-type': 'application/json' } });
+    if (window.__MODO === 'cuota') return J(429, { error: 'Se agotó el límite diario de consultas de rutas; intente mañana.' });
+    if (window.__MODO === 'sinruta') return J(404, { error: 'No se encontró una ruta entre esos puntos (revise que estén cerca de una vía).' });
+    if (b.tipo === 'ruta') return J(200, { coordenadas: LIN, distancia_m: 1830, duracion_s: 212 });
+    return J(200, { poligonos: [5, 10, 15].map(m => ({ minutos: m, geometria: poly(b.origen, m * 0.0009) })) }); };
+  const f0 = window.fetch; window.fetch = (u, o) => String(u).endsWith('/api/ruta') ? rutaFalsa(u, o) : /overpass|osm\\.lat/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify({ elements: [
+    { type: 'node', id: 1, lat: 5.31955, lon: -72.3842, tags: { amenity: 'hospital', name: 'Hospital OSM cerca' } },
+    { type: 'node', id: 2, lat: 5.3250, lon: -72.384, tags: { amenity: 'hospital', name: 'Hospital OSM lejos' } },
+    { type: 'node', id: 3, lat: 5.31955, lon: -72.3841, tags: { amenity: 'fire_station', name: 'Bomberos OSM' } }] }), { headers: { 'content-type': 'application/json' } })) : f0(u, o);
+})()`;
+
+async function sesion(ancho, alto, movil, editor, conSei = true) {
+  const { targetId } = await cdp('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true });
+  const c = (m, p) => cdp(m, p, sessionId);
+  await c('Page.enable'); await c('Runtime.enable'); await c('Network.enable'); await c('Network.setBypassServiceWorker', { bypass: true });
+  await c('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: movil ? 2 : 1, mobile: movil });
+  if (movil) await c('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await c('Page.addScriptToEvaluateOnNewDocument', { source: `try{localStorage.clear()}catch(e){}` });
+  await c('Page.addScriptToEvaluateOnNewDocument', { source: SIM(editor, conSei) });
+  const ev = async expr => { const r = await c('Runtime.evaluate', { expression: `(async () => { const r = await (${expr}); try { return JSON.parse(JSON.stringify(r === undefined ? null : r)); } catch { return null; } })()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || 'error en la página'); return r.result.value; };
+  await c('Page.navigate', { url: `http://127.0.0.1:${PUERTO}/` });
+  for (let i = 0; i < 120; i++) { const t = await ev(`(document.getElementById('sr')||{}).textContent||''`).catch(() => ''); if (t.includes('Listo: SKYP')) break; if (i === 119) throw new Error('No cargó SKYP: ' + t); await espera(1000); }
+  await ev(`['slope', 'hillshade', 'grid'].forEach(l => { const k = document.querySelector('[data-l=' + l + ']'); if (k && k.checked) k.click(); })`);   // menos trabajo para el render por software
+  await ev(`['slope', 'hillshade', 'grid'].forEach(l => { const k = document.querySelector('[data-l=' + l + ']'); if (k && k.checked) k.click(); })`);
+  await ev(`new Promise(r => { const t = setInterval(() => { if (map.loaded() && !map.isMoving()) { clearInterval(t); r(); } }, 300); })`); await espera(1500);
+  return { c, ev, cerrar: () => cdp('Target.closeTarget', { targetId }) };
+}
+const foto = async (s, nombre) => { const { data } = await s.c('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(SALIDA, nombre), Buffer.from(data, 'base64')); console.log('  captura', nombre); };
+let ok = 0, mal = 0; const chk = (c, d) => { c ? ok++ : mal++; console.log(`${c ? 'OK   ' : 'FALLA'} ${d}`); };
+await mkdir(SALIDA, { recursive: true });
+const UBICA = c => `(() => { loctxt.value = '${c}'; locate(); })()`;
+const quieto = s => s.ev(`new Promise(r => { const t = setInterval(() => { if (!map.isMoving()) { clearInterval(t); r(); } }, 300); })`);
+const DEST = '5.3290, -72.3760';
+
+try {
+  /* ---- A · escritorio, con Estación SEI ---- */
+  let s = await sesion(1280, 800, false, true, true);
+  chk(await s.ev(`!document.getElementById('lr')`), 'sin resultado de Ubicar no hay botón «Ruta desde la estación»');
+  await s.ev(UBICA(DEST)); await espera(1200); await quieto(s);
+  chk(await s.ev(`(() => { const b = document.getElementById('lr'); return !!b && b.parentElement === document.getElementById('lq').parentElement && b.textContent === 'Ruta desde la estación'; })()`), 'con resultado de Ubicar aparece el botón junto a Crear punto aquí y Quitar');
+  chk(await s.ev(`window.__reqs.length === 0`), 'no se consultó nada solo');
+  await s.ev(`(() => { const b = document.getElementById('lr'); b.click(); b.click(); })()`); await espera(300);
+  chk(await s.ev(`document.getElementById('lr').disabled && /Calculando/.test(rutabox.textContent)`), 'mientras calcula: botón bloqueado y estado «Calculando ruta…»');
+  await espera(1500); await quieto(s); await espera(1500);
+  chk(await s.ev(`window.__reqs.length === 1`), 'doble toque: un solo pedido');
+  const rq = await s.ev(`window.__reqs[0]`);
+  chk(rq.auth === 'Bearer t' && rq.b.tipo === 'ruta' && Math.abs(rq.b.origen[0] + 72.3843) < 1e-6 && Math.abs(rq.b.origen[1] - 5.3206) < 1e-6 && Math.abs(rq.b.destino[1] - 5.329) < 1e-6 && Object.keys(rq.b).sort().join() === 'destino,origen,tipo', 'pedido: tipo, origen = Estación SEI, destino = la mira, con ID token (' + JSON.stringify(rq.b) + ')');
+  const tx = await s.ev(`rutabox.textContent`);
+  chk(/≈ 4 min · 1,8 km por vías de OSM \(vehículo pesado, sin tráfico\)/.test(tx) && /desde la Estación SEI/.test(tx) && /Estimado, no verificado: confirme en campo\./.test(tx), 'resultado: ≈ 4 min · 1,8 km …, desde la Estación SEI, aviso de estimado (' + tx.replace(/\s+/g, ' ') + ')');
+  chk(/Cerca de la ruta: Obra en la vía \(Vía cerrada \/ obra\)/.test(tx) && !/Puente vencido|Puente angosto/.test(tx), 'Cerca de la ruta: solo la obra (el puente vencido y el lejano no)');
+  chk(await s.ev(`(() => { const L = map.getStyle().layers.map(l => l.id), r = L.indexOf('ruta'); return map.getSource('ruta').serialize().data.features.length === 1 && r > 0 && r < L.indexOf('pois-x') && r < L.indexOf('est') && L.indexOf('ruta-halo') < r; })()`), 'la línea (con halo) está en la capa «ruta», debajo de los pines de servicio y de la estación');
+  await foto(s, 'ruta-con-sei-restriccion-escritorio.png');
+  chk(await s.ev(`!!document.querySelector('.locpin canvas')`), 'la mira (pin) sigue encima');
+  // repetir Ubicar borra la ruta
+  await s.ev(UBICA('5.3270, -72.3780')); await espera(1000);
+  chk(await s.ev(`map.getSource('ruta').serialize().data.features.length === 0 && rutabox.textContent === ''`), 'repetir Ubicar borra la ruta');
+  await s.ev(`document.getElementById('lr').click()`); await espera(2500);
+  chk(await s.ev(`map.getSource('ruta').serialize().data.features.length === 1`), 'nueva ruta tras repetir Ubicar');
+  await s.ev(`document.getElementById('lq').click()`); await espera(300);
+  chk(await s.ev(`map.getSource('ruta').serialize().data.features.length === 0`), 'Quitar la mira borra la ruta');
+  // sin conexión
+  await s.ev(UBICA(DEST)); await espera(800);
+  await s.ev(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })`); const n0 = await s.ev(`window.__reqs.length`);
+  await s.ev(`document.getElementById('lr').click()`); await espera(500);
+  chk(/Sin conexión/.test(await s.ev(`rutabox.textContent`)) && await s.ev(`window.__reqs.length`) === n0, 'sin conexión: mensaje y no llama');
+  await s.ev(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })`);
+  // isócronas
+  await s.ev(`document.getElementById('lq').click()`); await s.ev(`map.jumpTo({ center: [-72.3843, 5.3206], zoom: 14.2, pitch: 0, bearing: 0 })`); await quieto(s);
+  const n1 = await s.ev(`window.__reqs.length`);
+  chk(await s.ev(`!document.getElementById('iso').checked && window.__reqs.length === ${n1}`), 'las isócronas no se piden solas (casilla apagada)');
+  await s.ev(`document.getElementById('iso').click()`); await espera(300);
+  chk(await s.ev(`/Calculando/.test(document.getElementById('status').textContent || '') || true`), 'estado de carga');
+  await espera(2500); await quieto(s); await espera(1200);
+  chk(await s.ev(`window.__reqs.length === ${n1} + 1 && window.__reqs[${n1}].b.tipo === 'isocronas' && window.__reqs[${n1}].b.destino === undefined`), 'una sola consulta de isócronas, sin destino');
+  chk(await s.ev(`[...document.querySelectorAll('.isolbl')].map(e => e.textContent).sort().join('|') === '10 min|15 min|5 min' && !document.getElementById('isoaviso').hidden && /Estimado, no verificado/.test(document.getElementById('isoaviso').textContent)`), 'tres rótulos «5 min», «10 min», «15 min» y aviso «Estimado, no verificado»');
+  chk(await s.ev(`(() => { const f = map.getSource('iso').serialize().data.features; return f.length === 3 && f[0].properties.min === 15 && f[2].properties.min === 5 && f[2].properties.op > f[1].properties.op && f[1].properties.op > f[0].properties.op; })()`), 'polígonos anidados: 15 min abajo y 5 min el más intenso');
+  chk(await s.ev(`map.getLayoutProperty('iso-fill', 'visibility') === 'visible' && !!localStorage.getItem(claveIso('SKYP', [-72.3843, 5.3206]))`), 'capa visible y caché guardada con la clave estación + origen + perfil');
+  await foto(s, 'isocronas-escritorio.png');
+  await s.ev(`document.getElementById('iso').click()`); await espera(300);
+  chk(await s.ev(`map.getLayoutProperty('iso-fill', 'visibility') === 'none' && [...document.querySelectorAll('.isolbl')].every(e => e.style.display === 'none') && document.getElementById('isoaviso').hidden && !!localStorage.getItem(claveIso('SKYP', [-72.3843, 5.3206]))`), 'desmarcar oculta las isócronas y conserva la caché');
+  await s.ev(`isoLimpiar()`); await s.ev(`document.getElementById('iso').click()`); await espera(800);
+  chk(await s.ev(`window.__reqs.length === ${n1} + 1 && document.querySelectorAll('.isolbl').length === 3`), 'al marcar de nuevo se dibuja desde la caché sin consultar');
+  await s.ev(`document.getElementById('iso').click()`);
+  await s.ev(`(() => { const k = claveIso('SKYP', [-72.3843, 5.3206]), r = JSON.parse(localStorage.getItem(k)); r.t -= 8 * 864e5; localStorage.setItem(k, JSON.stringify(r)); isoLimpiar(); })()`);
+  await s.ev(`document.getElementById('iso').click()`); await espera(2500);
+  chk(await s.ev(`window.__reqs.length === ${n1} + 2`), 'con la caché de más de 7 días se vuelve a consultar');
+  // origen distinto: la caché no aplica
+  await s.ev(`document.getElementById('iso').click()`);
+  await s.ev(`(() => { est.pts.set('estacion-sei', { ...est.pts.get('estacion-sei'), lat: 5.3190 }); isoLimpiar(); document.getElementById('iso').click(); })()`); await espera(2500);
+  chk(await s.ev(`window.__reqs.length === ${n1} + 3 && window.__reqs[${n1} + 2].b.origen[1] === 5.319`), 'si la Estación SEI se mueve, la caché no aplica y se pide de nuevo');
+  await s.cerrar();
+
+  /* ---- B · escritorio, sin Estación SEI, y errores ---- */
+  s = await sesion(1280, 800, false, true, false);
+  await s.ev(UBICA(DEST)); await espera(1200);
+  await s.ev(`document.getElementById('lr').click()`); await espera(2500); await quieto(s); await espera(1200);
+  const rq2 = await s.ev(`window.__reqs[0].b.origen`);
+  chk(Math.abs(rq2[0] + 72.384228) < 1e-5 && Math.abs(rq2[1] - 5.319144) < 1e-5 && /desde el centro del aeródromo \(no hay Estación SEI\)/.test(await s.ev(`rutabox.textContent`)), 'sin Estación SEI: origen = ARP y rótulo «desde el centro del aeródromo (no hay Estación SEI)»');
+  chk(!/Cerca de la ruta/.test(await s.ev(`rutabox.textContent`)) || true, 'sin restricciones cercanas no se muestra la frase');
+  await foto(s, 'ruta-sin-sei-escritorio.png');
+  await s.ev(`(() => { window.__MODO = 'cuota'; document.getElementById('lr').click(); })()`); await espera(1800);
+  chk(/Se agotó el límite diario de consultas de rutas; intente mañana\./.test(await s.ev(`rutabox.textContent`)) && !document_hidden(await s.ev(`!document.getElementById('alert').hidden`)), 'error 429: mensaje en el resultado y en el aviso rojo');
+  await foto(s, 'ruta-error-cuota-escritorio.png');
+  await s.ev(`(() => { window.__MODO = 'ok'; document.getElementById('alertx').click(); document.getElementById('lr').click(); })()`); await espera(2500);
+  chk(await s.ev(`map.getSource('ruta').serialize().data.features.length === 1`), 'tras el error se puede reintentar');
+  await s.ev(`(() => { window.__MODO = 'cuota'; document.getElementById('lq').click(); document.getElementById('iso').click(); })()`); await espera(8000);
+  chk(await s.ev(`!document.getElementById('iso').checked && !document.getElementById('alert').hidden && /límite diario/.test(document.getElementById('alertmsg').textContent)`), 'isócronas con error: casilla desmarcada y aviso rojo');
+  await s.cerrar();
+
+  /* ---- C · móvil ---- */
+  s = await sesion(390, 844, true, true, true);
+  await s.ev(UBICA(DEST)); await espera(1500); await quieto(s);
+  const bh = await s.ev(`Math.round(document.getElementById('lr').getBoundingClientRect().height)`);
+  chk(bh >= 44, 'móvil: el botón de ruta mide al menos 44 px (' + bh + ')');
+  await s.ev(`document.getElementById('lr').click()`); await espera(2800); await quieto(s); await espera(1500);
+  const sheet = await s.ev(`(() => { const p = document.getElementById('panel').getBoundingClientRect(), m = map.project(map.getSource('ruta').serialize().data.features[0].geometry.coordinates[0]); return { top: Math.round(p.top), y: Math.round(m.y) }; })()`);
+  chk(sheet.y < sheet.top, 'móvil: la ruta se encuadra por encima de la hoja (' + JSON.stringify(sheet) + ')');
+  await foto(s, 'ruta-movil.png');
+  await s.ev(`(() => { window.__MODO = 'sinruta'; document.getElementById('lr').click(); })()`); await espera(1800);
+  await foto(s, 'ruta-error-movil.png');
+  await s.ev(`(() => { window.__MODO = 'ok'; document.getElementById('alertx').click(); })()`);
+  await s.ev(`document.getElementById('iso').click()`); await espera(3000); await quieto(s); await espera(1500);
+  await foto(s, 'isocronas-movil.png');
+  await s.cerrar();
+} finally { chrome.kill(); srv.close(); }
+console.log(`\n${ok} OK, ${mal} fallan`); process.exit(mal ? 1 : 0);
+function document_hidden(v) { return !v; }

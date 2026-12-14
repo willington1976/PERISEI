@@ -59,11 +59,11 @@ test('D-03: la asa en apaisado solo alterna plegado / desplegado (min ↔ mid)',
 });
 
 test('escritorio sin cambios: el CSS fuera de las consultas nuevas es idéntico al de main (hash)', () => {
-  // Hash del <style> con los cambios de escritorio acordados: D-05 (.dl: columna de rótulos 72 → 100 px) , D-04 (variables --dim-t / --ph y sus reglas de texto) D-10 (clase .sr-only, sin efecto visual) y la animación de espera del acceso (.g-load/.g-rings, solo visible en #gate[data-wait]), D-18 (escala y atribución a la derecha del panel en escritorio) el ojito de la contraseña (.g-eye, solo en el acceso) , el pin de ubicación (.locpin; reemplaza la mira .loc) y «Por coordenada» (#ptrow y el diálogo #coordlg, solo se ven a editores). Si se cambia a propósito el CSS de escritorio, actualice el hash.
+  // Hash del <style> con los cambios de escritorio acordados: D-05 (.dl: columna de rótulos 72 → 100 px) , D-04 (variables --dim-t / --ph y sus reglas de texto) D-10 (clase .sr-only, sin efecto visual) y la animación de espera del acceso (.g-load/.g-rings, solo visible en #gate[data-wait]), D-18 (escala y atribución a la derecha del panel en escritorio) el ojito de la contraseña (.g-eye, solo en el acceso) , el pin de ubicación (.locpin; reemplaza la mira .loc) , la ruta y el alcance (.isolbl, #isoaviso, #rutabox) y «Por coordenada» (#ptrow y el diálogo #coordlg, solo se ven a editores). Si se cambia a propósito el CSS de escritorio, actualice el hash.
   const i = css.indexOf('/* Táctil (D-01)'), j = css.indexOf('.grab{display:none;position:sticky');   // las cuatro consultas nuevas son un bloque contiguo
   assert.ok(i > 0 && j > i);
   const resto = css.slice(0, i) + css.slice(j);
-  assert.equal(createHash('sha1').update(resto).digest('hex'), '3e6c0260f11dbb249585869426438af4a6b8cd4e');
+  assert.equal(createHash('sha1').update(resto).digest('hex'), '62478c0ef8e061d11fad38e936a36fb1a3ac399c');
 });
 
 /* ---------- lógica de la hoja (isMobile / isLand / isCompact / sheetPad) con matchMedia simulado ---------- */
