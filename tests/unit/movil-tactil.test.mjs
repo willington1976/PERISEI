@@ -63,7 +63,7 @@ test('escritorio sin cambios: el CSS fuera de las consultas nuevas es idéntico 
   const i = css.indexOf('/* Táctil (D-01)'), j = css.indexOf('.grab{display:none;position:sticky');   // las cuatro consultas nuevas son un bloque contiguo
   assert.ok(i > 0 && j > i);
   const resto = css.slice(0, i) + css.slice(j);
-  assert.equal(createHash('sha1').update(resto).digest('hex'), 'db078e82cc6479692de1de414810473ef6b28f63');
+  assert.equal(createHash('sha1').update(resto).digest('hex'), '6e3503a4483733376a4fe6d6d7c8813215f3ec2e');
 });
 
 /* ---------- lógica de la hoja (isMobile / isLand / isCompact / sheetPad) con matchMedia simulado ---------- */

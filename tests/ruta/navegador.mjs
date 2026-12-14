@@ -37,7 +37,10 @@ const SIM = (editor, conSei) => `(() => { window.__CONSEI = ${conSei};
   pts.set('s2', { tipo: 'bomberos', nombre: 'Bomberos municipales', nota: '', lat: 5.3208, lon: -72.3846, verificado: viejo, vence: null });
   pts.set('s3', { tipo: 'policia', nombre: 'Policía', nota: '', lat: 5.3199, lon: -72.3838, verificado: viejo, vence: null });
   pts.set('s4', { tipo: 'ejercito', nombre: 'Batallón', nota: '', lat: 5.3213, lon: -72.3838, verificado: viejo, vence: null });
-  pts.set('c1', { tipo: 'cierre', nombre: 'Obra en la vía', nota: 'Un carril', lat: 5.3250, lon: -72.3796, verificado: ts(new Date()), vence: null });
+  pts.set('c1', { tipo: 'cierre', nombre: 'Obra en la vía', nota: 'Un carril', lat: 5.3262, lon: -72.3800, verificado: ts(new Date()), vence: null });   // a ~94 m de la ruta: se evita y la ruta no lo cruza
+  pts.set('c3', { tipo: 'cierre', nombre: 'Derrumbe viejo', nota: '', lat: 5.3300, lon: -72.3850, verificado: ts(new Date(Date.now() - 60 * 864e5)), vence: null, motivo: 'derrumbe' });   // viejo: también se evita, marcado
+  pts.set('c4', { tipo: 'cierre', nombre: 'Cierre vencido', nota: '', lat: 5.3235, lon: -72.3815, verificado: ts(new Date()), vence: ts(new Date(Date.now() - 864e5)) });   // vencido: no se manda
+  pts.set('o1', { tipo: 'obstaculo', nombre: 'Árbol caído', nota: '', lat: 5.3240, lon: -72.3811, verificado: ts(new Date()), vence: null });   // obstáculo: no se evita, sale en «Cerca de la ruta»
   pts.set('c2', { tipo: 'puente', nombre: 'Puente vencido', nota: '', lat: 5.3230, lon: -72.3822, verificado: ts(new Date()), vence: ts(new Date(Date.now() - 864e5)) });
   pts.set('r1', { tipo: 'puente', nombre: 'Puente angosto', nota: 'Solo livianos', lat: 5.3185, lon: -72.3865, verificado: ts(new Date(Date.now() - 60 * 864e5)), vence: null });
   if (window.__CONSEI) pts.set('estacion-sei', { tipo: 'estacionsei', nombre: 'Estación SEI', nota: '', lat: 5.3206, lon: -72.3843, verificado: viejo, vence: null });
@@ -52,11 +55,15 @@ const SIM = (editor, conSei) => `(() => { window.__CONSEI = ${conSei};
   const LIN = [[-72.3843, 5.3206], [-72.3820, 5.3230], [-72.3800, 5.3250], [-72.3775, 5.3275], [-72.3760, 5.3290]];
   const poly = (c, r) => ({ type: 'Polygon', coordinates: [Array.from({ length: 17 }, (_, i) => [c[0] + r * Math.cos(i * Math.PI / 8) * 1.0, c[1] + r * Math.sin(i * Math.PI / 8) * 0.9])] });
   const rutaFalsa = async (u, o) => { const b = JSON.parse(o.body); window.__reqs.push({ b, auth: o.headers.Authorization });
-    await new Promise(r => setTimeout(r, 400));
+    await new Promise(r => setTimeout(r, window.__DEMORA || 400));
     const J = (st, j) => new Response(JSON.stringify(j), { status: st, headers: { 'content-type': 'application/json' } });
     if (window.__MODO === 'cuota') return J(429, { error: 'Se agotó el límite diario de consultas de rutas; intente mañana.' });
     if (window.__MODO === 'sinruta') return J(404, { error: 'No se encontró una ruta entre esos puntos (revise que estén cerca de una vía).' });
-    if (b.tipo === 'ruta') return J(200, { coordenadas: LIN, distancia_m: 1830, duracion_s: 212 });
+    if (b.tipo === 'ruta' && b.evitar && window.__MODO === 'sinrutacierres') return J(404, { error: 'No hay ruta que evite los impedimentos de acceso.', codigo: 'sin_ruta_con_cierres' });
+    const ev = b.evitar || [], todos = ev.map((_, i) => i);
+    if (b.tipo === 'ruta' && window.__MODO === 'cruza') return J(200, { coordenadas: [[-72.3843, 5.3206], [-72.3800, 5.3262], [-72.3760, 5.3290]], distancia_m: 1900, duracion_s: 220, evitados: ev.length, evitados_idx: todos, sin_evitar: [] });
+    if (b.tipo === 'ruta' && window.__MODO === 'sinevitar') return J(200, { coordenadas: LIN, distancia_m: 1830, duracion_s: 212, evitados: ev.length - 1, evitados_idx: todos.slice(1), sin_evitar: [ev[0]] });
+    if (b.tipo === 'ruta') return J(200, { coordenadas: LIN, distancia_m: 1830, duracion_s: 212, evitados: ev.length, evitados_idx: todos, sin_evitar: [] });
     return J(200, { poligonos: [5, 10, 15].map(m => ({ minutos: m, geometria: poly(b.origen, m * 0.0009) })) }); };
   const f0 = window.fetch; window.fetch = (u, o) => String(u).endsWith('/api/ruta') ? rutaFalsa(u, o) : /overpass|osm\\.lat/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify({ elements: [
     { type: 'node', id: 1, lat: 5.31955, lon: -72.3842, tags: { amenity: 'hospital', name: 'Hospital OSM cerca' } },
@@ -95,6 +102,15 @@ const hasta = async (s, cond, esperaba, visto, paso = 250) => {
   chk(false, `ESPERA AGOTADA (20 s): se esperaba ${esperaba}; se vio ${JSON.stringify(obs)}`); return false;
 };
 const RUTA1 = `map.getSource('ruta').serialize().data.features.length === 1`, RUTA0 = `map.getSource('ruta').serialize().data.features.length === 0`;
+// Medidas del resultado de «Ubicar»: sin desborde horizontal, botones completos (no cortados) y «≈ N min» en una sola línea
+const MIDE = `(() => { const r = (document.querySelector('#locres .row') || document.body).getBoundingClientRect(), row = document.querySelector('#locres .row'), pn = document.getElementById('panel'), n = document.querySelector('#rutabox .res .n');
+  const bs = [...row.querySelectorAll('button')].map(b => { const q = b.getBoundingClientRect(); return { t: b.textContent, ok: q.left >= r.left - 0.5 && q.right <= r.right + 0.5 && b.scrollWidth <= b.clientWidth + 0.5, w: Math.round(q.width) }; });
+  const lh = parseFloat(getComputedStyle(n).lineHeight) || parseFloat(getComputedStyle(n).fontSize) * 1.4, fs = parseFloat(getComputedStyle(n).fontSize);
+  return { pagina: document.documentElement.scrollWidth <= innerWidth + 1, panel: pn.scrollWidth <= pn.clientWidth + 1, fila: row.scrollWidth <= row.clientWidth + 1, botones: bs, filas: new Set([...row.children].map(c => Math.round(c.getBoundingClientRect().top))).size,
+    n: { txt: n.textContent, linea: n.getClientRects().length === 1 && n.getBoundingClientRect().height < lh * 1.6, peso: +getComputedStyle(n).fontWeight, fs, debajo: !!n.nextElementSibling && n.nextElementSibling.getBoundingClientRect().top >= n.getBoundingClientRect().bottom - 1 } }; })()`;
+const chkMide = (m, ctx) => { chk(m.pagina && m.panel && m.fila, ctx + ': sin barra de scroll horizontal (página, panel y fila de botones) ' + JSON.stringify({ p: m.pagina, pn: m.panel, f: m.fila }));
+  chk(m.botones.length >= 3 && m.botones.every(b => b.ok), ctx + ': los botones caben completos, sin texto cortado ' + JSON.stringify(m.botones));
+  chk(m.n.linea && m.n.peso >= 700 && m.n.fs >= 20 && /^≈ \d+ min$/.test(m.n.txt.trim()) && m.n.debajo, ctx + ': «≈ N min» en una sola línea, grande, en negrilla y con km y fuente debajo ' + JSON.stringify(m.n)); };
 const LR = `!!document.getElementById('lr')`, ISO3 = `document.querySelectorAll('.isolbl').length === 3`;
 const ESTADO = `({ruta: map.getSource('ruta').serialize().data.features.length, box: rutabox.textContent.slice(0, 120), alert: !document.getElementById('alert').hidden, msg: alertmsg.textContent, iso: document.getElementById('iso').checked, reqs: window.__reqs.length, status: (document.getElementById('status') || {}).textContent})`;
 
@@ -105,18 +121,25 @@ try {
   await s.ev(UBICA(DEST)); await hasta(s, LR, 'el botón «Ruta desde la estación»', ESTADO); await quieto(s);
   chk(await s.ev(`(() => { const b = document.getElementById('lr'); return !!b && b.parentElement === document.getElementById('lq').parentElement && b.textContent === 'Ruta desde la estación'; })()`), 'con resultado de Ubicar aparece el botón junto a Crear punto aquí y Quitar');
   chk(await s.ev(`window.__reqs.length === 0`), 'no se consultó nada solo');
-  await s.ev(`(() => { const b = document.getElementById('lr'); b.click(); b.click(); })()`); await hasta(s, `document.getElementById('lr').disabled`, 'el botón bloqueado mientras calcula', ESTADO, 50);
-  chk(await s.ev(`document.getElementById('lr').disabled && /Calculando/.test(rutabox.textContent)`), 'mientras calcula: botón bloqueado y estado «Calculando ruta…»');
+  // el estado «Calculando» se lee en la MISMA evaluación del clic (rutaCalcular es síncrona hasta su primer await): sin carreras con un equipo lento
+  { const st = await s.ev(`(() => { const b = document.getElementById('lr'); b.click(); b.click(); return { dis: b.disabled, tx: rutabox.textContent.slice(0, 60) }; })()`);
+    chk(st.dis && /Calculando/.test(st.tx), 'mientras calcula: botón bloqueado y estado «Calculando ruta…» (' + JSON.stringify(st) + ')'); }
   await hasta(s, RUTA1, 'la ruta dibujada', ESTADO); await quieto(s);
   chk(await s.ev(`window.__reqs.length === 1`), 'doble toque: un solo pedido');
   const rq = await s.ev(`window.__reqs[0]`);
-  chk(rq.auth === 'Bearer t' && rq.b.tipo === 'ruta' && Math.abs(rq.b.origen[0] + 72.3843) < 1e-6 && Math.abs(rq.b.origen[1] - 5.3206) < 1e-6 && Math.abs(rq.b.destino[1] - 5.329) < 1e-6 && Object.keys(rq.b).sort().join() === 'destino,origen,tipo', 'pedido: tipo, origen = Estación SEI, destino = la mira, con ID token (' + JSON.stringify(rq.b) + ')');
+  chk(rq.auth === 'Bearer t' && rq.b.tipo === 'ruta' && Math.abs(rq.b.origen[0] + 72.3843) < 1e-6 && Math.abs(rq.b.origen[1] - 5.3206) < 1e-6 && Math.abs(rq.b.destino[1] - 5.329) < 1e-6 && Object.keys(rq.b).sort().join() === 'destino,evitar,origen,tipo', 'pedido: tipo, origen = Estación SEI, destino = la mira, con ID token (' + JSON.stringify(rq.b) + ')');
   const tx = await s.ev(`rutabox.textContent`);
   chk(/≈ 4 min · 1,8 km por vías de OSM \(vehículo pesado, sin tráfico\)/.test(tx) && /desde la Estación SEI/.test(tx) && /Estimado, no verificado: confirme en campo\./.test(tx), 'resultado: ≈ 4 min · 1,8 km …, desde la Estación SEI, aviso de estimado (' + tx.replace(/\s+/g, ' ') + ')');
-  chk(/Cerca de la ruta: Obra en la vía \(Impedimento de acceso\)/.test(tx) && !/Puente vencido|Puente angosto/.test(tx), 'Cerca de la ruta: solo la obra (el puente vencido y el lejano no)');
+  chk(/Cerca de la ruta: Árbol caído/.test(tx) && !/Cerca de la ruta:[^]*(Puente vencido|Puente angosto|Obra en la vía|Derrumbe)/.test(tx), 'Cerca de la ruta: solo el obstáculo (puentes lejanos o vencidos y los impedimentos de acceso no)');
+  chk(rq.b.evitar.length === 2 && rq.b.evitar.some(c => Math.abs(c[0] + 72.38) < 1e-9 && Math.abs(c[1] - 5.3262) < 1e-9) && rq.b.evitar.some(c => Math.abs(c[0] + 72.385) < 1e-9 && Math.abs(c[1] - 5.33) < 1e-9), 'pedido: evitar lleva SOLO los impedimentos de acceso no vencidos (la obra y el derrumbe viejo; ni el vencido, ni el puente, ni el obstáculo)');
+  chk(await s.ev(`!!rutabox.querySelector('b') && [...rutabox.querySelectorAll('b')].map(e => e.textContent).includes('evita 2 impedimentos de acceso') && [...rutabox.querySelectorAll('b')].map(e => e.textContent).includes('1,8 km') && !rutabox.querySelector('.lerr')`), 'resultado: «1,8 km» y «evita 2 impedimentos de acceso» en negrilla, sin aviso fuerte');
+  chk(/Evitados, sin verificar hace más de 30 días: Derrumbe viejo/.test(tx) && !/Evitados, sin verificar[^]*Obra en la vía/.test(tx), 'el impedimento viejo se marca «sin verificar hace más de 30 días» y el reciente no');
+  chk(await s.ev(`!/Cerca de la ruta/.test(rutabox.textContent) === false && /No considera los impedimentos de acceso/.test(document.getElementById('isoaviso').textContent)`), 'el aviso de isócronas dice que no considera los impedimentos de acceso');
   chk(await s.ev(`(() => { const L = map.getStyle().layers.map(l => l.id), r = L.indexOf('ruta'); return map.getSource('ruta').serialize().data.features.length === 1 && r > 0 && r < L.indexOf('pois-x') && r < L.indexOf('est') && L.indexOf('ruta-halo') < r; })()`), 'la línea (con halo) está en la capa «ruta», debajo de los pines de servicio y de la estación');
   await foto(s, 'ruta-con-sei-restriccion-escritorio.png');
   chk(await s.ev(`!!document.querySelector('.locpin canvas')`), 'la mira (pin) sigue encima');
+  chkMide(await s.ev(MIDE), 'escritorio');
+  chk(await s.ev(`map.getSource('ruta-enlace').serialize().data.features.length === 0`), 'enlace punteado: sin él cuando la ruta empieza en el origen (menos de 15 m)');
   // repetir Ubicar borra la ruta
   await s.ev(UBICA('5.3270, -72.3780')); await hasta(s, `${RUTA0} && rutabox.textContent === ''`, 'la ruta borrada al repetir Ubicar', ESTADO);
   chk(await s.ev(`map.getSource('ruta').serialize().data.features.length === 0 && rutabox.textContent === ''`), 'repetir Ubicar borra la ruta');
@@ -162,13 +185,33 @@ try {
   await s.ev(`document.getElementById('lr').click()`); await hasta(s, `${RUTA1} && /≈/.test(rutabox.textContent)`, 'la ruta desde el ARP', ESTADO); await quieto(s);
   const rq2 = await s.ev(`window.__reqs[0].b.origen`);
   chk(Math.abs(rq2[0] + 72.384228) < 1e-5 && Math.abs(rq2[1] - 5.319144) < 1e-5 && /desde el centro del aeródromo \(no hay Estación SEI\)/.test(await s.ev(`rutabox.textContent`)), 'sin Estación SEI: origen = ARP y rótulo «desde el centro del aeródromo (no hay Estación SEI)»');
-  chk(await s.ev(`/Cerca de la ruta/.test(rutabox.textContent) === (restriccionesCercanas(map.getSource('ruta').serialize().data.features[0].geometry.coordinates, [...est.pts.values()]).length > 0)`), 'la frase «Cerca de la ruta» aparece solo si hay restricciones cercanas');
+  chk(await s.ev(`/Cerca de la ruta/.test(rutabox.textContent) === (restriccionesCercanas(map.getSource('ruta').serialize().data.features[0].geometry.coordinates, [...est.pts.values()].filter(p => p.tipo !== 'cierre')).length > 0)`), 'la frase «Cerca de la ruta» aparece solo si hay restricciones cercanas');
+  chk(await s.ev(`(() => { const f = map.getSource('ruta-enlace').serialize().data.features; return f.length === 1 && f[0].geometry.coordinates.length === 2 && Math.abs(f[0].geometry.coordinates[0][0] + 72.384228) < 1e-5 && Math.abs(f[0].geometry.coordinates[1][0] + 72.3843) < 1e-9 && map.getPaintProperty('ruta-enlace', 'line-dasharray').join() === '1,2' && map.getPaintProperty('ruta-enlace', 'line-opacity') < 1; })()`), 'enlace punteado tenue del origen (ARP) al primer punto de la ruta cuando hay más de 15 m');
   await foto(s, 'ruta-sin-sei-escritorio.png');
   await s.ev(`(() => { window.__MODO = 'cuota'; document.getElementById('lr').click(); })()`); await hasta(s, `/Se agotó el límite diario/.test(rutabox.textContent) && !document.getElementById('alert').hidden`, 'el mensaje de cuota en el resultado y en el aviso rojo', ESTADO);
   chk(/Se agotó el límite diario de consultas de rutas; intente mañana\./.test(await s.ev(`rutabox.textContent`)) && !document_hidden(await s.ev(`!document.getElementById('alert').hidden`)), 'error 429: mensaje en el resultado y en el aviso rojo');
   await foto(s, 'ruta-error-cuota-escritorio.png');
   await s.ev(`(() => { window.__MODO = 'ok'; document.getElementById('alertx').click(); document.getElementById('lr').click(); })()`); await hasta(s, RUTA1, 'la ruta tras reintentar', ESTADO);
   chk(await s.ev(`map.getSource('ruta').serialize().data.features.length === 1`), 'tras el error se puede reintentar');
+  // sin ruta que evite los impedimentos: reintenta UNA vez sin evitar y avisa fuerte con la lista a menos de 150 m
+  await hasta(s, `!document.getElementById('lr').disabled && window.__reqs.length === 3`, 'el botón libre (la ruta anterior terminó)', ESTADO);
+  const nA = await s.ev(`window.__reqs.length`);
+  await s.ev(`(() => { window.__MODO = 'sinrutacierres'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 2 && !!rutabox.querySelector('.lerr')`, 'el aviso fuerte tras el reintento sin evitar', ESTADO); await quieto(s);
+  const rr = await s.ev(`({ q: window.__reqs.slice(${nA}).map(r => !!r.b.evitar), tx: rutabox.textContent, alerta: rutabox.querySelector('.lerr').getAttribute('role'), nores: !/evita \d/.test(rutabox.textContent), dibujada: map.getSource('ruta').serialize().data.features.length })`);
+  chk(rr.q.join() === 'true,false' && rr.dibujada === 1, 'sin_ruta_con_cierres: segundo pedido SIN evitar, exactamente 2 pedidos y la ruta se dibuja (' + rr.q + ')');
+  chk(/No hay ruta que evite los impedimentos; esta ruta los atraviesa: Obra en la vía/.test(rr.tx) && !/atraviesa[^]*Derrumbe/.test(rr.tx) && rr.alerta === 'alert' && rr.nores, 'aviso fuerte con la lista a menos de 150 m de la ruta (la obra sí, el derrumbe lejano no) y sin «evita N»');
+  await foto(s, 'ruta-aviso-sin-ruta-escritorio.png');
+  // ORS devolvió ruta pero cruza un impedimento: mismo aviso fuerte aunque «evitó» todos
+  await hasta(s, `!document.getElementById('lr').disabled`, 'el botón libre', ESTADO);
+  await s.ev(`(() => { window.__MODO = 'cruza'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 3 && !!rutabox.querySelector('.lerr') && /≈ 4 min/.test(rutabox.textContent)`, 'el aviso fuerte cuando la ruta cruza (< 40 m)', ESTADO); await quieto(s);
+  const rc = await s.ev(`rutabox.textContent`);
+  chk(/esta ruta los atraviesa: Obra en la vía/.test(rc) && /evita 2 impedimentos de acceso/.test(rc), 'ruta que pasa a menos de 40 m de un impedimento: aviso fuerte aunque ORS la haya dado');
+  // uno cerca del origen o destino quedó sin evitar
+  await hasta(s, `!document.getElementById('lr').disabled`, 'el botón libre', ESTADO);
+  await s.ev(`(() => { window.__MODO = 'sinevitar'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 4 && /Sin evitar/.test(rutabox.textContent)`, 'el aviso de lo que quedó sin evitar', ESTADO); await quieto(s);
+  const rs = await s.ev(`rutabox.textContent`);
+  chk(/evita 1 impedimento de acceso/.test(rs) && /Sin evitar \(a menos de 60 m del origen o del destino\): Obra en la vía/.test(rs) && !/evita 1 impedimentos/.test(rs), 'singular «evita 1 impedimento de acceso» y lista de los que quedaron sin evitar');
+  await s.ev(`(() => { window.__MODO = 'ok'; })()`);
   await s.ev(`(() => { window.__MODO = 'cuota'; document.getElementById('lq').click(); document.getElementById('iso').click(); })()`); await hasta(s, `!document.getElementById('iso').checked && !document.getElementById('alert').hidden && /límite diario/.test(document.getElementById('alertmsg').textContent)`, 'casilla desmarcada y aviso rojo de cuota en isócronas', ESTADO);
   chk(await s.ev(`!document.getElementById('iso').checked && !document.getElementById('alert').hidden && /límite diario/.test(document.getElementById('alertmsg').textContent)`), 'isócronas con error: casilla desmarcada y aviso rojo');
   await s.cerrar();
@@ -181,12 +224,25 @@ try {
   await s.ev(`document.getElementById('lr').click()`); await hasta(s, RUTA1, 'la ruta dibujada (móvil)', ESTADO); await quieto(s);
   const sheet = await s.ev(`(() => { const p = document.getElementById('panel').getBoundingClientRect(), m = map.project(map.getSource('ruta').serialize().data.features[0].geometry.coordinates[0]); return { top: Math.round(p.top), y: Math.round(m.y) }; })()`);
   chk(sheet.y < sheet.top, 'móvil: la ruta se encuadra por encima de la hoja (' + JSON.stringify(sheet) + ')');
+  chkMide(await s.ev(MIDE), 'móvil 390');
   await foto(s, 'ruta-movil.png');
   await s.ev(`(() => { window.__MODO = 'sinruta'; document.getElementById('lr').click(); })()`); await hasta(s, `/No se encontró una ruta/.test(rutabox.textContent)`, 'el mensaje «sin ruta» (móvil)', ESTADO);
   await foto(s, 'ruta-error-movil.png');
   await s.ev(`(() => { window.__MODO = 'ok'; document.getElementById('alertx').click(); })()`);
   await s.ev(`document.getElementById('iso').click()`); await hasta(s, ISO3, 'los tres rótulos de isócronas (móvil)', ESTADO); await quieto(s);
   await foto(s, 'isocronas-movil.png');
+  await s.cerrar();
+
+  /* ---- D · 310 px de ancho (la fila de botones debe envolver) ---- */
+  s = await sesion(310, 700, true, true, true);
+  await s.ev(UBICA(DEST)); await hasta(s, LR, 'el botón de ruta (310 px)', ESTADO); await quieto(s);
+  await s.ev(`document.getElementById('lr').click()`); await hasta(s, `${RUTA1} && /≈ \\d+ min/.test(rutabox.textContent) && !document.getElementById('lr').disabled`, 'la ruta dibujada (310 px)', ESTADO); await quieto(s);
+  const m310 = await s.ev(MIDE);
+  chkMide(m310, '310 px');
+  chk(m310.filas >= 2, '310 px: la fila de botones envuelve en varias líneas (' + m310.filas + ')');
+  chk(await s.ev(`[...document.querySelectorAll('#locres .row button')].some(b => b.textContent === 'Ruta desde la estación')`) && m310.botones.some(b => b.t === 'Ruta desde la estación' && b.ok), '310 px: el botón «Ruta desde la estación» sale completo');
+  await s.ev(`(() => { sheet('max'); document.getElementById('rutabox').scrollIntoView({ block: 'center' }); })()`); await quieto(s);
+  await foto(s, 'ruta-310px.png');
   await s.cerrar();
 } finally { chrome.kill(); srv.close(); }
 console.log(`\n${ok} OK, ${mal} fallan`); process.exit(mal ? 1 : 0);
