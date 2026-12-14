@@ -5,7 +5,10 @@
   "description": "PERISEI: análisis geográfico aeroportuario para bomberos SEI. Estático; las dependencias son solo de api/correo.js.",
   "scripts": {
     "test": "node --test \"tests/unit/*.test.mjs\" \"tests/poi/*.test.mjs\" && npm --prefix tests/rules test",
-    "test:unit": "node --test \"tests/unit/*.test.mjs\" \"tests/poi/*.test.mjs\""
+    "test:unit": "node --test \"tests/unit/*.test.mjs\" \"tests/poi/*.test.mjs\"",
+    "test:rapido": "node --test \"tests/unit/*.test.mjs\" \"tests/poi/*.test.mjs\"",
+    "test:modulo": "node tests/correr.mjs modulo",
+    "test:completo": "node tests/correr.mjs completo"
   },
   "dependencies": {
     "firebase-admin": "^12.7.0"

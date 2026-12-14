@@ -127,6 +127,17 @@ Implementado 2026-12-14 (rama `ruta-evitar-cierres`): la ruta evita los impedime
 
 Dato: el eAIP no permite acceso automatizado desde las herramientas de Claude (robots.txt); el script se corre en el PC del usuario con 1 petición/s.
 
+## Recursos y velocidad del equipo de desarrollo
+Equipo: Ryzen 3 3200U, 14 GB, Windows 11. Reglas:
+- Durante una tarea corre solo `npm run test:rapido` (unitarias en node, sin emulador ni navegador) y la prueba de navegador del módulo tocado: `npm run test:modulo -- sitios|sei|ruta|impedimento`.
+- La batería completa (`npm run test:completo`: unitarias, reglas con emulador y las 4 de navegador, secuencial, con tiempos y comprobación de memoria) una sola vez, al final de la tarea o cuando el usuario la pida.
+- Tiempos medidos 2026-12-14 (antes → después): unitarias 3,9 → 3,4 s; reglas 31 s; sitios 252 → 104 s; sei 352 → 159 s; ruta 629 → 283 s; impedimento 572 → 213 s; batería completa 1840 → 793 s (31 → 13 min). Las pruebas de navegador no descargan imagen base ni relieve (no se usan en ninguna comprobación); el tiempo que queda es el render por software de Chrome.
+- Nunca dos pruebas pesadas a la vez; un Chrome por archivo de prueba.
+- Cierra solo procesos que tú abriste, por PID o perfil temporal, nunca por nombre de imagen (el usuario tiene su propio Chrome abierto).
+- Antes de la batería completa mide la memoria libre (`Get-CimInstance Win32_OperatingSystem`, `FreePhysicalMemory`; `test:completo` ya la imprime) y avisa si baja de 2,5 GB.
+- No interrumpas procesos sin comprobar su estado (las pruebas de reglas arrancan un emulador Java: matar solo el padre lo deja huérfano).
+- Las pruebas de navegador guardan capturas en la carpeta temporal del sistema (`perisei-capturas`) cuando se corren con `test:modulo`/`test:completo`, no en `docs/`; para regenerar las de `docs/` corre el archivo directo con la carpeta como argumento.
+
 ## Pendiente (en orden)
 1. Probar SKMD y otro aeropuerto fuera de Colombia si aplica (osm.lat solo cubre Colombia; el resto cae a los espejos globales).
 2. Evaluar ruido de pendiente (DEM 30 m) en el llano; suavizar si hace falta.
