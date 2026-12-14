@@ -38,6 +38,7 @@ const SIM = (editor) => `(() => {
   pts.set('c3', { tipo: 'cierre', motivo: 'derrumbe', nombre: 'Derrumbe km 3', nota: '', lat: 5.3170, lon: -72.3880, verificado: hoy, vence: null });
   pts.set('c4', { tipo: 'cierre', nombre: 'Cierre antiguo sin motivo', nota: '', lat: 5.3222, lon: -72.3892, verificado: hoy, vence: null });
   pts.set('c5', { tipo: 'cierre', motivo: 'inundacion', nombre: 'Paso inundado', nota: '', lat: 5.3150, lon: -72.3800, verificado: hace(60), vence: null });
+  pts.set('c6', { tipo: 'cierre', nombre: 'Cierre viejo sin motivo', nota: '', lat: 5.3175, lon: -72.3815, verificado: hace(90), vence: null });
   pts.set('r1', { tipo: 'puente', nombre: 'Puente angosto', nota: 'Solo livianos', lat: 5.3185, lon: -72.3865, verificado: hoy, vence: null });
   const snap = vacio => ({ metadata: { fromCache: false }, forEach(fn) { if (!vacio) pts.forEach((v, id) => fn({ id, data: () => v })); } });
   window.PERISEI_FS = { email: EMAIL, db: {}, token: async () => 't', F: {
@@ -95,18 +96,53 @@ try {
   let s = await sesion(1280, 800, false, true);
   await hasta(s, `document.querySelectorAll('.imp').length === 3`, 'tres marcadores de impedimento (obra, derrumbe y el cierre sin motivo)', ESTADO);
   chk(await s.ev(`document.querySelectorAll('.imp').length === 3 && document.querySelectorAll('.imp.anim').length === 3`), 'marcadores animados = impedimentos vigentes (3 de 4 cierres; el de hace 60 días queda en la capa)');
-  chk(await s.ev(`(() => { const f = map.getSource('est').serialize().data.features; const c = f.filter(x => x.properties.tipo === 'cierre'); return c.length === 1 && c[0].properties.id === 'c5' && c[0].properties.estado === 'viejo' && c[0].properties.ic === 'g-cierre'; })()`), 'la capa «est» solo conserva el impedimento viejo (gris); los vigentes no se dibujan dos veces');
+  chk(await s.ev(`(() => { const f = map.getSource('est').serialize().data.features; const c = f.filter(x => x.properties.tipo === 'cierre'); return c.length === 2 && c.map(x => x.properties.id).sort().join() === 'c5,c6' && c.every(x => x.properties.estado === 'viejo' && x.properties.ic === 'g-cierre'); })()`), 'la capa «est» solo conserva los impedimentos viejos (grises); los vigentes no se dibujan dos veces');
   chk(await s.ev(`map.hasImage('pt-cierre') && map.hasImage('pt-g-cierre')`), 'existen las imágenes del pin normal y gris');
   chk(await s.ev(`[...document.querySelectorAll('.imp')].every(e => e.getAttribute('role') === 'button' && e.tabIndex === 0) && document.querySelector('.imp[aria-label$="Obra en la vía"]').getAttribute('aria-label') === 'Impedimento de acceso: Vía cerrada por obra, Obra en la vía'`), 'cada marcador es un botón enfocable con aria-label «Impedimento de acceso: motivo, nombre»');
   chk(await s.ev(`document.querySelector('.imp[aria-label$="sin motivo"]').getAttribute('aria-label') === 'Impedimento de acceso: Cierre antiguo sin motivo'`), 'un cierre antiguo sin motivo: aria-label sin motivo');
   chk(await s.ev(`(() => { const a = document.getAnimations().filter(x => x.effect && x.effect.target && x.effect.target.closest && x.effect.target.closest('.imp')); const props = new Set(a.flatMap(x => x.effect.getKeyframes().flatMap(k => Object.keys(k)))); const ok = ['offset', 'easing', 'composite', 'computedOffset', 'transform', 'opacity']; return a.length === 6 && a.every(x => x.playState === 'running') && [...props].every(p => ok.includes(p)) && props.has('transform') && props.has('opacity'); })()`), '6 animaciones CSS en marcha (aro y pin por marcador), solo con transform y opacity');
   chk(await s.ev(`!!document.querySelector('.imp .imp-pin canvas') && document.querySelector('.imp .imp-pin canvas').width === 56`), 'el pin es el dibujo de pinCanvas (56 × 72)');
-  // hover
+  // hover y clic con el PUNTERO REAL (CDP Input.dispatchMouseEvent) con el mapa inclinado
   chk(await s.ev(`matchMedia('(hover: hover) and (pointer: fine)').matches`), 'el emulador reporta ratón (hover)');
-  await s.ev(`document.querySelector('.imp[aria-label$="Obra en la vía"]').dispatchEvent(new MouseEvent('mouseenter'))`);
-  await hasta(s, `(document.querySelector('.hovtip') || {}).textContent === 'Impedimento de acceso · Vía cerrada por obra · Obra en la vía'`, 'el cartel «Impedimento de acceso · motivo · nombre»', `(document.querySelector('.hovtip') || {}).textContent`);
-  await s.ev(`document.querySelector('.imp[aria-label$="Obra en la vía"]').dispatchEvent(new MouseEvent('mouseleave'))`);
-  chk(await s.ev(`!document.querySelector('.hovtip')`), 'el cartel se cierra al salir');
+  const mover = (x, y) => s.c('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
+  const clic = async (x, y) => { await s.c('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 }); await s.c('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); };
+  const TIP = `(document.querySelector('.hovtip') || {}).textContent || ''`;
+  const apunta = async (id, dom) => {                       // centra el mapa en el punto, inclinado, y devuelve dónde apuntar con el puntero
+    await s.ev(`(() => { const p = est.pts.get('${id}'); map.jumpTo({ center: [p.lon, p.lat], zoom: 16, pitch: 60, bearing: 20 }); })()`); await quieto(s);
+    await hasta(s, dom ? `!!document.querySelector('.imp[aria-label*="' + est.pts.get('${id}').nombre + '"]')` : `map.queryRenderedFeatures({ layers: ['est'] }).some(f => f.properties.id === '${id}')`, `el punto ${id} listo en pantalla`, ESTADO);
+    return s.ev(dom ? `(() => { const r = document.querySelector('.imp[aria-label*="' + est.pts.get('${id}').nombre + '"] .imp-pin canvas').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height * 0.45) }; })()`
+      : `(() => { const p = est.pts.get('${id}'), q = map.project([p.lon, p.lat]); return { x: Math.round(q.x), y: Math.round(q.y - 14) }; })()`);
+  };
+  const AFUERA = [1100, 740];
+  const hover = async (id, dom, esperado, etiqueta) => {
+    await mover(...AFUERA); await hasta(s, `!document.querySelector('.hovtip')`, 'sin cartel antes de apuntar', `(${TIP})`);
+    const { x, y } = await apunta(id, dom);
+    const bajo = await s.ev(`(() => { const e = document.elementFromPoint(${x}, ${y}); return e ? (e.closest('.imp') ? 'marcador' : e.className || e.tagName) : null; })()`);
+    chk(dom ? bajo === 'marcador' : true, `${etiqueta}: el puntero queda sobre ${dom ? 'el marcador DOM (' + bajo + ')' : 'la capa del mapa'}`);
+    await mover(x - 30, y + 6); await mover(x - 6, y + 2); await mover(x, y);
+    await hasta(s, `${TIP} === ${JSON.stringify(esperado)}`, `el cartel «${esperado}» (${etiqueta})`, `(${TIP})`);
+    let estable = true, visto = ''; for (let i = 0; i < 8; i++) { await espera(100); visto = await s.ev(TIP); if (visto !== esperado) estable = false; }   // sigue ahí: no lo borra el mapa un instante después
+    chk(estable, `${etiqueta}: el cartel permanece mientras el puntero sigue encima (${JSON.stringify(visto)})`);
+    await mover(...AFUERA);
+    await hasta(s, `!document.querySelector('.hovtip')`, `el cartel se cierra al salir (${etiqueta})`, `(${TIP})`);
+    return { x, y };
+  };
+  const clicEn = async (id, dom, etiqueta) => {
+    const { x, y } = await apunta(id, dom); await mover(x - 20, y); await mover(x, y); await clic(x, y);
+    await hasta(s, `document.querySelectorAll('.maplibregl-popup:not(.hovtip)').length >= 1`, `el popup tras el clic real (${etiqueta})`, ESTADO);
+    const r = await s.ev(`({ n: document.querySelectorAll('.maplibregl-popup:not(.hovtip)').length, txt: [...document.querySelectorAll('.maplibregl-popup:not(.hovtip)')].map(p => p.textContent).join(' || '), tip: ${TIP} })`);
+    chk(r.n === 1 && /Impedimento de acceso/.test(r.txt) && !/Terreno \(DEM\)|^Punto/.test(r.txt), `${etiqueta}: el clic abre SOLO el popup del impedimento, no el genérico de «Punto» (${r.n} popup; ${JSON.stringify(r.txt.slice(0, 90))})`);
+    chk(r.tip === '', `${etiqueta}: el cartel de hover no queda junto al popup`);
+    await cerrarPopup(s); await mover(...AFUERA);
+  };
+  await hover('c1', true, 'Impedimento de acceso · Vía cerrada por obra · Obra en la vía', 'impedimento vigente con motivo (marcador DOM)');
+  await hover('c4', true, 'Impedimento de acceso · Cierre antiguo sin motivo', 'impedimento vigente sin motivo (marcador DOM)');
+  await hover('c5', false, 'Impedimento de acceso · Inundación · Paso inundado', 'impedimento viejo gris con motivo (capa)');
+  await hover('c6', false, 'Impedimento de acceso · Cierre viejo sin motivo', 'impedimento viejo gris sin motivo (capa)');
+  await hover('r1', false, 'Restricción · Puente angosto · Puente o paso restringido', 'puente (capa, control)');
+  await clicEn('c1', true, 'clic en el marcador DOM con motivo');
+  await clicEn('c4', true, 'clic en el marcador DOM sin motivo');
+  await clicEn('c5', false, 'clic en el impedimento gris de la capa');
   // popups
   await s.ev(`document.querySelector('.imp[aria-label$="Obra en la vía"]').click()`);
   await hasta(s, `/Motivo: Vía cerrada por obra/.test(${POPUP})`, 'el popup con «Motivo: Vía cerrada por obra»', ESTADO);
@@ -188,7 +224,7 @@ try {
   await hasta(s, `[...document.querySelectorAll('.imp')].every(e => e.style.display === '')`, 'los marcadores visibles al volver a marcarla', `[...document.querySelectorAll('.imp')].map(e => e.style.display)`);
   // modo crear
   await s.ev(`document.getElementById('newpt').click()`); await hasta(s, `creando === true`, 'el modo crear', ESTADO);
-  await s.ev(`document.querySelector('.imp[aria-label$="Obra en la vía"]').click()`);
+  { const { x, y } = await apunta('c1', true); await mover(x - 20, y); await mover(x, y); await clic(x, y); }       // clic real sobre el marcador, ya en modo crear
   await hasta(s, `/Nuevo punto en la estación/.test(${POPUP})`, 'en modo crear el toque sobre el marcador coloca el punto (abre el formulario)', ESTADO);
   chk(await s.ev(`!/Motivo:/.test(${POPUP}) && creando === false`), 'en modo crear el marcador no abre su popup');
   await cerrarPopup(s);

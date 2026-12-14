@@ -1499,7 +1499,7 @@ function estRender() {
     if (s === 'vencido' && !estCanEdit()) continue;               // los vencidos solo los ve un editor, para renovarlos o borrarlos
     const m = impModo(p.tipo, s, nImp);
     if (m !== 'capa') { imp.push([p, m === 'anim']); nImp++; continue; }       // los impedimentos vigentes van como marcadores DOM, no en la capa
-    out.push(feat({ type: 'Point', coordinates: [p.lon, p.lat] }, { id: p.id, tipo: p.tipo, nombre: p.nombre, motivo: motivoTxt(p.tipo, p.motivo), estado: s, ic: s === 'ok' ? p.tipo : 'g-' + p.tipo }));
+    out.push(feat({ type: 'Point', coordinates: [p.lon, p.lat] }, { id: p.id, tipo: p.tipo, nombre: p.nombre, motivo: motivoValido(p.tipo, p.motivo) ? p.motivo : '', estado: s, ic: s === 'ok' ? p.tipo : 'g-' + p.tipo }));
   }
   map.getSource('est').setData(FC(out)); impRender(imp); pintaPois(); estInfo(); isoOrigenCambio();
 }
@@ -2238,6 +2238,7 @@ const bindHover = () => {
   if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   const L = ['pois', 'pois-x', 'est'], off = () => { if (hov) { hov.remove(); hov = null; } map.getCanvas().style.cursor = ''; };
   map.on('mousemove', e => {
+    if (e.originalEvent && e.originalEvent.target && e.originalEvent.target.closest && e.originalEvent.target.closest('.imp')) return;   // sobre un marcador DOM el cartel es del marcador: el mapa también recibe este movimiento y lo borraría
     const h = cur && !creando && map.queryRenderedFeatures(e.point, { layers: L.filter(l => map.getLayer(l)) })[0];
     if (!h) return off();
     const p = h.properties, c = h.geometry.coordinates.slice();
