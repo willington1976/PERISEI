@@ -62,9 +62,10 @@ input[type=range]{width:100%}
 #status.err{color:var(--err)}#status.ok{color:var(--ok)}
 .isolbl{background:rgba(8,12,16,.86);color:#67e8f9;border:1.5px solid #22d3ee;border-radius:10px;padding:1px 7px;font:600 12px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
 #isoaviso{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:9;max-width:calc(100% - 24px);background:var(--panel-s);color:var(--tx);border:1px solid #22d3ee;border-radius:10px;padding:6px 12px;font-size:12px;text-align:center}#isoaviso[hidden]{display:none}
+.lrbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:0 0 6px;background:#c44e00;color:#fff;font-weight:600}.lrbtn:hover{background:#c44e00;filter:brightness(1.1)}.lrbtn[hidden],#lrhelp[hidden]{display:none}.lrbtn svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#lrhelp{font-size:12px;margin:-2px 0 6px}
 #rutabox{margin-top:6px}#rutabox:empty{display:none}#rutabox .lnote{margin-top:6px}#rutabox .lbox{margin-top:6px;padding:8px;border:1px solid var(--err);border-radius:6px}#rutabox .lamb{margin-top:6px;padding:0 0 0 8px;border-left:2px solid #d99a00;color:#d99a00}#rutabox .lref{margin-top:8px;color:var(--dim-t,#8a94a1)}#rutabox .lbtn{margin-top:8px}
-.imp{width:32px;height:41px;z-index:3;cursor:pointer;outline-offset:2px}.imp-pin{position:absolute;inset:0;display:block;transform-origin:50% 100%}.imp-pin canvas{display:block;width:32px;height:41px}
-.imp-ring{position:absolute;left:50%;bottom:0;width:46px;height:46px;margin:0 0 -23px -23px;border:2.5px solid #e5322d;border-radius:50%;opacity:0;pointer-events:none}
+.imp{width:40px;height:max(40px,calc(36px*var(--k,.8)));z-index:3;cursor:pointer;outline-offset:2px}.imp-pin{position:absolute;left:50%;bottom:0;width:calc(28px*var(--k,.8));height:calc(36px*var(--k,.8));margin-left:calc(-14px*var(--k,.8));display:block;transform-origin:50% 100%}.imp-pin canvas{display:block;width:100%;height:100%}
+.imp-ring{position:absolute;left:50%;bottom:0;width:calc(40px*var(--k,.8));height:calc(40px*var(--k,.8));margin:0 0 calc(-20px*var(--k,.8)) calc(-20px*var(--k,.8));border:2px solid #e5322d;border-radius:50%;opacity:0;pointer-events:none}
 .imp.anim .imp-ring{animation:impring 2s ease-out infinite}.imp.anim .imp-pin{animation:imppin 2s ease-in-out infinite}
 @keyframes impring{0%{transform:scale(.25);opacity:.75}100%{transform:scale(1);opacity:0}}@keyframes imppin{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
 .tabhidden .imp .imp-ring,.tabhidden .imp .imp-pin{animation-play-state:paused}
@@ -390,6 +391,8 @@ label.ck{margin:12px 0}summary{padding:6px 0}
     <summary>Ubicar coordenada</summary>
     <div class="mut" style="font-size:12px;margin-bottom:4px">Escribe la coordenada que quieres ubicar dentro del perímetro.</div>
     <div class="row"><input id="loctxt" class="grow" type="text" autocomplete="off" spellcheck="false" placeholder="Ej. 5.3191, -72.3842" aria-label="Coordenada a ubicar dentro del perímetro"><button id="locgo" class="pri">Ubicar</button></div>
+    <button id="lr" type="button" class="lrbtn" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8"/></svg>Ruta desde la estación</button>
+    <div id="lrhelp" class="mut" hidden>Ubica un punto para calcular la ruta.</div>
     <div id="locres" class="info" hidden></div>
   </details>
 
@@ -843,12 +846,15 @@ const PT_PINS = {
   otro:      { sq: 1, ring: '#9ca3af', g: 'dot' }
 };
 Object.assign(PT_PINS, PINS);                                                                // servicios de la estación: el mismo pin que los de OSM (sin cuadrado)
+const PT_STOPS = [[10, 0.55], [13, 0.8], [16, 1.05]];                                  // escala de los pines de la capa «est» según el zoom (la leen la capa y los marcadores DOM de impedimento)
+const ptK = z => { const s = PT_STOPS; if (z <= s[0][0]) return s[0][1]; for (let i = 1; i < s.length; i++) if (z <= s[i][0]) return s[i - 1][1] + (s[i][1] - s[i - 1][1]) * (z - s[i - 1][0]) / (s[i][0] - s[i - 1][0]); return s[s.length - 1][1]; };
 const ptGrey = d => ({ ...d, ring: '#6b7280', fill: d.fill ? '#6b7280' : undefined, gc: d.fill ? '#e5e7eb' : undefined, light: d.light ? '#9ca3af' : undefined });   // sin verificar / vencido
 /* Marcador: disco oscuro con aro de color por tipo y un pictograma blanco; el aro blanco exterior lo separa del satélite. */
 function pinCanvas(def) {
   const W = 56, H = 72, cx = 28, cy = 28, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
   if (def.tri) {                                  // señal triangular de advertencia: borde de color, interior blanco, barrera a rayas y una luz; punta inferior = coordenada. Todo plano, sin sombras
+    x.translate(28, 71); x.scale(0.945, 0.945); x.translate(-28, -71);                                  // mismo alto visible que el disco de los pines de emergencia (≈ 68 de 72 filas); la punta no se mueve
     const P = () => { x.beginPath(); x.moveTo(28, 7); x.lineTo(50, 50); x.lineTo(6, 50); x.closePath(); };
     x.lineJoin = 'round'; x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineWidth = 14; P(); x.stroke(); P(); x.fill();
     x.strokeStyle = def.ring; x.lineWidth = 8; P(); x.stroke();
@@ -963,7 +969,7 @@ function addStack() {
   map.addLayer({ id: 'ruta', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff6a00', 'line-width': 4.5 } }, 'pois-x');
   map.addLayer({ id: 'ruta-enlace', type: 'line', source: 'ruta-enlace', paint: { 'line-color': '#ff6a00', 'line-width': 2, 'line-opacity': 0.6, 'line-dasharray': [1, 2] } }, 'pois-x');   // solo visual: del origen al primer punto de la ruta (la vía más cercana)
   map.addLayer({ id: 'ruta-ref', type: 'line', source: 'ruta-ref', layout: { 'line-join': 'round' }, paint: { 'line-color': '#e5322d', 'line-width': 3.5, 'line-dasharray': [2, 1.5] } }, 'pois-x');   // referencia, no transitable
-  const PT_SIZE = ['interpolate', ['linear'], ['zoom'], 10, 0.55, 13, 0.8, 16, 1.05];
+  const PT_SIZE = ['interpolate', ['linear'], ['zoom'], ...PT_STOPS.flat()];
   const ptLayout = prop => ({ 'icon-image': ['coalesce', ['image', ['concat', 'pt-', ['get', prop]]], ['image', 'pt-otro']], 'icon-size': PT_SIZE, 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true });
   map.addLayer({ id: 'est', type: 'symbol', source: 'est', layout: ptLayout('ic'),          // ESTACION: puntos compartidos (gris si sin verificar o vencido)
     paint: { 'icon-opacity': ['case', ['==', ['get', 'estado'], 'vencido'], 0.55, 1] } });
@@ -1505,10 +1511,11 @@ function estRender() {
   }
   map.getSource('est').setData(FC(out)); impRender(imp); pintaPois(); estInfo(); isoOrigenCambio();
 }
-const impMarkers = [];
+const impMarkers = []; let impZoom = false;
+const impK = () => document.documentElement.style.setProperty('--k', ptK(map.getZoom()).toFixed(3));   // mismo tamaño que los pines de la capa, a cualquier zoom
 function impClear() { impMarkers.splice(0).forEach(m => m.remove()); }
 function impRender(lista) {                                         // marcadores DOM de los impedimentos vigentes; se rehacen en cada estRender
-  impClear();
+  impClear(); impK(); if (!impZoom) { impZoom = true; map.on('zoom', impK); }
   const ck = document.querySelector('[data-l="est"]'), ver = !ck || ck.checked;
   for (const [p, anim] of lista) {
     const el = Object.assign(document.createElement('div'), { className: 'imp' + (anim ? ' anim' : ''), tabIndex: 0 });
@@ -1519,7 +1526,7 @@ function impRender(lista) {                                         // marcadore
     el.addEventListener('click', abrir);
     el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrir(ev); } });
     if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-      el.addEventListener('mouseenter', () => { if (creando) return; if (hov) hov.remove(); hov = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: 'none', className: 'hovtip', anchor: 'bottom', offset: [0, -46] }).addTo(map).setLngLat([p.lon, p.lat]).setText(impTitulo(p)); });
+      el.addEventListener('mouseenter', () => { if (creando) return; if (hov) hov.remove(); hov = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: 'none', className: 'hovtip', anchor: 'bottom', offset: [0, -(36 * ptK(map.getZoom()) + 5)] }).addTo(map).setLngLat([p.lon, p.lat]).setText(impTitulo(p)); });
       el.addEventListener('mouseleave', () => { if (hov) { hov.remove(); hov = null; } });
     }
     if (!ver) el.style.display = 'none';
@@ -1528,7 +1535,7 @@ function impRender(lista) {                                         // marcadore
 }
 document.addEventListener('visibilitychange', () => document.body.classList.toggle('tabhidden', document.hidden));   // el pulso se pausa con la pestaña oculta
 async function estLoad() {
-  isoReset(); rutaClear(); impClear();
+  isoReset(); rutaClear(); rutaPaint(); impClear();
   if (est.unsub) { est.unsub(); est.unsub = null; }
   Object.assign(est, { oaci: /^[A-Z]{4}$/.test(cur.code) ? cur.code : null, editor: false, pts: new Map(), st: 'carga', t: null });
   map.getSource('est').setData(FC([]));
@@ -1730,11 +1737,8 @@ function rutaClear() {
 }
 function rutaPaint() {                                      // tras cada renderLoc: botón, y el resultado si sigue siendo de ESTA mira
   if (rt.loc && rt.loc !== loc) rutaClear();
-  const row = document.querySelector('#locres .row'), old = $('lr');
-  if (row && rutaOk() && !old) {
-    const b = Object.assign(document.createElement('button'), { id: 'lr', type: 'button', textContent: 'Ruta desde la estación', disabled: rt.busy });
-    b.onclick = rutaCalcular; row.insertBefore(b, $('lq'));
-  } else if (old && !rutaOk()) old.remove();
+  const b = $('lr'), h = $('lrhelp'), ses = !!(window.PERISEI_FS && window.PERISEI_FS.token && cur);   // el botón vive bajo el campo «Ubicar»: desactivado, con ayuda, hasta que haya punto
+  if (b) { b.hidden = !ses; b.disabled = !loc || rt.busy; b.onclick = rutaCalcular; h.hidden = !ses || !!loc; }
   const box = $('rutabox'); if (box && rt.html) box.innerHTML = rt.html;
   if (box) box.onclick = e => { if (e.target.closest('#lref')) rutaReferencia(); };
 }
@@ -1800,7 +1804,7 @@ async function rutaCalcular() {
   } catch (e) {
     if (loc !== mine) return;
     rutaMsg(esc(e.message), 'lerr'); showError(e.message);
-  } finally { rt.busy = false; const b2 = $('lr'); if (b2) b2.disabled = false; }
+  } finally { rt.busy = false; rutaPaint(); }
 }
 /* Isócronas */
 const isoSt = { markers: [], key: null, busy: false };
@@ -2099,7 +2103,8 @@ function locate() {
   locMarker = new maplibregl.Marker({ element: mel, anchor: 'bottom' }).setLngLat([loc.lon, loc.lat]).addTo(map);
   renderLoc();
   { const rs = $('locres').querySelector('.res'); srSay('Punto ubicado. ' + (rs && cur ? `${[...rs.children].map(c => c.textContent.trim()).join(' ')} desde el ARP ${cur.code}.` : fmtDec(loc.lat, loc.lon)), true); }
-  if (isCompact()) { if (sheetState() !== 'mid') sheet('mid'); $('locres').scrollIntoView({ block: 'nearest' }); }
+  if (isCompact()) { if (sheetState() !== 'mid') sheet('mid'); const bt = $('lr'); if (bt.hidden) $('locres').scrollIntoView({ block: 'nearest' }); else bt.scrollIntoView({ block: 'start' }); }   // con sesión, el botón de ruta queda a la vista y el resultado debajo
+
   setTimeout(() => {                          // tras plegar/desplegar, deja el punto visible fuera del panel
     if (cur && distance(cur.lat, cur.lon, loc.lat, loc.lon) > cur.R * 1000) {
       const b = new maplibregl.LngLatBounds([cur.lon, cur.lat], [cur.lon, cur.lat]).extend([loc.lon, loc.lat]);
@@ -2111,7 +2116,7 @@ function clearLoc() {
   if (locMarker) locMarker.remove();
   locMarker = null; loc = null;
   if (map.getSource('locline')) map.getSource('locline').setData(FC([]));
-  rutaClear();
+  rutaClear(); rutaPaint();
   $('locres').hidden = true;
 }
 function renderLoc() {

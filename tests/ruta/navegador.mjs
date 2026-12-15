@@ -114,15 +114,15 @@ const MIDE = `(() => { const r = (document.querySelector('#locres .row') || docu
 const chkMide = (m, ctx) => { chk(m.pagina && m.panel && m.fila, ctx + ': sin barra de scroll horizontal (página, panel y fila de botones) ' + JSON.stringify({ p: m.pagina, pn: m.panel, f: m.fila }));
   chk(m.botones.length >= 3 && m.botones.every(b => b.ok), ctx + ': los botones caben completos, sin texto cortado ' + JSON.stringify(m.botones));
   chk(m.n.linea && m.n.peso >= 700 && m.n.fs >= 20 && /^≈ \d+ min$/.test(m.n.txt.trim()) && m.n.debajo, ctx + ': «≈ N min» en una sola línea, grande, en negrilla y con km y fuente debajo ' + JSON.stringify(m.n)); };
-const LR = `!!document.getElementById('lr')`, ISO3 = `document.querySelectorAll('.isolbl').length === 3`;
+const LR = `(() => { const b = document.getElementById('lr'); return !!b && !b.hidden && !b.disabled; })()`, ISO3 = `document.querySelectorAll('.isolbl').length === 3`;
 const ESTADO = `({ruta: map.getSource('ruta').serialize().data.features.length, box: rutabox.textContent.slice(0, 120), alert: !document.getElementById('alert').hidden, msg: alertmsg.textContent, iso: document.getElementById('iso').checked, reqs: window.__reqs.length, status: (document.getElementById('status') || {}).textContent})`;
 
 try {
   /* ---- A · escritorio, con Estación SEI ---- */
   let s = await sesion(1280, 800, false, true, true);
-  chk(await s.ev(`!document.getElementById('lr')`), 'sin resultado de Ubicar no hay botón «Ruta desde la estación»');
+  chk(await s.ev(`(() => { const b = document.getElementById('lr'), h = document.getElementById('lrhelp'); return !!b && !b.hidden && b.disabled && !h.hidden && /Ubica un punto/.test(h.textContent); })()`), 'sin punto ubicado el botón «Ruta desde la estación» está desactivado y el texto de ayuda se ve');
   await s.ev(UBICA(DEST)); await hasta(s, LR, 'el botón «Ruta desde la estación»', ESTADO); await quieto(s);
-  chk(await s.ev(`(() => { const b = document.getElementById('lr'); return !!b && b.parentElement === document.getElementById('lq').parentElement && b.textContent === 'Ruta desde la estación'; })()`), 'con resultado de Ubicar aparece el botón junto a Crear punto aquí y Quitar');
+  chk(await s.ev(`(() => { const b = document.getElementById('lr'), fila = document.getElementById('loctxt').parentElement, pn = document.getElementById('panel'), q = b.getBoundingClientRect(), p = b.parentElement.getBoundingClientRect(), cs = getComputedStyle(b); return b.textContent === 'Ruta desde la estación' && !b.disabled && document.getElementById('lrhelp').hidden && b.previousElementSibling === fila && b.parentElement === document.getElementById('locres').parentElement && !document.getElementById('locres').contains(b) && Math.abs(q.width - p.width) < 20 && cs.color === 'rgb(255, 255, 255)' && cs.backgroundColor === 'rgb(196, 78, 0)' && !!b.querySelector('svg') && (document.getElementById('locres').compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING) !== 0; })()`), 'con punto ubicado el botón se activa, va a todo el ancho justo bajo la fila de Ubicar y encima del resultado, con color de acento, texto claro e ícono; la ayuda se oculta');
   chk(await s.ev(`window.__reqs.length === 0`), 'no se consultó nada solo');
   // el estado «Calculando» se lee en la MISMA evaluación del clic (rutaCalcular es síncrona hasta su primer await): sin carreras con un equipo lento
   { const st = await s.ev(`(() => { const b = document.getElementById('lr'); b.click(); b.click(); return { dis: b.disabled, tx: rutabox.textContent.slice(0, 60) }; })()`);
@@ -252,6 +252,7 @@ try {
   await s.ev(UBICA(DEST)); await hasta(s, LR, 'el botón de ruta (móvil)', ESTADO); await quieto(s);
   const bh = await s.ev(`Math.round(document.getElementById('lr').getBoundingClientRect().height)`);
   chk(bh >= 44, 'móvil: el botón de ruta mide al menos 44 px (' + bh + ')');
+  chk(await s.ev(`(() => { const q = document.getElementById('lr').getBoundingClientRect(), p = document.getElementById('panel').getBoundingClientRect(); return q.top >= p.top && q.bottom <= innerHeight && sheetState() === 'mid'; })()`), 'móvil: tras Ubicar, con la hoja a media altura, el botón de ruta queda a la vista sin desplazar más');
   await s.ev(`document.getElementById('lr').click()`); await hasta(s, RUTA1, 'la ruta dibujada (móvil)', ESTADO); await quieto(s);
   const sheet = await s.ev(`(() => { const p = document.getElementById('panel').getBoundingClientRect(), m = map.project(map.getSource('ruta').serialize().data.features[0].geometry.coordinates[0]); return { top: Math.round(p.top), y: Math.round(m.y) }; })()`);
   chk(sheet.y < sheet.top, 'móvil: la ruta se encuadra por encima de la hoja (' + JSON.stringify(sheet) + ')');
@@ -270,8 +271,7 @@ try {
   await s.ev(`document.getElementById('lr').click()`); await hasta(s, `${RUTA1} && /≈ \\d+ min/.test(rutabox.textContent) && !document.getElementById('lr').disabled`, 'la ruta dibujada (310 px)', ESTADO); await quieto(s);
   const m310 = await s.ev(MIDE);
   chkMide(m310, '310 px');
-  chk(m310.filas >= 2, '310 px: la fila de botones envuelve en varias líneas (' + m310.filas + ')');
-  chk(await s.ev(`[...document.querySelectorAll('#locres .row button')].some(b => b.textContent === 'Ruta desde la estación')`) && m310.botones.some(b => b.t === 'Ruta desde la estación' && b.ok), '310 px: el botón «Ruta desde la estación» sale completo');
+  chk(await s.ev(`(() => { const b = document.getElementById('lr'), q = b.getBoundingClientRect(), p = document.getElementById('panel').getBoundingClientRect(); return q.left >= p.left - 0.5 && q.right <= p.right + 0.5 && b.scrollWidth <= b.clientWidth + 0.5 && q.height >= 44 && document.documentElement.scrollWidth <= innerWidth + 1; })()`), '310 px: el botón «Ruta desde la estación» sale completo, de 44 px y sin desborde');
   await s.ev(`(() => { sheet('max'); document.getElementById('rutabox').scrollIntoView({ block: 'center' }); })()`); await quieto(s);
   await foto(s, 'ruta-310px.png');
   await s.ev(`(() => { window.__MODO = 'sinrutacierres'; document.getElementById('lr').click(); })()`); await hasta(s, `!!rutabox.querySelector('.lbox') && !!document.getElementById('lref') && !document.getElementById('lr').disabled`, 'la caja roja (310 px)', ESTADO); await quieto(s);

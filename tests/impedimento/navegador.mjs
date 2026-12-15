@@ -102,6 +102,18 @@ try {
   chk(await s.ev(`document.querySelector('.imp[aria-label$="sin motivo"]').getAttribute('aria-label') === 'Impedimento de acceso: Cierre antiguo sin motivo'`), 'un cierre antiguo sin motivo: aria-label sin motivo');
   chk(await s.ev(`(() => { const a = document.getAnimations().filter(x => x.effect && x.effect.target && x.effect.target.closest && x.effect.target.closest('.imp')); const props = new Set(a.flatMap(x => x.effect.getKeyframes().flatMap(k => Object.keys(k)))); const ok = ['offset', 'easing', 'composite', 'computedOffset', 'transform', 'opacity']; return a.length === 6 && a.every(x => x.playState === 'running') && [...props].every(p => ok.includes(p)) && props.has('transform') && props.has('opacity'); })()`), '6 animaciones CSS en marcha (aro y pin por marcador), solo con transform y opacity');
   chk(await s.ev(`!!document.querySelector('.imp .imp-pin canvas') && document.querySelector('.imp .imp-pin canvas').width === 56`), 'el pin es el dibujo de pinCanvas (56 × 72)');
+  // mismo tamaño visual que los pines de emergencia y la Estación SEI, a cualquier zoom (los dos escalan con PT_STOPS) y área táctil de al menos 40 px
+  { const v = await s.ev(`({ center: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() })`);
+    chk(await s.ev(`JSON.stringify(map.getLayoutProperty('est', 'icon-size')) === JSON.stringify(['interpolate', ['linear'], ['zoom'], ...PT_STOPS.flat()])`), 'la capa de pines de la estación usa la escala PT_STOPS (la misma de los marcadores)');
+    const filas = `(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let a = -1, b = -1; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 40) { if (a < 0) a = y; b = y; break; } return (b - a + 1) / c.height; })`;
+    for (const z of [10, 12, 13, 14.5, 16]) {
+      await s.ev(`map.jumpTo({ zoom: ${z}, pitch: 0, bearing: 0 })`); await quieto(s);
+      const r = await s.ev(`(() => { const f = ${filas}, k = ptK(map.getZoom()), c = document.querySelector('.imp .imp-pin canvas'), m = document.querySelector('.imp'),   // medidas de diseño (offset*): el pulso escala el pin con transform y getBoundingClientRect lo incluiría
+        vis = def => f(pinCanvas(def)) * 36 * k;       // alto visible en px CSS de un pin de la capa (imagen de 72 px a pixelRatio 2 por icon-size)
+        return { k, tri: f(pinCanvas(PT_PINS.cierre)) * c.offsetHeight, hosp: vis(PT_PINS.hospital), sei: vis(PT_PINS.estacionsei), lienzo: c.offsetHeight, caja: [m.offsetWidth, m.offsetHeight] }; })()`);
+      chk(Math.abs(r.tri - r.hosp) <= 2 && Math.abs(r.tri - r.sei) <= 2, `zoom ${z}: alto visible del triángulo ${r.tri.toFixed(1)} px = hospital ${r.hosp.toFixed(1)} y Estación SEI ${r.sei.toFixed(1)} (±2 px)`);
+      chk(r.caja[0] >= 40 && r.caja[1] >= 40, `zoom ${z}: área táctil ${r.caja.join(' × ')} px (≥ 40) con el dibujo de ${r.lienzo.toFixed(1)} px de alto`); }
+    await s.ev(`map.jumpTo({ center: ${JSON.stringify(v.center)}, zoom: ${v.zoom}, pitch: ${v.pitch}, bearing: ${v.bearing} })`); await quieto(s); }
   // hover y clic con el PUNTERO REAL (CDP Input.dispatchMouseEvent) con el mapa inclinado
   chk(await s.ev(`matchMedia('(hover: hover) and (pointer: fine)').matches`), 'el emulador reporta ratón (hover)');
   const mover = (x, y) => s.c('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
