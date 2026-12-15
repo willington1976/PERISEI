@@ -122,7 +122,8 @@ try {
   for (const r of filas) console.log(String(r.pitch).padEnd(5), String(r.zoom).padEnd(4), r.nombre.padEnd(34), r.dx.toFixed(1).padStart(6), r.dy.toFixed(1).padStart(10), String(r.pix === undefined || r.pix === null ? '-' : r.pix).padStart(11), String(r.anim ?? '-').padStart(6));
   if (!process.env.MEDIR) for (const r of filas) {
     chk(Math.abs(r.dy) <= TOL && Math.abs(r.dx) <= TOL, `${r.nombre}, pitch ${r.pitch}, zoom ${r.zoom}: punta a ${r.dy.toFixed(1)} px (vertical) y ${r.dx.toFixed(1)} px (horizontal) de su coordenada`);
-    if (r.pix !== undefined && r.pix !== null) chk(Math.abs(r.pix) <= TOL + 1, `${r.nombre}, pitch ${r.pitch}, zoom ${r.zoom}: el último píxel claro del dibujo está a ${r.pix} px de la coordenada`);
+    if (r.pix !== undefined && r.pix !== null) chk(Math.abs(r.pix) <= 4, `${r.nombre}, pitch ${r.pitch}, zoom ${r.zoom}: el último píxel claro del dibujo está a ${r.pix} px de la coordenada (≤ 4: borde claro y antialias de la punta)`);
+    if (r.nombre === 'impedimento c1 (DOM)' && r.pix != null) { const u = filas.find(q => q.nombre === 'Ubicar (DOM)' && q.pitch === r.pitch && q.zoom === r.zoom); chk(u && u.pix != null && Math.abs(u.pix - r.pix) <= 1, `pitch ${r.pitch}, zoom ${r.zoom}: la punta del impedimento coincide con la de «Ubicar» en la misma coordenada (diferencia ${u && u.pix != null ? u.pix - r.pix : '?'} px)`); }
     if (r.anim !== undefined) chk(r.anim > 0, `${r.nombre}: el pulso corre (${r.anim} animación)`);
   }
   await s.cerrar();
