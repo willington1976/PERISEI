@@ -1,11 +1,11 @@
 // Corre pruebas de a una (nunca en paralelo: el equipo es un Ryzen 3 con 14 GB) y muestra el tiempo de cada una.
-//   node tests/correr.mjs modulo <sitios|sei|ruta|impedimento>   solo esa prueba de navegador
+//   node tests/correr.mjs modulo <sitios|sei|ruta|impedimento|ancla|precision>   solo esa prueba de navegador
 //   node tests/correr.mjs completo                               todo, secuencial, con la comprobación de memoria
 import { spawnSync } from 'node:child_process';
 import { freemem, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const NAV = ['sitios', 'sei', 'ruta', 'impedimento', 'ancla'];
+const NAV = ['sitios', 'sei', 'ruta', 'impedimento', 'ancla', 'precision'];
 const MIN_LIBRE_GB = 2.5;
 const [modo, arg] = process.argv.slice(2);
 

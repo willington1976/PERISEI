@@ -800,10 +800,13 @@ const hideAlert = () => { $('alert').hidden = true; };
 const showError = m => { setStatus(m, 'err'); showAlert(m); };
 const isOnline = () => navigator.onLine !== false;
 
+/* Último nivel de imagen real de Esri World_Imagery, medido el 2026-12-15 sobre el ARP de 8 aeródromos (17 en Leticia, 18 en la mayoría, 19 en SKMD y SKVP; más allá Esri
+   devuelve un mosaico gris de relleno). Un solo valor para todos los aeropuertos: el mínimo. Si alguno muestra gris, se baja esta constante. */
+const MAX_IMG_Z = 17;
 function initMap(center) {
   map = new maplibregl.Map({
     container: 'map', center, zoom: 11, pitch: 55, maxPitch: 80, bearing: 0,
-    locale: MAP_ES,
+    locale: MAP_ES, maxZoom: MAX_IMG_Z + 0.5,
     style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#0f1620' } }] }
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
@@ -929,7 +932,7 @@ function addStack() {
   const demTiles = [DEM_URL('{z}', '{x}', '{y}')];
   const dem = { type: 'raster-dem', tiles: demTiles, encoding: 'terrarium', tileSize: 256, maxzoom: DEM_MAXZ, attribution: 'Elevación: AWS Terrain Tiles (SRTM y otras fuentes)' };
   map.addSource('dem', dem); map.addSource('dem-hs', dem);
-  map.addSource('sat', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagen: Esri, Maxar, Earthstar Geographics' });
+  map.addSource('sat', { type: 'raster', tileSize: 256, maxzoom: MAX_IMG_Z, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagen: Esri, Maxar, Earthstar Geographics' });
   map.addSource('osmr', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '© OpenStreetMap contributors' });
   map.addSource('slopesrc', slopeSrcDef());
   for (const id of ['rings', 'axes', 'ticks', 'grid', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'est', 'locline', 'corr', 'ruta', 'ruta-enlace', 'ruta-ref', 'iso']) map.addSource(id, { type: 'geojson', data: FC([]) });
@@ -1421,12 +1424,40 @@ function crearOn() {
   creando = true;
   if (popup) { popup.remove(); popup = null; }
   if (isCompact()) sheet('min');
+  try { precOn(); } catch (e) { console.warn('PERISEI precisión:', e); }
   $('map').classList.add('creando'); $('crear').hidden = false; estUI();
 }
-function crearOff() {
+function crearOff(sigueForm) {                                      // sigueForm: el clic colocó el punto y ahora se abre el formulario (el modo precisión sigue)
+  if (!sigueForm) precOff();
   if (!creando) return;
   creando = false;
   $('map').classList.remove('creando'); $('crear').hidden = true; estUI();
+}
+/* MODO PRECISIÓN al colocar un punto: vista cenital, acercamiento hasta cerca del tope de imagen real y «Pendiente por colores» apagada (tapa la imagen);
+   al terminar (guardar, cancelar, Esc o cualquier salida) se devuelven inclinación, rumbo y la pendiente (solo si estaba encendida y el usuario no la tocó). No se restauran zoom ni centro. */
+/*PREC-START*/
+const precEstado = (pitch, bearing, pendiente) => ({ pitch, bearing, pendiente: !!pendiente, manual: false });
+const precZoom = (z, tope) => Math.max(z, tope - 0.3);
+const precRestaurar = (st, pendienteAhora) => ({ pitch: st.pitch, bearing: st.bearing, encender: st.pendiente && !st.manual && !pendienteAhora });
+/*PREC-END*/
+let prec = null;
+const precCk = () => document.querySelector('[data-l="slope"]');
+function precSet(on) { const ck = precCk(); if (!ck || ck.checked === on) return; if (prec) prec.busy = true; ck.checked = on; ck.dispatchEvent(new Event('change')); if (prec) prec.busy = false; }
+function precOn(centro) {
+  if (prec || !map) return;
+  prec = precEstado(map.getPitch(), map.getBearing(), precCk() && precCk().checked);
+  try {
+    precSet(false);
+    const o = { pitch: 0, zoom: precZoom(map.getZoom(), MAX_IMG_Z), duration: 700 };
+    if (centro) { o.center = centro; o.padding = sheetPad(); }
+    map.easeTo(o);
+  } catch (e) { precOff(); throw e; }
+}
+function precOff() {
+  if (!prec) return;
+  const st = prec; prec = null;
+  try { const r = precRestaurar(st, precCk() && precCk().checked); map.easeTo({ pitch: r.pitch, bearing: r.bearing, duration: 600 }); if (r.encender) precSet(true); }
+  finally { const ck = precCk(); if (st.pendiente && !st.manual && ck && !ck.checked) precSet(true); }   // ninguna salida deja la capa apagada
 }
 /* «Por coordenada»: diálogo modal que solo valida y centra; no escribe en Firestore (publica el formulario de siempre, estForm). */
 function coordDlg() {
@@ -1479,7 +1510,7 @@ function locCreateBtn() {                                           // «Crear p
     if (!loc || !estCanEdit()) return;
     const ll = { lat: loc.lat, lng: loc.lon };
     crearOff(); if (isCompact()) sheet('min');
-    map.easeTo({ center: [ll.lng, ll.lat], padding: sheetPad(), duration: 500 });
+    try { precOn([ll.lng, ll.lat]); } catch (e) { console.warn('PERISEI precisión:', e); }
     estForm(ll);
   };
   row.insertBefore(b, $('lq'));
@@ -1600,6 +1631,7 @@ function estForm(ll, p) {                                           // ll = {lat
       if (sei && est.pts.has(SEI_ID) && !(p && p.id === SEI_ID)) msg.textContent = aviso; else if (msg.textContent === aviso) msg.textContent = ''; };
     const ay = () => { eh.textContent = ayudaTipo(et.value); eh.hidden = !eh.textContent; mo.hidden = et.value !== 'cierre'; if (mo.hidden) mo.value = ''; };
     et.onchange = () => { tg(); ay(); sug(); }; mo.onchange = sug; evn.oninput = () => { auto = false; }; tg(); ay(); sug();
+    if (!p && prec) popup.once('close', precOff);                       // guardar, cancelar, Esc o tocar fuera cierran el popup
     el.querySelector('#ec').onclick = () => popup.remove();
     btn.onclick = async () => {
       const nombre = el.querySelector('#en').value.trim(), dv = el.querySelector('#ev').value;
@@ -2356,7 +2388,7 @@ const bindMapClick = () => map.on('click', async e => {
   if (e.originalEvent && e.originalEvent.detail > 1) return;      // el segundo clic de un doble clic no reemplaza el cuadro recién abierto
   if (creando) {                                                  // modo crear: un clic o toque simple coloca el punto
     if (gesto && gesto.drag) return;
-    crearOff(); return estForm(e.lngLat);
+    crearOff(true); return estForm(e.lngLat);
   }
   const hit = map.queryRenderedFeatures(e.point, { layers: ['pois', 'pois-x', 'est'] })[0];
   if (hit && hit.layer.id === 'est') return estPopup(hit.properties.id);
@@ -2378,7 +2410,7 @@ const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings-h
 
 function bindUI() {
   $('alertx').onclick = hideAlert;
-  coordDlgBind(); $('newpt').onclick = crearOn; $('crearx').onclick = crearOff;
+  coordDlgBind(); $('newpt').onclick = crearOn; $('crearx').onclick = () => crearOff();
   $('grab').onclick = () => sheet(isLand() ? (sheetState() === 'min' ? 'mid' : 'min') : { min: 'mid', mid: 'max', max: 'min' }[sheetState()]);   // apaisado: solo plegar / desplegar
   $('locgo').onclick = locate;
   $('loctxt').addEventListener('keydown', e => { if (e.key === 'Enter') locate(); });
@@ -2386,6 +2418,7 @@ function bindUI() {
   $('code').addEventListener('keydown', e => { if (e.key === 'Enter') loadAirport(false); });
   $('code').addEventListener('input', e => { const i = e.target, s = i.selectionStart, u = i.value.toUpperCase(); if (u !== i.value) { i.value = u; try { i.setSelectionRange(s, s); } catch { /* sin selección */ } } });
   $('refresh').onclick = () => cur && loadAirport(true);
+  precCk().addEventListener('change', () => { if (prec && !prec.busy) prec.manual = true; });   // el usuario cambió la pendiente a mano durante la colocación
   document.querySelectorAll('[data-l]').forEach(ck => ck.addEventListener('change', async () => {
     const k = ck.dataset.l;
     if (k === 'lugares') { document.querySelectorAll('.lbl').forEach(n => n.style.display = ck.checked ? '' : 'none'); placeNames(); return; }
