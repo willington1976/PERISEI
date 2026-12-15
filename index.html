@@ -60,8 +60,6 @@ input[type=range]{width:100%}
 .info b{color:var(--tx)}.mut{color:var(--mut)}
 #status{margin-top:12px;font-size:12px;color:var(--mut);min-height:18px}
 #status.err{color:var(--err)}#status.ok{color:var(--ok)}
-.isolbl{background:rgba(8,12,16,.86);color:#67e8f9;border:1.5px solid #22d3ee;border-radius:10px;padding:1px 7px;font:600 12px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
-#isoaviso{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:9;max-width:calc(100% - 24px);background:var(--panel-s);color:var(--tx);border:1px solid #22d3ee;border-radius:10px;padding:6px 12px;font-size:12px;text-align:center}#isoaviso[hidden]{display:none}
 .lrbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:0 0 6px;background:#c44e00;color:#fff;font-weight:600}.lrbtn:hover{background:#c44e00;filter:brightness(1.1)}.lrbtn[hidden],#lrhelp[hidden]{display:none}.lrbtn svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#lrhelp{font-size:12px;margin:-2px 0 6px}
 #rutabox{margin-top:6px}#rutabox:empty{display:none}#rutabox .lnote{margin-top:6px}#rutabox .lbox{margin-top:6px;padding:8px;border:1px solid var(--err);border-radius:6px}#rutabox .lamb{margin-top:6px;padding:0 0 0 8px;border-left:2px solid #d99a00;color:#d99a00}#rutabox .lref{margin-top:8px;color:var(--dim-t,#8a94a1)}#rutabox .lbtn{margin-top:8px}
 .imp{width:40px;height:max(40px,calc(36px*var(--k,.8)));z-index:3;cursor:pointer;outline-offset:2px}.imp-pin{position:absolute;left:50%;bottom:0;width:calc(28px*var(--k,.8));height:calc(36px*var(--k,.8));margin-left:calc(-14px*var(--k,.8));display:block;transform-origin:50% 100%}.imp-pin canvas{display:block;width:100%;height:100%}
@@ -363,7 +361,6 @@ label.ck{margin:12px 0}summary{padding:6px 0}
     <div class="cdbt"><button id="cdok" class="pri" type="submit">Continuar</button><button id="cdno" type="button">Cancelar</button></div>
   </form>
 </dialog>
-<div id="isoaviso" role="note" hidden>Alcance por vías de OSM (vehículo pesado, sin tráfico). No considera los impedimentos de acceso. Estimado, no verificado: confirme en campo.</div>
 <div id="crear" role="status" hidden><span>Toca el mapa donde va el punto</span><button id="crearx" type="button">Cancelar</button></div>
 
 <aside id="panel">
@@ -433,7 +430,6 @@ label.ck{margin:12px 0}summary{padding:6px 0}
     <div class="pinleg" id="pinleg"></div>
     <label class="ck"><input type="checkbox" data-l="lugares" checked> Nombres de poblados</label>
     <label class="ck"><input type="checkbox" data-l="est" checked> Puntos de la estación (todos los ven)</label>
-    <label class="ck"><input type="checkbox" data-l="iso" id="iso"> Alcance desde la estación (5, 10 y 15 min)</label>
     <div class="mut" id="estinfo" hidden style="margin:-4px 0 8px 26px"></div>
     <div id="ptrow" hidden><button id="newpt" class="pri" type="button">Nuevo punto</button><button id="bycoord" type="button">Por coordenada</button></div>
   </details>
@@ -935,7 +931,7 @@ function addStack() {
   map.addSource('sat', { type: 'raster', tileSize: 256, maxzoom: MAX_IMG_Z, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagen: Esri, Maxar, Earthstar Geographics' });
   map.addSource('osmr', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '© OpenStreetMap contributors' });
   map.addSource('slopesrc', slopeSrcDef());
-  for (const id of ['rings', 'axes', 'ticks', 'grid', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'est', 'locline', 'corr', 'ruta', 'ruta-enlace', 'ruta-ref', 'iso']) map.addSource(id, { type: 'geojson', data: FC([]) });
+  for (const id of ['rings', 'axes', 'ticks', 'grid', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'est', 'locline', 'corr', 'ruta', 'ruta-enlace', 'ruta-ref']) map.addSource(id, { type: 'geojson', data: FC([]) });
 
   map.addLayer({ id: 'base-sat', type: 'raster', source: 'sat' });
   map.addLayer({ id: 'base-osm', type: 'raster', source: 'osmr', layout: { visibility: 'none' } });
@@ -966,8 +962,6 @@ function addStack() {
   map.addLayer({ id: 'pois-x', type: 'symbol', source: 'pois', minzoom: 12.5, filter: ['!', POI_SALUD], layout: POI_LAYOUT });
   map.addLayer({ id: 'pois', type: 'symbol', source: 'pois', filter: POI_SALUD, layout: POI_LAYOUT });
   /* RUTA e ISÓCRONAS: debajo de los pines de servicio y de la estación (la mira es un marcador DOM, siempre encima) */
-  map.addLayer({ id: 'iso-fill', type: 'fill', source: 'iso', layout: { visibility: 'none' }, paint: { 'fill-color': '#22d3ee', 'fill-opacity': ['get', 'op'] } }, 'pois-x');
-  map.addLayer({ id: 'iso-line', type: 'line', source: 'iso', layout: { visibility: 'none' }, paint: { 'line-color': '#22d3ee', 'line-opacity': 0.95, 'line-width': ['get', 'w'] } }, 'pois-x');
   map.addLayer({ id: 'ruta-halo', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#000', 'line-opacity': 0.6, 'line-width': 8 } }, 'pois-x');
   map.addLayer({ id: 'ruta', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff6a00', 'line-width': 4.5 } }, 'pois-x');
   map.addLayer({ id: 'ruta-enlace', type: 'line', source: 'ruta-enlace', paint: { 'line-color': '#ff6a00', 'line-width': 2, 'line-opacity': 0.6, 'line-dasharray': [1, 2] } }, 'pois-x');   // solo visual: del origen al primer punto de la ruta (la vía más cercana)
@@ -1540,7 +1534,7 @@ function estRender() {
     if (m !== 'capa') { imp.push([p, m === 'anim']); nImp++; continue; }       // los impedimentos vigentes van como marcadores DOM, no en la capa
     out.push(feat({ type: 'Point', coordinates: [p.lon, p.lat] }, { id: p.id, tipo: p.tipo, nombre: p.nombre, motivo: motivoValido(p.tipo, p.motivo) ? p.motivo : '', estado: s, ic: s === 'ok' ? p.tipo : 'g-' + p.tipo }));
   }
-  map.getSource('est').setData(FC(out)); impRender(imp); pintaPois(); estInfo(); isoOrigenCambio();
+  map.getSource('est').setData(FC(out)); impRender(imp); pintaPois(); estInfo();
 }
 const impMarkers = []; let impZoom = false;
 const impK = () => document.documentElement.style.setProperty('--k', ptK(map.getZoom()).toFixed(3));   // mismo tamaño que los pines de la capa, a cualquier zoom
@@ -1566,7 +1560,7 @@ function impRender(lista) {                                         // marcadore
 }
 document.addEventListener('visibilitychange', () => document.body.classList.toggle('tabhidden', document.hidden));   // el pulso se pausa con la pestaña oculta
 async function estLoad() {
-  isoReset(); rutaClear(); rutaPaint(); impClear();
+  rutaClear(); rutaPaint(); impClear();
   if (est.unsub) { est.unsub(); est.unsub = null; }
   Object.assign(est, { oaci: /^[A-Z]{4}$/.test(cur.code) ? cur.code : null, editor: false, pts: new Map(), st: 'carga', t: null });
   map.getSource('est').setData(FC([]));
@@ -1652,11 +1646,11 @@ function estForm(ll, p) {                                           // ll = {lat
 }
 /* ===== fin ESTACIÓN ===== */
 
-/* ===== RUTA e ISÓCRONAS desde la Estación SEI (módulo aislado; servidor: api/ruta.js con OpenRouteService) =====
-   Nada se consulta solo: la ruta, al pulsar «Ruta desde la estación»; las isócronas, al marcar la casilla. Las coordenadas viajan a HeiGIT (Alemania);
+/* ===== RUTA desde la Estación SEI (módulo aislado; servidor: api/ruta.js con OpenRouteService) =====
+   Nada se consulta solo: la ruta, al pulsar «Ruta desde la estación»; Las coordenadas viajan a HeiGIT (Alemania);
    no se envía ningún dato de usuario. Perfil de vehículo pesado SIN restricciones de peso ni dimensiones. Resultado estimado, no verificado. */
 /*RUTA-START*/
-const RUTA_CERCA_M = 150, ISO_VIGENCIA_MS = 7 * 864e5, ISO_PERFIL = 'driving-hgv', RUTA_RESTR = ['cierre', 'puente', 'obstaculo'];
+const RUTA_CERCA_M = 150, RUTA_RESTR = ['cierre', 'puente', 'obstaculo'];
 function distPuntoSegmento(p, a, b) {                       // metros; proyección plana local (sirve a escala de calles). Puntos [lon, lat]
   const k = Math.cos(p[1] * Math.PI / 180) * 111320, m = 111320;
   const ax = (a[0] - p[0]) * k, ay = (a[1] - p[1]) * m, bx = (b[0] - p[0]) * k, by = (b[1] - p[1]) * m, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
@@ -1725,13 +1719,6 @@ function analizaDestino(linea, destino) {
   return { retorno: Math.round(largoLinea(ida)) };
 }
 const impTxt = n => `${n === 1 ? 'evita 1 impedimento' : `evita ${n} impedimentos`} de acceso`;
-const claveIso = (oaci, origen, perfil = ISO_PERFIL) => `perisei:iso:${oaci}:${origen[0].toFixed(5)},${origen[1].toFixed(5)}:${perfil}`;
-const isoVigente = (rec, ahora = Date.now()) => !!rec && Number.isFinite(rec.t) && ahora - rec.t < ISO_VIGENCIA_MS && rec.t - ahora < 36e5 && Array.isArray(rec.poligonos) && rec.poligonos.length > 0;
-function puntoRotulo(geom) {                                // vértice más al norte del anillo exterior (del polígono mayor si es MultiPolygon)
-  const anillos = geom.type === 'MultiPolygon' ? geom.coordinates.map(p => p[0]) : [geom.coordinates[0]];
-  const r = anillos.reduce((a, b) => (b.length > a.length ? b : a));
-  return r.reduce((a, b) => (b[1] > a[1] ? b : a));
-}
 function msgRuta(status, srv) {                             // mensaje para el usuario según el estado HTTP; el del servidor ya viene en español
   if (status === 'offline') return 'Sin conexión: no se puede calcular la ruta.';
   if (status === 401 || status === 403) return 'Sesión no válida para consultar rutas: cierre sesión y vuelva a entrar.';
@@ -1837,43 +1824,6 @@ async function rutaCalcular() {
     if (loc !== mine) return;
     rutaMsg(esc(e.message), 'lerr'); showError(e.message);
   } finally { rt.busy = false; rutaPaint(); }
-}
-/* Isócronas */
-const isoSt = { markers: [], key: null, busy: false };
-function isoLimpiar() { isoSt.markers.forEach(m => m.remove()); isoSt.markers = []; if (map.getSource('iso')) map.getSource('iso').setData(FC([])); $('isoaviso').hidden = true; isoSt.key = null; }
-function isoReset() { if (!window.PERISEI_FS && !$('iso')) return; isoLimpiar(); const c = $('iso'); if (c) c.checked = false; if (map && map.getLayer && map.getLayer('iso-fill')) setVisible(['iso-fill', 'iso-line'], false); }
-function isoDibujar(polis, key) {
-  isoLimpiar(); isoSt.key = key;
-  const por = [...polis].sort((a, b) => b.minutos - a.minutos), min0 = Math.min(...polis.map(p => p.minutos));   // los mayores primero: quedan debajo; el de menos minutos es el más intenso
-  const op = m => (m === min0 ? 0.3 : m === Math.max(...polis.map(p => p.minutos)) ? 0.1 : 0.18), w = m => (m === min0 ? 2.4 : 1.6);
-  map.getSource('iso').setData(FC(por.map(p => feat(p.geometria, { min: p.minutos, op: op(p.minutos), w: w(p.minutos) }))));
-  por.forEach(p => { const c = puntoRotulo(p.geometria), el = Object.assign(document.createElement('div'), { className: 'isolbl', textContent: `${p.minutos} min` });
-    isoSt.markers.push(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(c).addTo(map)); });
-  $('isoaviso').hidden = false;
-}
-async function isoToggle(on) {
-  const mostrar = v => { isoSt.markers.forEach(m => { m.getElement().style.display = v ? '' : 'none'; }); $('isoaviso').hidden = !v || !isoSt.key; };
-  if (!on) { mostrar(false); return; }
-  const o = rutaOrigen(), ck = $('iso'); if (!o) { ck.checked = false; return; }
-  const key = claveIso(cur.code, [o.lon, o.lat]);
-  if (isoSt.key === key) { mostrar(true); return; }          // ya dibujadas para este origen
-  let rec = null; try { rec = JSON.parse(localStorage.getItem(key) || 'null'); } catch { rec = null; }
-  if (isoVigente(rec)) { isoDibujar(rec.poligonos, key); return; }
-  if (isoSt.busy) return;
-  if (!window.PERISEI_FS || !window.PERISEI_FS.token) { ck.checked = false; setVisible(['iso-fill', 'iso-line'], false); showError('Las isócronas necesitan una sesión iniciada.'); return; }
-  isoSt.busy = true; setStatus('Calculando alcance…'); srSay('Calculando alcance desde la estación…', true);
-  const codigo = cur.code;
-  try {
-    const d = await rutaPedir({ tipo: 'isocronas', origen: [o.lon, o.lat] });
-    if (!cur || cur.code !== codigo || !$('iso').checked) return;
-    try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), poligonos: d.poligonos })); } catch { /* sin almacenamiento */ }
-    isoDibujar(d.poligonos, key); setStatus('Listo.', 'ok'); srSay(`Alcance ${o.rotulo}: 5, 10 y 15 minutos. Estimado, no verificado.`, true);
-  } catch (e) { ck.checked = false; setVisible(['iso-fill', 'iso-line'], false); showError(e.message); }
-  finally { isoSt.busy = false; }
-}
-function isoOrigenCambio() {                                 // llegó o cambió la Estación SEI con las isócronas puestas: ya no valen
-  const ck = $('iso'); if (!ck || !ck.checked || !isoSt.key || !cur) return;
-  const o = rutaOrigen(); if (o && claveIso(cur.code, [o.lon, o.lat]) !== isoSt.key) { isoLimpiar(); ck.checked = false; setVisible(['iso-fill', 'iso-line'], false); setStatus('Cambió el origen: vuelva a marcar «Alcance desde la estación» para recalcular.'); }
 }
 /* ===== fin RUTA ===== */
 
@@ -2406,7 +2356,7 @@ const bindMapClick = () => map.on('click', async e => {
 });
 
 function setVisible(ids, on) { ids.forEach(id => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')); }
-const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings-halo', 'rings', 'rings-main'], axes: ['axes', 'ticks'], grid: ['grid'], corr: ['corr-fill', 'corr-line'], aero: ['aero'], vias: ['vias'], calles: ['calles'], agua: ['agua-pol', 'agua-lin'], pois: ['pois', 'pois-x'], est: ['est'], iso: ['iso-fill', 'iso-line'] };
+const LAYER_MAP = { slope: ['slope'], hillshade: ['hillshade'], rings: ['rings-halo', 'rings', 'rings-main'], axes: ['axes', 'ticks'], grid: ['grid'], corr: ['corr-fill', 'corr-line'], aero: ['aero'], vias: ['vias'], calles: ['calles'], agua: ['agua-pol', 'agua-lin'], pois: ['pois', 'pois-x'], est: ['est'] };
 
 function bindUI() {
   $('alertx').onclick = hideAlert;
@@ -2426,7 +2376,6 @@ function bindUI() {
     if (k === 'grid') { gridMarkers.forEach(m => m.getElement().style.display = ck.checked ? '' : 'none'); drawGridCells(); }
     if (k === 'est') impMarkers.forEach(m => { m.getElement().style.display = ck.checked ? '' : 'none'; });
     if (k === 'corr') corrToggle(ck.checked);
-    if (k === 'iso') isoToggle(ck.checked);
     setVisible(LAYER_MAP[k], ck.checked);
     if (k === 'calles' && ck.checked && cur && !loading && !(cur.counts && cur.counts.calles != null)) { try { await ensureStreets(false); } catch (e) { showError(e.message); } }
   }));

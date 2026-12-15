@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { createRequire } from 'node:module';
 const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const i = html.indexOf('/*RUTA-START*/'), j = html.indexOf('/*RUTA-END*/');
-const R = new Function(`${html.slice(i, j)}\nreturn { distPuntoSegmento, distPuntoLinea, restriccionesCercanas, impedimentosAEvitar, analizaRuta, analizaDestino, lineaCruzaImp, poligonoImp, impTxt, claveIso, isoVigente, puntoRotulo, msgRuta, minTxt, kmTxt, RUTA_CERCA_M, ISO_VIGENCIA_MS };`)();
+const R = new Function(`${html.slice(i, j)}\nreturn { distPuntoSegmento, distPuntoLinea, restriccionesCercanas, impedimentosAEvitar, analizaRuta, analizaDestino, lineaCruzaImp, poligonoImp, impTxt, msgRuta, minTxt, kmTxt, RUTA_CERCA_M };`)();
 const M = 1 / 111320;                                        // grados de latitud por metro
 const lin = [[-72.4, 5.3], [-72.4, 5.3 + 1000 * M]];         // 1 km hacia el norte
 
@@ -35,25 +35,7 @@ test('restricciones cercanas: un punto vencido no cuenta; uno con vencimiento fu
   assert.deepEqual(R.restriccionesCercanas(lin, [pt('puente', 5000)], ahora), []);
   assert.deepEqual(R.restriccionesCercanas(lin, [], ahora), []);
 });
-test('clave de caché: estación + origen (5 decimales) + perfil; cambia si el origen se mueve', () => {
-  const a = R.claveIso('SKYP', [-72.384228, 5.319144]);
-  assert.equal(a, 'perisei:iso:SKYP:-72.38423,5.31914:driving-hgv');
-  assert.notEqual(a, R.claveIso('SKYP', [-72.3843, 5.319144])); assert.notEqual(a, R.claveIso('SKMD', [-72.384228, 5.319144]));
-  assert.notEqual(a, R.claveIso('SKYP', [-72.384228, 5.319144], 'driving-car'));
-  assert.equal(a, R.claveIso('SKYP', [-72.3842281, 5.3191441]));                          // ruido por debajo de ~1 m no la cambia
-});
-test('vigencia de 7 días de la caché', () => {
-  const t = 1.7e12, rec = { t, poligonos: [{}] };
-  assert.equal(R.ISO_VIGENCIA_MS, 7 * 864e5);
-  assert.equal(R.isoVigente(rec, t + 7 * 864e5 - 1), true); assert.equal(R.isoVigente(rec, t + 7 * 864e5), false);
-  assert.equal(R.isoVigente(rec, t + 8 * 864e5), false);
-  assert.equal(R.isoVigente({ t, poligonos: [] }, t), false); assert.equal(R.isoVigente(null, t), false); assert.equal(R.isoVigente({ t: 'x', poligonos: [{}] }, t), false);
-  assert.equal(R.isoVigente({ t: t + 5 * 864e5, poligonos: [{}] }, t), false);            // reloj atrasado: fecha futura no es vigente
-});
-test('punto del rótulo: vértice más al norte (y del polígono mayor en un MultiPolygon)', () => {
-  assert.deepEqual(R.puntoRotulo({ type: 'Polygon', coordinates: [[[0, 0], [1, 2], [2, 0], [0, 0]]] }), [1, 2]);
-  assert.deepEqual(R.puntoRotulo({ type: 'MultiPolygon', coordinates: [[[[0, 0], [1, 1], [0, 0]]], [[[0, 0], [1, 3], [2, 0], [3, 5], [0, 0]]]] }), [3, 5]);
-});
+
 test('mensajes del cliente y formatos', () => {
   assert.match(R.msgRuta('offline'), /Sin conexión/); assert.match(R.msgRuta(401), /Sesión/); assert.match(R.msgRuta(403), /Sesión/);
   assert.equal(R.msgRuta(429, 'Se agotó el límite diario'), 'Se agotó el límite diario'); assert.match(R.msgRuta(500), /No se pudo calcular/);
@@ -61,12 +43,11 @@ test('mensajes del cliente y formatos', () => {
 });
 test('index.html: botón solo con resultado de Ubicar y sesión; capas bajo los pines; casilla de una fila; nada se consulta solo', () => {
   assert.match(html, /const rutaOk = \(\) => !!\(window\.PERISEI_FS && window\.PERISEI_FS\.token && cur && loc\)/);
-  for (const id of ['iso-fill', 'iso-line', 'ruta-halo', 'ruta']) assert.match(html, new RegExp(`addLayer\\(\\{ id: '${id}'[^\\n]*'pois-x'\\)`));
-  assert.equal((html.match(/data-l="iso"/g) || []).length, 1);
-  assert.match(html, /Alcance desde la estación \(5, 10 y 15 min\)/);
+  for (const id of ['ruta-halo', 'ruta']) assert.match(html, new RegExp(`addLayer\\(\\{ id: '${id}'[^\\n]*'pois-x'\\)`));
+  assert.equal((html.match(/data-l="iso"/g) || []).length, 0); assert.doesNotMatch(html, /Alcance desde la estación|isolbl|isoaviso|isocronas|isochrones/);
   assert.match(html, /Estimado, no verificado: confirme en campo\./); assert.match(html, /por vías de OSM \(vehículo pesado, sin tráfico\)/);
   assert.match(html, /desde el centro del aeródromo \(no hay Estación SEI\)/); assert.match(html, /desde la Estación SEI/);
-  assert.equal((html.match(/rutaPedir\(/g) || []).length, 4);                              // definición + ruta (clic) + reintento sin evitar + isócronas (casilla)
+  assert.equal((html.match(/rutaPedir\(/g) || []).length, 3);                              // definición + ruta (clic) + referencia sin evitar
 });
 
 /* ---------- Ruta que evita impedimentos de acceso ---------- */

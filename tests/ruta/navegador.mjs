@@ -1,4 +1,4 @@
-// Ruta e isócronas en Chrome headless con Firestore, Overpass y /api/ruta SIMULADOS (no toca Firebase, ni Vercel, ni OpenRouteService).
+// Ruta en Chrome headless con Firestore, Overpass y /api/ruta SIMULADOS (no toca Firebase, ni Vercel, ni OpenRouteService).
 // Acceso desactivado solo en esta prueba (firebase-config falso). Uso: node tests/ruta/navegador.mjs [carpeta de capturas]
 import { createServer } from 'node:http';
 import { readFile, mkdir, mkdtemp } from 'node:fs/promises';
@@ -114,7 +114,7 @@ const MIDE = `(() => { const r = (document.querySelector('#locres .row') || docu
 const chkMide = (m, ctx) => { chk(m.pagina && m.panel && m.fila, ctx + ': sin barra de scroll horizontal (página, panel y fila de botones) ' + JSON.stringify({ p: m.pagina, pn: m.panel, f: m.fila }));
   chk(m.botones.length >= 3 && m.botones.every(b => b.ok), ctx + ': los botones caben completos, sin texto cortado ' + JSON.stringify(m.botones));
   chk(m.n.linea && m.n.peso >= 700 && m.n.fs >= 20 && /^≈ \d+ min$/.test(m.n.txt.trim()) && m.n.debajo, ctx + ': «≈ N min» en una sola línea, grande, en negrilla y con km y fuente debajo ' + JSON.stringify(m.n)); };
-const LR = `(() => { const b = document.getElementById('lr'); return !!b && !b.hidden && !b.disabled; })()`, ISO3 = `document.querySelectorAll('.isolbl').length === 3`;
+const LR = `(() => { const b = document.getElementById('lr'); return !!b && !b.hidden && !b.disabled; })()`;
 const ESTADO = `({ruta: map.getSource('ruta').serialize().data.features.length, box: rutabox.textContent.slice(0, 120), alert: !document.getElementById('alert').hidden, msg: alertmsg.textContent, iso: document.getElementById('iso').checked, reqs: window.__reqs.length, status: (document.getElementById('status') || {}).textContent})`;
 
 try {
@@ -137,7 +137,6 @@ try {
   chk(rq.b.evitar.length === 2 && rq.b.evitar.some(c => Math.abs(c[0] + 72.38) < 1e-9 && Math.abs(c[1] - 5.3262) < 1e-9) && rq.b.evitar.some(c => Math.abs(c[0] + 72.385) < 1e-9 && Math.abs(c[1] - 5.33) < 1e-9), 'pedido: evitar lleva SOLO los impedimentos de acceso no vencidos (la obra y el derrumbe viejo; ni el vencido, ni el puente, ni el obstáculo)');
   chk(await s.ev(`!!rutabox.querySelector('b') && [...rutabox.querySelectorAll('b')].map(e => e.textContent).includes('evita 2 impedimentos de acceso') && [...rutabox.querySelectorAll('b')].map(e => e.textContent).includes('1,8 km') && !rutabox.querySelector('.lerr')`), 'resultado: «1,8 km» y «evita 2 impedimentos de acceso» en negrilla, sin aviso fuerte');
   chk(/Evitados, sin verificar hace más de 30 días: Derrumbe viejo/.test(tx) && !/Evitados, sin verificar[^]*Obra en la vía/.test(tx), 'el impedimento viejo se marca «sin verificar hace más de 30 días» y el reciente no');
-  chk(await s.ev(`!/Cerca de la ruta/.test(rutabox.textContent) === false && /No considera los impedimentos de acceso/.test(document.getElementById('isoaviso').textContent)`), 'el aviso de isócronas dice que no considera los impedimentos de acceso');
   chk(await s.ev(`(() => { const L = map.getStyle().layers.map(l => l.id), r = L.indexOf('ruta'); return map.getSource('ruta').serialize().data.features.length === 1 && r > 0 && r < L.indexOf('pois-x') && r < L.indexOf('est') && L.indexOf('ruta-halo') < r; })()`), 'la línea (con halo) está en la capa «ruta», debajo de los pines de servicio y de la estación');
   await foto(s, 'ruta-con-sei-restriccion-escritorio.png');
   chk(await s.ev(`!!document.querySelector('.locpin canvas')`), 'la mira (pin) sigue encima');
@@ -156,30 +155,6 @@ try {
   await s.ev(`document.getElementById('lr').click()`); await hasta(s, `/Sin conexión/.test(rutabox.textContent)`, 'el mensaje «Sin conexión»', ESTADO);
   chk(/Sin conexión/.test(await s.ev(`rutabox.textContent`)) && await s.ev(`window.__reqs.length`) === n0, 'sin conexión: mensaje y no llama');
   await s.ev(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })`);
-  // isócronas
-  await s.ev(`document.getElementById('lq').click()`); await s.ev(`map.jumpTo({ center: [-72.3843, 5.3206], zoom: 14.2, pitch: 0, bearing: 0 })`); await quieto(s);
-  const n1 = await s.ev(`window.__reqs.length`);
-  chk(await s.ev(`!document.getElementById('iso').checked && window.__reqs.length === ${n1}`), 'las isócronas no se piden solas (casilla apagada)');
-  await s.ev(`document.getElementById('iso').click()`);
-  chk(await hasta(s, `/Calculando alcance/.test(document.getElementById('status').textContent || '')`, 'el estado «Calculando alcance…»', ESTADO, 50), 'estado de carga mientras se piden las isócronas');
-  await hasta(s, ISO3, 'los tres rótulos de isócronas', ESTADO); await quieto(s);
-  chk(await s.ev(`window.__reqs.length === ${n1} + 1 && window.__reqs[${n1}].b.tipo === 'isocronas' && window.__reqs[${n1}].b.destino === undefined`), 'una sola consulta de isócronas, sin destino');
-  chk(await s.ev(`[...document.querySelectorAll('.isolbl')].map(e => e.textContent).sort().join('|') === '10 min|15 min|5 min' && !document.getElementById('isoaviso').hidden && /Estimado, no verificado/.test(document.getElementById('isoaviso').textContent)`), 'tres rótulos «5 min», «10 min», «15 min» y aviso «Estimado, no verificado»');
-  chk(await s.ev(`(() => { const f = map.getSource('iso').serialize().data.features; return f.length === 3 && f[0].properties.min === 15 && f[2].properties.min === 5 && f[2].properties.op > f[1].properties.op && f[1].properties.op > f[0].properties.op; })()`), 'polígonos anidados: 15 min abajo y 5 min el más intenso');
-  chk(await s.ev(`map.getLayoutProperty('iso-fill', 'visibility') === 'visible' && !!localStorage.getItem(claveIso('SKYP', [-72.3843, 5.3206]))`), 'capa visible y caché guardada con la clave estación + origen + perfil');
-  await foto(s, 'isocronas-escritorio.png');
-  await s.ev(`document.getElementById('iso').click()`); await hasta(s, `document.getElementById('isoaviso').hidden`, 'el aviso de isócronas oculto', ESTADO);
-  chk(await s.ev(`map.getLayoutProperty('iso-fill', 'visibility') === 'none' && [...document.querySelectorAll('.isolbl')].every(e => e.style.display === 'none') && document.getElementById('isoaviso').hidden && !!localStorage.getItem(claveIso('SKYP', [-72.3843, 5.3206]))`), 'desmarcar oculta las isócronas y conserva la caché');
-  await s.ev(`isoLimpiar()`); await s.ev(`document.getElementById('iso').click()`); await hasta(s, ISO3, 'las isócronas dibujadas desde la caché', ESTADO);
-  chk(await s.ev(`window.__reqs.length === ${n1} + 1 && document.querySelectorAll('.isolbl').length === 3`), 'al marcar de nuevo se dibuja desde la caché sin consultar');
-  await s.ev(`document.getElementById('iso').click()`);
-  await s.ev(`(() => { const k = claveIso('SKYP', [-72.3843, 5.3206]), r = JSON.parse(localStorage.getItem(k)); r.t -= 8 * 864e5; localStorage.setItem(k, JSON.stringify(r)); isoLimpiar(); })()`);
-  await s.ev(`document.getElementById('iso').click()`); await hasta(s, `window.__reqs.length === ${n1} + 2 && ${ISO3}`, 'una nueva consulta por caché vencida', ESTADO);
-  chk(await s.ev(`window.__reqs.length === ${n1} + 2`), 'con la caché de más de 7 días se vuelve a consultar');
-  // origen distinto: la caché no aplica
-  await s.ev(`document.getElementById('iso').click()`);
-  await s.ev(`(() => { est.pts.set('estacion-sei', { ...est.pts.get('estacion-sei'), lat: 5.3190 }); isoLimpiar(); document.getElementById('iso').click(); })()`); await hasta(s, `window.__reqs.length === ${n1} + 3 && ${ISO3}`, 'otra consulta al moverse la estación', ESTADO);
-  chk(await s.ev(`window.__reqs.length === ${n1} + 3 && window.__reqs[${n1} + 2].b.origen[1] === 5.319`), 'si la Estación SEI se mueve, la caché no aplica y se pide de nuevo');
   await s.cerrar();
 
   /* ---- B · escritorio, sin Estación SEI, y errores ---- */
@@ -243,8 +218,6 @@ try {
   const rs = await s.ev(`rutabox.textContent`);
   chk(/evita 1 impedimento de acceso/.test(rs) && /Sin evitar \(a menos de 60 m del origen o del destino\): Obra en la vía/.test(rs) && !/evita 1 impedimentos/.test(rs), 'singular «evita 1 impedimento de acceso» y lista de los que quedaron sin evitar');
   await s.ev(`(() => { window.__MODO = 'ok'; })()`);
-  await s.ev(`(() => { window.__MODO = 'cuota'; document.getElementById('lq').click(); document.getElementById('iso').click(); })()`); await hasta(s, `!document.getElementById('iso').checked && !document.getElementById('alert').hidden && /límite diario/.test(document.getElementById('alertmsg').textContent)`, 'casilla desmarcada y aviso rojo de cuota en isócronas', ESTADO);
-  chk(await s.ev(`!document.getElementById('iso').checked && !document.getElementById('alert').hidden && /límite diario/.test(document.getElementById('alertmsg').textContent)`), 'isócronas con error: casilla desmarcada y aviso rojo');
   await s.cerrar();
 
   /* ---- C · móvil ---- */
@@ -261,8 +234,6 @@ try {
   await s.ev(`(() => { window.__MODO = 'sinruta'; document.getElementById('lr').click(); })()`); await hasta(s, `/No se encontró una ruta/.test(rutabox.textContent)`, 'el mensaje «sin ruta» (móvil)', ESTADO);
   await foto(s, 'ruta-error-movil.png');
   await s.ev(`(() => { window.__MODO = 'ok'; document.getElementById('alertx').click(); })()`);
-  await s.ev(`document.getElementById('iso').click()`); await hasta(s, ISO3, 'los tres rótulos de isócronas (móvil)', ESTADO); await quieto(s);
-  await foto(s, 'isocronas-movil.png');
   await s.cerrar();
 
   /* ---- D · 310 px de ancho (la fila de botones debe envolver) ---- */

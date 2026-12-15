@@ -3,14 +3,13 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 const require = createRequire(import.meta.url);
 process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ project_id: 'demo', client_email: 'x@demo.iam', private_key: 'k' });
 const CLAVE = 'CLAVE-FALSA-NO-REAL-0123456789'; process.env.ORS_API_KEY = CLAVE;
-const { crear, validar, traducirError, reducirRuta, reducirIso, metros, elegirEvitar, poligonoEvitar, MAX_EVITAR } = require('../../api/ruta.js');
+const { crear, validar, traducirError, reducirRuta, metros, elegirEvitar, poligonoEvitar, MAX_EVITAR } = require('../../api/ruta.js');
 
 const TOKENS = { ok: { email: 'Bombero@aerocivil.gov.co', email_verified: true }, sinVerificar: { email: 'a@aerocivil.gov.co', email_verified: false },
   otroDominio: { email: 'a@gmail.com', email_verified: true }, parecido: { email: 'a@aerocivil.gov.co.evil.com', email_verified: true }, sinCorreo: { email_verified: true } };
 const fakeAdmin = () => ({ apps: [{}], initializeApp() {}, credential: { cert: x => x }, auth: () => ({ verifyIdToken: async t => { if (!TOKENS[t]) throw new Error('inválido'); return TOKENS[t]; } }) });
 const SKYP = [-72.384228, 5.319144], DEST = [-72.37, 5.33];
 const RUTA_ORS = { features: [{ geometry: { type: 'LineString', coordinates: [[-72.384228, 5.319144, 300], [-72.38, 5.32], [-72.37, 5.33]] }, properties: { summary: { distance: 1830.4, duration: 212.6 } } }], metadata: { query: { secret: 'no' } } };
-const ISO_ORS = { features: [900, 300, 600].map((v, k) => ({ type: 'Feature', properties: { value: v, center: [0, 0] }, geometry: { type: 'Polygon', coordinates: [[[-72.4 - k * 0.01, 5.3], [-72.4, 5.32 + k * 0.01], [-72.38, 5.3], [-72.4 - k * 0.01, 5.3]]] } })) };
 let n = 0;
 function ejecutar({ token = 'ok', body = { tipo: 'ruta', origen: SKYP, destino: DEST }, method = 'POST', respuesta, fetchFn, ip, sinAuth } = {}) {
   const llamadas = [], logs = [];
@@ -30,7 +29,7 @@ for (const [d, body] of [
   ['origen fuera de Colombia', { tipo: 'ruta', origen: [2.35, 48.85], destino: DEST }], ['destino fuera de Colombia', { tipo: 'ruta', origen: SKYP, destino: [-74, 40.7] }],
   ['lat/lon invertidas', { tipo: 'ruta', origen: [5.319, -72.38], destino: DEST }], ['NaN', { tipo: 'ruta', origen: [NaN, 5], destino: DEST }], ['texto', { tipo: 'ruta', origen: ['-72', '5'], destino: DEST }],
   ['sin destino', { tipo: 'ruta', origen: SKYP }], ['tipo desconocido', { tipo: 'matriz', origen: SKYP }], ['sin tipo', { origen: SKYP }], ['cuerpo vacío', null], ['arreglo', []],
-  ['isócronas sin origen', { tipo: 'isocronas' }], ['origen con 3 valores', { tipo: 'isocronas', origen: [-72.38, 5.3, 100] }]]) test(`entrada no válida (${d}): 400 y no se llama a ORS`, async () => {
+  ['isócronas (ya no existen)', { tipo: 'isocronas', origen: SKYP }], ['origen con 3 valores', { tipo: 'ruta', origen: [-72.38, 5.3, 100], destino: DEST }]]) test(`entrada no válida (${d}): 400 y no se llama a ORS`, async () => {
   const r = await ejecutar({ body }); assert.equal(r.res.code, 400); assert.ok(r.res.body.error); assert.equal(r.llamadas.length, 0); });
 test('ruta de más de 150 km en línea recta: 400', async () => {
   const lejos = [-72.384228, 5.319144 + 150.5 / 111.32]; assert.ok(metros(SKYP, lejos) > 150000);
@@ -38,7 +37,7 @@ test('ruta de más de 150 km en línea recta: 400', async () => {
   const cerca = [-72.384228, 5.319144 + 149 / 111.32]; assert.ok(metros(SKYP, cerca) < 150000); assert.equal((await ejecutar({ body: { tipo: 'ruta', origen: SKYP, destino: cerca } })).res.code, 200);
 });
 test('San Andrés y Leticia caben en la caja de Colombia', () => {
-  assert.ok(validar({ tipo: 'isocronas', origen: [-81.7, 12.58] }).ok); assert.ok(validar({ tipo: 'isocronas', origen: [-69.94, -4.19] }).ok);
+  assert.ok(validar({ tipo: 'ruta', origen: [-81.7, 12.58], destino: [-81.71, 12.59] }).ok); assert.ok(validar({ tipo: 'ruta', origen: [-69.94, -4.19], destino: [-69.95, -4.2] }).ok);
 });
 test('éxito (ruta): cuerpo hacia ORS armado por el servidor, respuesta mínima sin elevación ni metadatos', async () => {
   const r = await ejecutar({ body: { tipo: 'ruta', origen: SKYP, destino: DEST, profile: 'driving-car', url: 'https://evil', options: { avoid: 1 } } });
@@ -49,13 +48,6 @@ test('éxito (ruta): cuerpo hacia ORS armado por el servidor, respuesta mínima 
   assert.deepEqual(JSON.parse(o.body), { coordinates: [SKYP, DEST] });                       // nada más del cliente viaja
   assert.equal(o.headers.Authorization, CLAVE); assert.equal(o.headers['Content-Type'], 'application/json'); assert.match(o.headers['User-Agent'], /PERISEI/);
   assert.ok(o.signal); assert.equal(r.res.headers['Cache-Control'], 'no-store'); sinClave(r);
-});
-test('éxito (isócronas): 5, 10 y 15 minutos en orden, sin propiedades extra', async () => {
-  const r = await ejecutar({ body: { tipo: 'isocronas', origen: SKYP, destino: DEST }, respuesta: () => ({ ok: true, status: 200, text: async () => JSON.stringify(ISO_ORS) }) });
-  assert.equal(r.res.code, 200); assert.deepEqual(r.res.body.poligonos.map(p => p.minutos), [5, 10, 15]); assert.equal(r.res.body.poligonos[0].geometria.type, 'Polygon');
-  assert.deepEqual(Object.keys(r.res.body.poligonos[0]).sort(), ['geometria', 'minutos']);
-  const { u, o } = r.llamadas[0]; assert.equal(u, 'https://api.heigit.org/openrouteservice/v2/isochrones/driving-hgv');
-  assert.deepEqual(JSON.parse(o.body), { locations: [SKYP], range: [300, 600, 900], range_type: 'time' }); sinClave(r);
 });
 test('ORS 429 (cuota): 429 con el mensaje en español, sin cuerpo ni URL de ORS', async () => {
   const r = await ejecutar({ respuesta: () => ({ ok: false, status: 429, text: async () => JSON.stringify({ error: { code: 4000, message: 'Rate limit exceeded for key ' + CLAVE } }) }) });
@@ -88,7 +80,6 @@ test('funciones puras: traducirError y reducciones', () => {
   assert.equal(traducirError(429).http, 429); assert.equal(traducirError(500, 2010).http, 404); assert.equal(traducirError('tiempo').http, 504);
   assert.equal(traducirError('red').http, 502); assert.equal(traducirError(502).http, 502); assert.equal(traducirError(400).mensaje, 'No se pudo calcular la ruta.');
   assert.equal(reducirRuta({ features: [{ geometry: { type: 'Point', coordinates: [0, 0] }, properties: {} }] }), null); assert.equal(reducirRuta(null), null);
-  assert.equal(reducirIso({ features: [{ properties: {}, geometry: {} }] }), null); assert.equal(reducirIso({}), null);
 });
 test('el archivo no contiene ninguna clave y solo la lee de process.env.ORS_API_KEY', async () => {
   const { readFileSync } = await import('node:fs'); const src = readFileSync(new URL('../../api/ruta.js', import.meta.url), 'utf8');
@@ -139,10 +130,6 @@ test('evitar: a menos de 60 m del origen o del destino no se evita y se devuelve
   assert.equal(JSON.parse(r.llamadas[0].o.body).options.avoid_polygons.coordinates.length, 3);
   const solo = await evitando([cercaO]);                                              // todos cerca de un extremo: no hay options y se responde normal
   assert.equal(solo.res.code, 200); assert.deepEqual(JSON.parse(solo.llamadas[0].o.body), { coordinates: [SKYP, DEST] }); assert.equal(solo.res.body.evitados, 0); assert.deepEqual(solo.res.body.sin_evitar, [cercaO]);
-});
-test('evitar: en isócronas se ignora (la documentación oficial no confirma avoid_polygons ahí)', async () => {
-  const r = await ejecutar({ body: { tipo: 'isocronas', origen: SKYP, evitar: [MEDIO, [999, 999]] }, respuesta: () => ({ ok: true, status: 200, text: async () => JSON.stringify(ISO_ORS) }) });
-  assert.equal(r.res.code, 200); assert.deepEqual(JSON.parse(r.llamadas[0].o.body), { locations: [SKYP], range: [300, 600, 900], range_type: 'time' }); assert.ok(!('evitados' in r.res.body));
 });
 test('sin ruta con los impedimentos evitados: error propio `sin_ruta_con_cierres`, distinto de los demás', async () => {
   const con = await evitando([MEDIO], { }); assert.equal(con.res.code, 200);
