@@ -62,6 +62,9 @@ const SIM = (editor, conSei) => `(() => { window.__CONSEI = ${conSei};
     if (b.tipo === 'ruta' && b.evitar && window.__MODO === 'sinrutacierres') return J(404, { error: 'No hay ruta que evite los impedimentos de acceso.', codigo: 'sin_ruta_con_cierres' });
     const ev = b.evitar || [], todos = ev.map((_, i) => i);
     if (b.tipo === 'ruta' && window.__MODO === 'cruza') return J(200, { coordenadas: [[-72.3843, 5.3206], [-72.3800, 5.3262], [-72.3760, 5.3290]], distancia_m: 1900, duracion_s: 220, evitados: ev.length, evitados_idx: todos, sin_evitar: [] });
+    if (b.tipo === 'ruta' && window.__MODO === 'cerca') return J(200, { coordenadas: [[-72.3843, 5.3206], [-72.38041, 5.3250], [-72.38041, 5.3275], [-72.3760, 5.3290]], distancia_m: 1850, duracion_s: 215, evitados: ev.length, evitados_idx: todos, sin_evitar: [] });
+    if (b.tipo === 'ruta' && window.__MODO === 'lejos') return J(200, { coordenadas: LIN.slice(0, 4), distancia_m: 1500, duracion_s: 180, evitados: ev.length, evitados_idx: todos, sin_evitar: [] });
+    if (b.tipo === 'ruta' && window.__MODO === 'retorno') return J(200, { coordenadas: [[-72.3843, 5.3206], [-72.3800, 5.3250], [-72.3761, 5.3280], [-72.3761, 5.3330], [-72.37595, 5.3330], [-72.37595, 5.3290]], distancia_m: 2600, duracion_s: 300, evitados: ev.length, evitados_idx: todos, sin_evitar: [] });
     if (b.tipo === 'ruta' && window.__MODO === 'sinevitar') return J(200, { coordenadas: LIN, distancia_m: 1830, duracion_s: 212, evitados: ev.length - 1, evitados_idx: todos.slice(1), sin_evitar: [ev[0]] });
     if (b.tipo === 'ruta') return J(200, { coordenadas: LIN, distancia_m: 1830, duracion_s: 212, evitados: ev.length, evitados_idx: todos, sin_evitar: [] });
     return J(200, { poligonos: [5, 10, 15].map(m => ({ minutos: m, geometria: poly(b.origen, m * 0.0009) })) }); };
@@ -129,7 +132,7 @@ try {
   const rq = await s.ev(`window.__reqs[0]`);
   chk(rq.auth === 'Bearer t' && rq.b.tipo === 'ruta' && Math.abs(rq.b.origen[0] + 72.3843) < 1e-6 && Math.abs(rq.b.origen[1] - 5.3206) < 1e-6 && Math.abs(rq.b.destino[1] - 5.329) < 1e-6 && Object.keys(rq.b).sort().join() === 'destino,evitar,origen,tipo', 'pedido: tipo, origen = Estación SEI, destino = la mira, con ID token (' + JSON.stringify(rq.b) + ')');
   const tx = await s.ev(`rutabox.textContent`);
-  chk(/≈ 4 min · 1,8 km por vías de OSM \(vehículo pesado, sin tráfico\)/.test(tx) && /desde la Estación SEI/.test(tx) && /Estimado, no verificado: confirme en campo\./.test(tx), 'resultado: ≈ 4 min · 1,8 km …, desde la Estación SEI, aviso de estimado (' + tx.replace(/\s+/g, ' ') + ')');
+  chk(/≈ 4 min\s*1,8 km por vías de OSM \(vehículo pesado, sin tráfico\)/.test(tx) && /desde la Estación SEI/.test(tx) && /Estimado, no verificado: confirme en campo\./.test(tx), 'resultado: ≈ 4 min · 1,8 km …, desde la Estación SEI, aviso de estimado (' + tx.replace(/\s+/g, ' ') + ')');
   chk(/Cerca de la ruta: Árbol caído/.test(tx) && !/Cerca de la ruta:[^]*(Puente vencido|Puente angosto|Obra en la vía|Derrumbe)/.test(tx), 'Cerca de la ruta: solo el obstáculo (puentes lejanos o vencidos y los impedimentos de acceso no)');
   chk(rq.b.evitar.length === 2 && rq.b.evitar.some(c => Math.abs(c[0] + 72.38) < 1e-9 && Math.abs(c[1] - 5.3262) < 1e-9) && rq.b.evitar.some(c => Math.abs(c[0] + 72.385) < 1e-9 && Math.abs(c[1] - 5.33) < 1e-9), 'pedido: evitar lleva SOLO los impedimentos de acceso no vencidos (la obra y el derrumbe viejo; ni el vencido, ni el puente, ni el obstáculo)');
   chk(await s.ev(`!!rutabox.querySelector('b') && [...rutabox.querySelectorAll('b')].map(e => e.textContent).includes('evita 2 impedimentos de acceso') && [...rutabox.querySelectorAll('b')].map(e => e.textContent).includes('1,8 km') && !rutabox.querySelector('.lerr')`), 'resultado: «1,8 km» y «evita 2 impedimentos de acceso» en negrilla, sin aviso fuerte');
@@ -193,22 +196,50 @@ try {
   await foto(s, 'ruta-error-cuota-escritorio.png');
   await s.ev(`(() => { window.__MODO = 'ok'; document.getElementById('alertx').click(); document.getElementById('lr').click(); })()`); await hasta(s, RUTA1, 'la ruta tras reintentar', ESTADO);
   chk(await s.ev(`map.getSource('ruta').serialize().data.features.length === 1`), 'tras el error se puede reintentar');
-  // sin ruta que evite los impedimentos: reintenta UNA vez sin evitar y avisa fuerte con la lista a menos de 150 m
+  // b) sin ruta que evite los impedimentos: UN solo pedido, NO se dibuja ruta ni minutos, caja roja y botón de referencia
   await hasta(s, `!document.getElementById('lr').disabled && window.__reqs.length === 3`, 'el botón libre (la ruta anterior terminó)', ESTADO);
   const nA = await s.ev(`window.__reqs.length`);
-  await s.ev(`(() => { window.__MODO = 'sinrutacierres'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 2 && !!rutabox.querySelector('.lerr')`, 'el aviso fuerte tras el reintento sin evitar', ESTADO); await quieto(s);
-  const rr = await s.ev(`({ q: window.__reqs.slice(${nA}).map(r => !!r.b.evitar), tx: rutabox.textContent, alerta: rutabox.querySelector('.lerr').getAttribute('role'), nores: !/evita \d/.test(rutabox.textContent), dibujada: map.getSource('ruta').serialize().data.features.length })`);
-  chk(rr.q.join() === 'true,false' && rr.dibujada === 1, 'sin_ruta_con_cierres: segundo pedido SIN evitar, exactamente 2 pedidos y la ruta se dibuja (' + rr.q + ')');
-  chk(/No hay ruta que evite los impedimentos; esta ruta los atraviesa: Obra en la vía/.test(rr.tx) && !/atraviesa[^]*Derrumbe/.test(rr.tx) && rr.alerta === 'alert' && rr.nores, 'aviso fuerte con la lista a menos de 150 m de la ruta (la obra sí, el derrumbe lejano no) y sin «evita N»');
-  await foto(s, 'ruta-aviso-sin-ruta-escritorio.png');
-  // ORS devolvió ruta pero cruza un impedimento: mismo aviso fuerte aunque «evitó» todos
+  await s.ev(`(() => { window.__MODO = 'sinrutacierres'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 1 && !!rutabox.querySelector('.lbox')`, 'la caja roja de sin ruta posible', ESTADO); await quieto(s);
+  const rr = await s.ev(`({ q: window.__reqs.slice(${nA}).map(r => !!r.b.evitar), tx: rutabox.textContent, rol: rutabox.querySelector('.lbox').getAttribute('role'), ruta: map.getSource('ruta').serialize().data.features.length, ref: map.getSource('ruta-ref').serialize().data.features.length, btn: (document.getElementById('lref') || {}).textContent, n: !!rutabox.querySelector('.res') })`);
+  chk(rr.q.join() === 'true' && rr.ruta === 0 && rr.ref === 0 && !rr.n && !/≈|min|km/.test(rr.tx), 'b) sin_ruta_con_cierres: un solo pedido (con evitar), ninguna ruta dibujada y ni minutos ni km (' + rr.q + ')');
+  chk(/No hay ruta posible que evite los impedimentos de acceso activos/.test(rr.tx) && rr.rol === 'alert' && /Considerados: Obra en la vía/.test(rr.tx) && rr.btn === 'Ver ruta de referencia (ignora los impedimentos)' && !/evita \d|atraviesa/.test(rr.tx), 'b) caja roja con el texto exacto, los impedimentos considerados y el botón secundario de referencia, sin mensajes contradictorios');
+  const clr = await s.ev(`(() => { const e = rutabox.querySelector('.lbox'), c = getComputedStyle(e); return { borde: c.borderTopColor, txt: getComputedStyle(e.querySelector('b')).color, pag: document.documentElement.scrollWidth <= innerWidth + 1 }; })()`);
+  chk(/^rgb\(2[0-9]{2}/.test(clr.borde) && clr.pag, 'b) la caja es roja y no desborda ' + JSON.stringify(clr));
+  await foto(s, 'ruta-sin-ruta-posible-escritorio.png');
+  await s.ev(`document.getElementById('lref').click()`); await hasta(s, `window.__reqs.length === ${nA} + 2 && map.getSource('ruta-ref').serialize().data.features.length === 1 && /referencia/.test(rutabox.textContent)`, 'la ruta de referencia', ESTADO); await quieto(s);
+  const rf = await s.ev(`({ q: window.__reqs.slice(${nA}).map(r => !!r.b.evitar), tx: rutabox.textContent, ruta: map.getSource('ruta').serialize().data.features.length, dash: map.getPaintProperty('ruta-ref', 'line-dasharray').join(), col: map.getPaintProperty('ruta-ref', 'line-color'), gris: getComputedStyle(rutabox.querySelector('.lref')).color, otro: !!document.getElementById('lref'), caja: !!rutabox.querySelector('.lbox') })`);
+  chk(rf.q.join() === 'true,false' && rf.ruta === 0 && /≈ 4 min · 1,8 km — referencia, no transitable/.test(rf.tx) && rf.col === '#e5322d' && rf.dash === '2,1.5' && !rf.otro && rf.caja, 'b) «Ver ruta de referencia»: segundo pedido SIN evitar, línea roja discontinua, nada en la capa naranja, tiempo y «referencia, no transitable», la caja roja sigue (' + rf.q + ')');
+  chk(!/comparar/i.test(await s.ev(`document.getElementById('panel').textContent`)), 'no hay botón de comparar con la ruta sin impedimentos');
+  await foto(s, 'ruta-referencia-escritorio.png');
+  // c) ORS la dio como evitando pero la geometría cruza el polígono de 30 m: mismo tratamiento que (b), con console.warn, y la referencia sale sin pedir otra
   await hasta(s, `!document.getElementById('lr').disabled`, 'el botón libre', ESTADO);
-  await s.ev(`(() => { window.__MODO = 'cruza'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 3 && !!rutabox.querySelector('.lerr') && /≈ 4 min/.test(rutabox.textContent)`, 'el aviso fuerte cuando la ruta cruza (< 40 m)', ESTADO); await quieto(s);
-  const rc = await s.ev(`rutabox.textContent`);
-  chk(/esta ruta los atraviesa: Obra en la vía/.test(rc) && /evita 2 impedimentos de acceso/.test(rc), 'ruta que pasa a menos de 40 m de un impedimento: aviso fuerte aunque ORS la haya dado');
+  await s.ev(`(() => { window.__warns = []; const w = console.warn; console.warn = (...a) => { window.__warns.push(a.join(' ')); w.apply(console, a); }; window.__MODO = 'cruza'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 3 && !!rutabox.querySelector('.lbox')`, 'la caja roja cuando la geometría cruza', ESTADO); await quieto(s);
+  const rc = await s.ev(`({ tx: rutabox.textContent, ruta: map.getSource('ruta').serialize().data.features.length, warn: window.__warns.length && window.__warns[0], n: !!rutabox.querySelector('.res') })`);
+  chk(/No hay ruta posible que evite los impedimentos de acceso activos/.test(rc.tx) && rc.ruta === 0 && !rc.n && !/≈/.test(rc.tx) && !/evita \d/.test(rc.tx), 'c) el servidor dice que evitó pero la geometría cruza: caja roja, sin ruta, sin minutos y sin «evita N»');
+  chk(/geometría los cruza/.test(rc.warn || '') && /Obra en la vía/.test(rc.warn || ''), 'c) console.warn con el nombre del impedimento cruzado');
+  await s.ev(`document.getElementById('lref').click()`); await hasta(s, `map.getSource('ruta-ref').serialize().data.features.length === 1 && /Atraviesa: Obra en la vía/.test(rutabox.textContent)`, 'la referencia del caso (c) con lo que atraviesa', ESTADO);
+  chk(await s.ev(`window.__reqs.length === ${nA} + 3`), 'c) la referencia reutiliza la ruta ya recibida (no hace otro pedido)');
+  // a) evitó todo y la ruta pasa a 45 m de un impedimento: nota ámbar suave, la ruta SÍ se dibuja
+  await hasta(s, `!document.getElementById('lr').disabled`, 'el botón libre', ESTADO);
+  await s.ev(`(() => { window.__MODO = 'cerca'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 4 && ${RUTA1} && !!rutabox.querySelector('.lamb')`, 'la nota ámbar de impedimento cercano', ESTADO); await quieto(s);
+  const ra = await s.ev(`({ tx: rutabox.textContent, amb: rutabox.querySelector('.lamb').textContent, lbox: !!rutabox.querySelector('.lbox'), ref: map.getSource('ruta-ref').serialize().data.features.length, col: getComputedStyle(rutabox.querySelector('.lamb')).borderLeftColor })`);
+  chk(/^Pasa cerca de un impedimento \(4[3-7] m\): Obra en la vía/.test(ra.amb) && !ra.lbox && ra.ref === 0 && /evita 2 impedimentos de acceso/.test(ra.tx), 'a) pasa a ~45 m de un impedimento (no lo cruza): ruta dibujada, «evita 2 impedimentos» y nota ámbar «pasa cerca de un impedimento (N m)» (' + ra.amb + ')');
+  await foto(s, 'ruta-nota-ambar-escritorio.png');
+  // destino: el último punto queda a más de 100 m del destino pedido → aviso y conector discontinuo
+  await hasta(s, `!document.getElementById('lr').disabled`, 'el botón libre', ESTADO);
+  await s.ev(`(() => { window.__MODO = 'lejos'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 5 && /El destino queda a/.test(rutabox.textContent)`, 'el aviso de destino lejos', ESTADO); await quieto(s);
+  const rd = await s.ev(`({ tx: rutabox.textContent, enl: map.getSource('ruta-enlace').serialize().data.features.length, ret: /retorno/.test(rutabox.textContent) })`);
+  chk(/El destino queda a 2[0-9]{2} m de la vía\./.test(rd.tx) && rd.enl === 2 && !rd.ret, 'destino a ~235 m del último punto: «el destino queda a N m de la vía» y conector (origen→vía y vía→destino) (' + (rd.tx.match(/queda a \d+ m/) || [''])[0] + ')');
+  // ida y vuelta: NO es un error; nota neutra de retorno y sin «destino queda a»
+  await hasta(s, `!document.getElementById('lr').disabled`, 'el botón libre', ESTADO);
+  await s.ev(`(() => { window.__MODO = 'retorno'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 6 && /retorno/.test(rutabox.textContent)`, 'la nota de retorno', ESTADO); await quieto(s);
+  const rt2 = await s.ev(`({ tx: rutabox.textContent, enl: map.getSource('ruta-enlace').serialize().data.features.length, err: !!rutabox.querySelector('.lerr, .lbox, .lamb') })`);
+  chk(/Incluye un retorno de 4[0-9]{2} m \(calzada separada\); confirme en campo si el vehículo puede cruzar\./.test(rt2.tx) && !/El destino queda a/.test(rt2.tx) && rt2.enl === 1 && !rt2.err, 'ida y vuelta: nota neutra de retorno, sin «destino queda a», sin conector de destino y sin avisos rojos ni ámbar');
+  chk(!/ · /.test(await s.ev(`rutabox.querySelector('.res span:not(.n)').textContent.slice(0, 3)`)), 'la segunda línea del resultado ya no empieza con «·» suelto');
+  await foto(s, 'ruta-retorno-escritorio.png');
   // uno cerca del origen o destino quedó sin evitar
   await hasta(s, `!document.getElementById('lr').disabled`, 'el botón libre', ESTADO);
-  await s.ev(`(() => { window.__MODO = 'sinevitar'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 4 && /Sin evitar/.test(rutabox.textContent)`, 'el aviso de lo que quedó sin evitar', ESTADO); await quieto(s);
+  await s.ev(`(() => { window.__MODO = 'sinevitar'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 7 && /Sin evitar/.test(rutabox.textContent)`, 'el aviso de lo que quedó sin evitar', ESTADO); await quieto(s);
   const rs = await s.ev(`rutabox.textContent`);
   chk(/evita 1 impedimento de acceso/.test(rs) && /Sin evitar \(a menos de 60 m del origen o del destino\): Obra en la vía/.test(rs) && !/evita 1 impedimentos/.test(rs), 'singular «evita 1 impedimento de acceso» y lista de los que quedaron sin evitar');
   await s.ev(`(() => { window.__MODO = 'ok'; })()`);
@@ -243,6 +274,16 @@ try {
   chk(await s.ev(`[...document.querySelectorAll('#locres .row button')].some(b => b.textContent === 'Ruta desde la estación')`) && m310.botones.some(b => b.t === 'Ruta desde la estación' && b.ok), '310 px: el botón «Ruta desde la estación» sale completo');
   await s.ev(`(() => { sheet('max'); document.getElementById('rutabox').scrollIntoView({ block: 'center' }); })()`); await quieto(s);
   await foto(s, 'ruta-310px.png');
+  await s.ev(`(() => { window.__MODO = 'sinrutacierres'; document.getElementById('lr').click(); })()`); await hasta(s, `!!rutabox.querySelector('.lbox') && !!document.getElementById('lref') && !document.getElementById('lr').disabled`, 'la caja roja (310 px)', ESTADO); await quieto(s);
+  const caja = () => `(() => { const r = (document.querySelector('#locres') || document.body).getBoundingClientRect(), bs = [...rutabox.querySelectorAll('.lbox, .lbtn, .lref')].map(e => { const q = e.getBoundingClientRect(); return { c: e.className, ok: q.left >= r.left - 0.5 && q.right <= r.right + 0.5 && e.scrollWidth <= e.clientWidth + 0.5, h: Math.round(q.height) }; });
+    return { pag: document.documentElement.scrollWidth <= innerWidth + 1, panel: document.getElementById('panel').scrollWidth <= document.getElementById('panel').clientWidth + 1, bs }; })()`;
+  let c310 = await s.ev(caja());
+  chk(c310.pag && c310.panel && c310.bs.length >= 2 && c310.bs.every(b => b.ok) && c310.bs.find(b => /lbtn/.test(b.c)).h >= 44, '310 px: caja roja y botón de referencia caben completos, sin barra horizontal y con botón de 44 px ' + JSON.stringify(c310));
+  await s.ev(`document.getElementById('lref').click()`); await hasta(s, `/referencia, no transitable/.test(rutabox.textContent)`, 'la referencia (310 px)', ESTADO); await quieto(s);
+  c310 = await s.ev(caja());
+  chk(c310.pag && c310.panel && c310.bs.length >= 2 && c310.bs.every(b => b.ok), '310 px: con la referencia, la caja, el tiempo gris y el botón caben sin desborde ' + JSON.stringify(c310));
+  await s.ev(`document.getElementById('rutabox').scrollIntoView({ block: 'center' })`); await quieto(s);
+  await foto(s, 'ruta-referencia-310px.png');
   await s.cerrar();
 } finally { chrome.kill(); srv.close(); }
 console.log(`\n${ok} OK, ${mal} fallan`); process.exit(mal ? 1 : 0);

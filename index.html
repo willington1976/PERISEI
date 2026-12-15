@@ -62,7 +62,7 @@ input[type=range]{width:100%}
 #status.err{color:var(--err)}#status.ok{color:var(--ok)}
 .isolbl{background:rgba(8,12,16,.86);color:#67e8f9;border:1.5px solid #22d3ee;border-radius:10px;padding:1px 7px;font:600 12px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
 #isoaviso{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:9;max-width:calc(100% - 24px);background:var(--panel-s);color:var(--tx);border:1px solid #22d3ee;border-radius:10px;padding:6px 12px;font-size:12px;text-align:center}#isoaviso[hidden]{display:none}
-#rutabox{margin-top:6px}#rutabox:empty{display:none}#rutabox .lnote{margin-top:6px}
+#rutabox{margin-top:6px}#rutabox:empty{display:none}#rutabox .lnote{margin-top:6px}#rutabox .lbox{margin-top:6px;padding:8px;border:1px solid var(--err);border-radius:6px}#rutabox .lamb{margin-top:6px;padding:0 0 0 8px;border-left:2px solid #d99a00;color:#d99a00}#rutabox .lref{margin-top:8px;color:var(--dim-t,#8a94a1)}#rutabox .lbtn{margin-top:8px}
 .imp{width:32px;height:41px;z-index:3;cursor:pointer;outline-offset:2px}.imp-pin{position:absolute;inset:0;display:block;transform-origin:50% 100%}.imp-pin canvas{display:block;width:32px;height:41px}
 .imp-ring{position:absolute;left:50%;bottom:0;width:46px;height:46px;margin:0 0 -23px -23px;border:2.5px solid #e5322d;border-radius:50%;opacity:0;pointer-events:none}
 .imp.anim .imp-ring{animation:impring 2s ease-out infinite}.imp.anim .imp-pin{animation:imppin 2s ease-in-out infinite}
@@ -926,7 +926,7 @@ function addStack() {
   map.addSource('sat', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], attribution: 'Imagen: Esri, Maxar, Earthstar Geographics' });
   map.addSource('osmr', { type: 'raster', tileSize: 256, maxzoom: 19, tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '© OpenStreetMap contributors' });
   map.addSource('slopesrc', slopeSrcDef());
-  for (const id of ['rings', 'axes', 'ticks', 'grid', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'est', 'locline', 'corr', 'ruta', 'ruta-enlace', 'iso']) map.addSource(id, { type: 'geojson', data: FC([]) });
+  for (const id of ['rings', 'axes', 'ticks', 'grid', 'vias', 'calles', 'aguaLin', 'aguaPol', 'pois', 'aero', 'est', 'locline', 'corr', 'ruta', 'ruta-enlace', 'ruta-ref', 'iso']) map.addSource(id, { type: 'geojson', data: FC([]) });
 
   map.addLayer({ id: 'base-sat', type: 'raster', source: 'sat' });
   map.addLayer({ id: 'base-osm', type: 'raster', source: 'osmr', layout: { visibility: 'none' } });
@@ -962,6 +962,7 @@ function addStack() {
   map.addLayer({ id: 'ruta-halo', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#000', 'line-opacity': 0.6, 'line-width': 8 } }, 'pois-x');
   map.addLayer({ id: 'ruta', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff6a00', 'line-width': 4.5 } }, 'pois-x');
   map.addLayer({ id: 'ruta-enlace', type: 'line', source: 'ruta-enlace', paint: { 'line-color': '#ff6a00', 'line-width': 2, 'line-opacity': 0.6, 'line-dasharray': [1, 2] } }, 'pois-x');   // solo visual: del origen al primer punto de la ruta (la vía más cercana)
+  map.addLayer({ id: 'ruta-ref', type: 'line', source: 'ruta-ref', layout: { 'line-join': 'round' }, paint: { 'line-color': '#e5322d', 'line-width': 3.5, 'line-dasharray': [2, 1.5] } }, 'pois-x');   // referencia, no transitable
   const PT_SIZE = ['interpolate', ['linear'], ['zoom'], 10, 0.55, 13, 0.8, 16, 1.05];
   const ptLayout = prop => ({ 'icon-image': ['coalesce', ['image', ['concat', 'pt-', ['get', prop]]], ['image', 'pt-otro']], 'icon-size': PT_SIZE, 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true });
   map.addLayer({ id: 'est', type: 'symbol', source: 'est', layout: ptLayout('ic'),          // ESTACION: puntos compartidos (gris si sin verificar o vencido)
@@ -1640,16 +1641,49 @@ function impedimentosAEvitar(pts, estadoDe) {
   return pts.filter(p => p.tipo === 'cierre' && Number.isFinite(p.lon) && Number.isFinite(p.lat)).map(p => ({ nombre: p.nombre, lon: p.lon, lat: p.lat, estado: estadoDe(p) }))
     .filter(x => x.estado !== 'vencido').slice(0, 500).map(x => ({ nombre: x.nombre, lon: x.lon, lat: x.lat, viejo: x.estado === 'viejo' }));
 }
-const impedimentosCerca = (linea, imps, m) => imps.map(i => ({ ...i, d: distPuntoLinea([i.lon, i.lat], linea) })).filter(x => x.d < m).sort((a, b) => a.d - b.d);
-const RUTA_CRUCE_M = 40, RUTA_ENLACE_M = 15;
-/* Qué decir de una ruta ya calculada. `enviados` = impedimentos mandados al servidor, en el mismo orden que `evitar`. `reintento` = el servidor no halló ruta evitándolos y se pidió sin evitar.
-   → { evitados: [imp], sinEvitar: [imp], cruzan: [imp], fuerte } (`fuerte` = aviso «no hay ruta que evite los impedimentos; esta ruta los atraviesa»). */
-function analizaRuta(d, enviados, reintento) {
-  if (reintento) return { evitados: [], sinEvitar: [], cruzan: impedimentosCerca(d.coordenadas, enviados, RUTA_CERCA_M), fuerte: true };
+const RUTA_ENLACE_M = 15, RUTA_DESTINO_M = 100, RUTA_RADIO_IMP_M = 30, RUTA_LADOS_IMP = 16, RUTA_AMBAR_M = 60, RUTA_RETORNO_R_M = 60, RUTA_CALZADA_M = 40, RUTA_RETORNO_MIN_M = 100;
+/* Mismo polígono que api/ruta.js (poligonoEvitar: 16 lados, 30 m, anillo cerrado, 6 decimales); tests/unit/ruta-pura.test.mjs compara los dos. Devuelve el anillo. */
+function poligonoImp(lon, lat, radio = RUTA_RADIO_IMP_M, lados = RUTA_LADOS_IMP) {
+  const dLat = radio / 111320, dLon = radio / (111320 * Math.cos(lat * Math.PI / 180));
+  const anillo = Array.from({ length: lados }, (_, i) => { const a = 2 * Math.PI * i / lados; return [Math.round((lon + dLon * Math.cos(a)) * 1e6) / 1e6, Math.round((lat + dLat * Math.sin(a)) * 1e6) / 1e6]; });
+  anillo.push(anillo[0]); return anillo;
+}
+/* ¿la línea entra en el polígono del impedimento? (plano local en metros alrededor del punto; segmento contra cada lado, o un extremo dentro) */
+function lineaCruzaImp(linea, imp) {
+  const k = Math.cos(imp.lat * Math.PI / 180) * 111320, m = 111320, pr = c => [(c[0] - imp.lon) * k, (c[1] - imp.lat) * m];
+  const poly = poligonoImp(imp.lon, imp.lat).map(pr), L = linea.map(pr);
+  const dentro = p => { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i][1] > p[1]) !== (poly[j][1] > p[1]) && p[0] < (poly[j][0] - poly[i][0]) * (p[1] - poly[i][1]) / (poly[j][1] - poly[i][1]) + poly[i][0]) r = !r; return r; };
+  const ori = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  const corta = (a, b, c, d) => ori(a, b, c) !== ori(a, b, d) && ori(c, d, a) !== ori(c, d, b);
+  if (L.length && dentro(L[0])) return true;
+  for (let i = 1; i < L.length; i++) { if (dentro(L[i])) return true; for (let j = 1; j < poly.length; j++) if (corta(L[i - 1], L[i], poly[j - 1], poly[j])) return true; }
+  return false;
+}
+/* Qué decir de una ruta ya calculada. `enviados` = impedimentos mandados al servidor (mismo orden que `evitar`). El cruce se decide por GEOMETRÍA (el polígono de arriba), no por lo que diga el servidor:
+   → { evitados, sinEvitar, cruzan (la línea entra en su polígono; los `sin evitar` no cuentan: están a menos de 60 m de un extremo y nunca se pidieron), cerca (no cruzan pero a < 60 m, con d en m), cruza } */
+function analizaRuta(d, enviados) {
   const evitados = (d.evitados_idx || []).map(i => enviados[i]).filter(Boolean);
   const sinEvitar = (d.sin_evitar || []).map(c => enviados.find(e => e.lon === c[0] && e.lat === c[1])).filter(Boolean);
-  const cruzan = impedimentosCerca(d.coordenadas, enviados, RUTA_CRUCE_M);
-  return { evitados, sinEvitar, cruzan, fuerte: cruzan.length > 0 };
+  const cand = enviados.filter(i => !sinEvitar.includes(i)), cruzan = cand.filter(i => lineaCruzaImp(d.coordenadas, i));
+  const cerca = cand.filter(i => !cruzan.includes(i)).map(i => ({ ...i, d: distPuntoLinea([i.lon, i.lat], d.coordenadas) })).filter(x => x.d < RUTA_AMBAR_M).sort((a, b) => a.d - b.d);
+  return { evitados, sinEvitar, cruzan, cerca, cruza: cruzan.length > 0 };
+}
+const dist2 = (a, b) => distPuntoSegmento(a, b, b), largoLinea = l => l.reduce((s, c, i) => s + (i ? dist2(l[i - 1], c) : 0), 0);
+/* Destino pedido contra el final de la ruta. {lejos: m} si el último punto queda a más de 100 m del destino; {retorno: m} si la ruta pasa junto al destino, sigue hasta un retorno y regresa casi por el mismo camino
+   (calzada separada: no es un error); si no, {}. `m` del retorno = lo que se prolonga más allá del destino (ida). */
+function analizaDestino(linea, destino) {
+  const fin = linea[linea.length - 1], dFin = dist2(fin, destino);
+  if (dFin > RUTA_DESTINO_M) return { lejos: Math.round(dFin) };
+  let s = -1; for (let i = 1; i < linea.length && s < 0; i++) if (distPuntoSegmento(destino, linea[i - 1], linea[i]) <= RUTA_RETORNO_R_M) s = i;
+  if (s < 0) return {};
+  const a = linea[s - 1], b = linea[s], k0 = Math.cos(destino[1] * Math.PI / 180) * 111320, ax = (a[0] - destino[0]) * k0, ay = (a[1] - destino[1]) * 111320, dx = (b[0] - a[0]) * k0, dy = (b[1] - a[1]) * 111320, l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, pie = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];   // el punto de la ruta más cercano al destino
+  const lazo = [pie, ...linea.slice(s)];                      // desde que pasa junto al destino hasta el final
+  if (largoLinea(lazo) < RUTA_RETORNO_MIN_M) return {};
+  let k = 0; lazo.forEach((c, i) => { if (dist2(c, destino) > dist2(lazo[k], destino)) k = i; });
+  const ida = lazo.slice(0, k + 1), vuelta = lazo.slice(k + 1);
+  if (!vuelta.length || !vuelta.every(c => distPuntoLinea(c, ida) <= RUTA_CALZADA_M)) return {};
+  return { retorno: Math.round(largoLinea(ida)) };
 }
 const impTxt = n => `${n === 1 ? 'evita 1 impedimento' : `evita ${n} impedimentos`} de acceso`;
 const claveIso = (oaci, origen, perfil = ISO_PERFIL) => `perisei:iso:${oaci}:${origen[0].toFixed(5)},${origen[1].toFixed(5)}:${perfil}`;
@@ -1668,7 +1702,7 @@ function msgRuta(status, srv) {                             // mensaje para el u
 const minTxt = s => Math.max(1, Math.round(s / 60));
 const kmTxt = m => (m / 1000).toFixed(1).replace('.', ',');
 /*RUTA-END*/
-const rt = { busy: false, loc: null, html: '' };
+const rt = { busy: false, loc: null, html: '', ref: null };
 const rutaOk = () => !!(window.PERISEI_FS && window.PERISEI_FS.token && cur && loc);
 function rutaOrigen() {
   if (!cur) return null;
@@ -1690,8 +1724,8 @@ async function rutaPedir(cuerpo) {                           // → datos del se
   finally { clearTimeout(to); }
 }
 function rutaClear() {
-  rt.loc = null; rt.html = '';
-  if (map && map.getSource && map.getSource('ruta')) { map.getSource('ruta').setData(FC([])); map.getSource('ruta-enlace').setData(FC([])); }
+  rt.loc = null; rt.html = ''; rt.ref = null;
+  if (map && map.getSource && map.getSource('ruta')) { map.getSource('ruta').setData(FC([])); map.getSource('ruta-enlace').setData(FC([])); map.getSource('ruta-ref').setData(FC([])); }
   const b = document.getElementById('rutabox'); if (b) b.innerHTML = '';
 }
 function rutaPaint() {                                      // tras cada renderLoc: botón, y el resultado si sigue siendo de ESTA mira
@@ -1702,36 +1736,67 @@ function rutaPaint() {                                      // tras cada renderL
     b.onclick = rutaCalcular; row.insertBefore(b, $('lq'));
   } else if (old && !rutaOk()) old.remove();
   const box = $('rutabox'); if (box && rt.html) box.innerHTML = rt.html;
+  if (box) box.onclick = e => { if (e.target.closest('#lref')) rutaReferencia(); };
 }
 const rutaMsg = (h, cls) => { rt.html = `<div class="${cls || 'mut'}" role="status" aria-live="polite">${h}</div>`; const b = $('rutabox'); if (b) b.innerHTML = rt.html; };
+const ptsLinea = l => FC([feat({ type: 'LineString', coordinates: l }, {})]);
+function rutaEncuadra(lg) { const bb = lg.reduce((a, c) => a.extend(c), new maplibregl.LngLatBounds(lg[0], lg[0])); map.fitBounds(bb, { padding: isCompact() ? sheetPad() : 90, maxZoom: 16, duration: 800 }); }
+/* Estado b/c: no hay ruta que evite los impedimentos (el servidor no la halló, o la devolvió pero su geometría los cruza). No se dibuja ruta ni minutos; el botón pide/enseña una de referencia. */
+function rutaSinRuta(o, imps, d, refHtml) {
+  const nombres = imps.map(i => esc(i.nombre)).join(', ');
+  rt.html = `<div class="lbox lerr" role="alert"><b>No hay ruta posible que evite los impedimentos de acceso activos</b>${nombres ? `<div class="mut">Considerados: ${nombres}</div>` : ''}</div><div class="mut">${esc(o.rotulo)}</div>`
+    + (refHtml || '<button type="button" id="lref" class="lbtn">Ver ruta de referencia (ignora los impedimentos)</button>');
+  const bx = $('rutabox'); if (bx) bx.innerHTML = rt.html;
+  map.getSource('ruta').setData(FC([])); map.getSource('ruta-enlace').setData(FC([])); map.getSource('ruta-ref').setData(FC([]));
+  rt.ref = { d: d || null, o, imps };
+  srSay('No hay ruta posible que evite los impedimentos de acceso activos.', true);
+}
+async function rutaReferencia() {
+  const r = rt.ref, mine = loc; if (!r || rt.busy || !rutaOk()) return;
+  rt.busy = true; const b0 = $('lref'); if (b0) b0.disabled = true;
+  try {
+    let d = r.d; if (!d) d = await rutaPedir({ tipo: 'ruta', origen: [r.o.lon, r.o.lat], destino: [mine.lon, mine.lat] });
+    if (loc !== mine || rt.ref !== r) return;
+    const a = analizaRuta({ coordenadas: d.coordenadas }, r.imps), nombres = l => l.map(i => esc(i.nombre)).join(', ');
+    map.getSource('ruta-ref').setData(ptsLinea(d.coordenadas));
+    rutaSinRuta(r.o, r.imps, d, `<div class="lref" role="status">≈ ${minTxt(d.duracion_s)} min · ${kmTxt(d.distancia_m)} km — referencia, no transitable${a.cruzan.length ? `<br>Atraviesa: ${nombres(a.cruzan)}` : ''}</div><div class="lnote">Línea roja discontinua: ignora los impedimentos. No es una ruta para el vehículo.</div>`);
+    map.getSource('ruta-ref').setData(ptsLinea(d.coordenadas)); rt.ref = r; rt.ref.d = d;   // rutaSinRuta limpia la fuente
+    rutaEncuadra(d.coordenadas);
+  } catch (e) { if (loc === mine) { showError(e.message); const b1 = $('lref'); if (b1) b1.disabled = false; } }
+  finally { rt.busy = false; }
+}
 async function rutaCalcular() {
   if (rt.busy || !rutaOk()) return;
-  const o = rutaOrigen(), mine = loc; rt.loc = mine;
+  const o = rutaOrigen(), mine = loc; rt.loc = mine; rt.ref = null; map.getSource('ruta-ref').setData(FC([]));
   rt.busy = true; const b = $('lr'); if (b) b.disabled = true;
   rutaMsg('Calculando ruta…'); srSay('Calculando ruta…', true);
   try {
-    const pts = [...est.pts.values()], imps = impedimentosAEvitar(pts, estState), base = { tipo: 'ruta', origen: [o.lon, o.lat], destino: [mine.lon, mine.lat] };
-    let d, reintento = false;
+    const pts = [...est.pts.values()], imps = impedimentosAEvitar(pts, estState), destino = [mine.lon, mine.lat], base = { tipo: 'ruta', origen: [o.lon, o.lat], destino };
+    let d = null;
     try { d = await rutaPedir(imps.length ? { ...base, evitar: imps.map(i => [i.lon, i.lat]) } : base); }
-    catch (e) { if (e.codigo !== 'sin_ruta_con_cierres') throw e; reintento = true; d = await rutaPedir(base); }   // sin ruta evitándolos: se reintenta UNA vez sin evitar y se avisa fuerte
+    catch (e) { if (e.codigo !== 'sin_ruta_con_cierres') throw e; }       // b) el servidor no halló ruta evitándolos
     if (loc !== mine) return;                                // cambió o se quitó la mira mientras se calculaba
-    map.getSource('ruta').setData(FC([feat({ type: 'LineString', coordinates: d.coordenadas }, {})]));
-    map.getSource('ruta-enlace').setData(FC(distPuntoSegmento([o.lon, o.lat], d.coordenadas[0], d.coordenadas[0]) > RUTA_ENLACE_M ? [feat({ type: 'LineString', coordinates: [[o.lon, o.lat], d.coordenadas[0]] }, {})] : []));
-    const cerca = restriccionesCercanas(d.coordenadas, pts.filter(p => p.tipo !== 'cierre')), a = analizaRuta(d, imps, reintento);   // los impedimentos de acceso se dicen aparte
-    const nombres = l => l.map(i => esc(i.nombre)).join(', '), viejos = a.evitados.filter(i => i.viejo);
+    const a = d ? analizaRuta(d, imps) : null;
+    if (!d) { rutaSinRuta(o, imps, null); return; }
+    if (a.cruza) { console.warn('PERISEI ruta: el servidor la dio como evitando impedimentos pero su geometría los cruza:', a.cruzan.map(i => i.nombre)); rutaSinRuta(o, imps, d); return; }   // c)
+    const dd = analizaDestino(d.coordenadas, destino), fin = d.coordenadas[d.coordenadas.length - 1];
+    map.getSource('ruta').setData(ptsLinea(d.coordenadas));
+    const enl = []; if (dist2([o.lon, o.lat], d.coordenadas[0]) > RUTA_ENLACE_M) enl.push([[o.lon, o.lat], d.coordenadas[0]]); if (dd.lejos) enl.push([fin, destino]);
+    map.getSource('ruta-enlace').setData(FC(enl.map(l => feat({ type: 'LineString', coordinates: l }, {}))));
+    const cerca = restriccionesCercanas(d.coordenadas, pts.filter(p => p.tipo !== 'cierre')), nombres = l => l.map(i => esc(i.nombre)).join(', '), viejos = a.evitados.filter(i => i.viejo);
     const txt = `≈ ${minTxt(d.duracion_s)} min · ${kmTxt(d.distancia_m)} km por vías de OSM (vehículo pesado, sin tráfico)` + (a.evitados.length ? ` · ${impTxt(a.evitados.length)}` : '');
-    const aviso = a.fuerte ? `No hay ruta que evite los impedimentos; esta ruta los atraviesa${a.cruzan.length ? ': ' + nombres(a.cruzan) : ''}` : '';
-    rt.html = `<div class="res" role="status" aria-live="polite"><span class="n">≈ ${minTxt(d.duracion_s)} min</span><span> · <b>${kmTxt(d.distancia_m)} km</b> por vías de OSM (vehículo pesado, sin tráfico)${a.evitados.length ? ` · <b>${impTxt(a.evitados.length)}</b>` : ''}</span></div>
+    rt.html = `<div class="res" role="status" aria-live="polite"><span class="n">≈ ${minTxt(d.duracion_s)} min</span><span><b>${kmTxt(d.distancia_m)} km</b> por vías de OSM (vehículo pesado, sin tráfico)${a.evitados.length ? ` · <b>${impTxt(a.evitados.length)}</b>` : ''}</span></div>
       <div class="mut">${esc(o.rotulo)}</div>`
-      + (aviso ? `<div class="lerr" role="alert"><b>${aviso}</b></div>` : '')
+      + (a.cerca.length ? `<div class="lamb">Pasa cerca de ${a.cerca.length === 1 ? 'un impedimento' : a.cerca.length + ' impedimentos'} (${a.cerca.map(i => Math.round(i.d) + ' m').join(', ')}): ${nombres(a.cerca)}</div>` : '')
+      + (dd.lejos ? `<div class="mut">El destino queda a ${dd.lejos} m de la vía.</div>` : '')
+      + (dd.retorno ? `<div class="mut">Incluye un retorno de ${dd.retorno} m (calzada separada); confirme en campo si el vehículo puede cruzar.</div>` : '')
       + (viejos.length ? `<div class="mut">Evitados, sin verificar hace más de ${EST_STALE_D} días: ${nombres(viejos)}</div>` : '')
       + (a.sinEvitar.length ? `<div class="mut">Sin evitar (a menos de 60 m del origen o del destino): ${nombres(a.sinEvitar)}</div>` : '')
       + (cerca.length ? `<div class="mut">Cerca de la ruta: ${cerca.map(c => `${esc(c.nombre)} (${esc((EST_TYPES[c.tipo] || {}).l || c.tipo)})`).join(', ')}</div>` : '')
       + `<div class="lnote">Estimado, no verificado: confirme en campo.</div>`;
     const bx = $('rutabox'); if (bx) bx.innerHTML = rt.html;
-    srSay(`Ruta ${o.rotulo}: ${txt}.${aviso ? ' ' + aviso.replace(/<[^>]*>/g, '') + '.' : ''} Estimado, no verificado.`, true);
-    const lg = d.coordenadas, bb = lg.reduce((a, c) => a.extend(c), new maplibregl.LngLatBounds(lg[0], lg[0]));
-    map.fitBounds(bb, { padding: isCompact() ? sheetPad() : 90, maxZoom: 16, duration: 800 });
+    srSay(`Ruta ${o.rotulo}: ${txt}.${dd.lejos ? ` El destino queda a ${dd.lejos} m de la vía.` : ''}${dd.retorno ? ` Incluye un retorno de ${dd.retorno} m.` : ''}${a.cerca.length ? ' Pasa cerca de un impedimento.' : ''} Estimado, no verificado.`, true);
+    rutaEncuadra(d.coordenadas);
   } catch (e) {
     if (loc !== mine) return;
     rutaMsg(esc(e.message), 'lerr'); showError(e.message);

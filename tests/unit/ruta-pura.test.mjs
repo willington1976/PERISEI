@@ -1,8 +1,8 @@
 // Ruta e isócronas: funciones puras del cliente (bloque /*RUTA-START*/…/*RUTA-END*/ de index.html, extraído sin modificarlo).
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { createRequire } from 'node:module';
 const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const i = html.indexOf('/*RUTA-START*/'), j = html.indexOf('/*RUTA-END*/');
-const R = new Function(`${html.slice(i, j)}\nreturn { distPuntoSegmento, distPuntoLinea, restriccionesCercanas, impedimentosAEvitar, impedimentosCerca, analizaRuta, impTxt, claveIso, isoVigente, puntoRotulo, msgRuta, minTxt, kmTxt, RUTA_CERCA_M, ISO_VIGENCIA_MS };`)();
+const R = new Function(`${html.slice(i, j)}\nreturn { distPuntoSegmento, distPuntoLinea, restriccionesCercanas, impedimentosAEvitar, analizaRuta, analizaDestino, lineaCruzaImp, poligonoImp, impTxt, claveIso, isoVigente, puntoRotulo, msgRuta, minTxt, kmTxt, RUTA_CERCA_M, ISO_VIGENCIA_MS };`)();
 const M = 1 / 111320;                                        // grados de latitud por metro
 const lin = [[-72.4, 5.3], [-72.4, 5.3 + 1000 * M]];         // 1 km hacia el norte
 
@@ -81,25 +81,63 @@ test('impedimentosAEvitar: solo tipo cierre, sin los vencidos; los viejos entran
   assert.deepEqual(R.impedimentosAEvitar([], est), []);
   assert.equal(R.impedimentosAEvitar(Array.from({ length: 700 }, (_, i) => imp('n' + i)), est).length, 500);
 });
-test('analizaRuta: evitados por índice, sin evitar por coordenada, y cruce a menos de 40 m (límite exacto)', () => {
-  const dx = m => m / (111320 * Math.cos(5.3 * Math.PI / 180));
-  const e = [{ nombre: 'A', lon: -72.4 + dx(39), lat: 5.3 + 500 * M, viejo: false }, { nombre: 'B', lon: -72.4 + dx(41), lat: 5.3 + 600 * M, viejo: true }, { nombre: 'C', lon: -72.3, lat: 5.4, viejo: false }];
-  const d = { coordenadas: lin, evitados_idx: [0, 1], sin_evitar: [[-72.3, 5.4]] };
-  const a = R.analizaRuta(d, e, false);
-  assert.deepEqual(a.evitados.map(x => x.nombre), ['A', 'B']); assert.deepEqual(a.sinEvitar.map(x => x.nombre), ['C']);
-  assert.deepEqual(a.cruzan.map(x => x.nombre), ['A']); assert.equal(a.fuerte, true);                                 // 39 m cruza; 41 m no
-  const b = R.analizaRuta({ ...d, evitados_idx: [], sin_evitar: [] }, e.slice(1), false);
-  assert.deepEqual(b.cruzan, []); assert.equal(b.fuerte, false);
-  assert.deepEqual(R.analizaRuta({ coordenadas: lin }, e, false).evitados, []);                                           // respuesta sin los campos nuevos
-  assert.deepEqual(R.analizaRuta({ ...d, evitados_idx: [9] }, e, false).evitados, []);                                    // índice fuera de rango
+const api = createRequire(import.meta.url)('../../api/ruta.js');
+const dxm = m => m / (111320 * Math.cos(5.3 * Math.PI / 180));
+const imp2 = (n, mE, mN) => ({ nombre: n, lon: -72.4 + dxm(mE), lat: 5.3 + mN * M, viejo: false });
+test('polígono del cliente = polígono que manda api/ruta.js a ORS (mismo constructor, mismos números)', () => {
+  for (const [lon, lat] of [[-72.386489, 5.322555], [-75.5, 6.2], [-81.7, 12.5]]) assert.deepEqual(R.poligonoImp(lon, lat), api.poligonoEvitar([lon, lat])[0]);
 });
-test('analizaRuta tras el reintento sin evitar: aviso fuerte siempre y lista a menos de 150 m', () => {
-  const dx = m => m / (111320 * Math.cos(5.3 * Math.PI / 180));
-  const e = [{ nombre: 'cerca', lon: -72.4 + dx(120), lat: 5.3 + 500 * M, viejo: false }, { nombre: 'lejos', lon: -72.4 + dx(160), lat: 5.3 + 500 * M, viejo: false }];
-  const a = R.analizaRuta({ coordenadas: lin }, e, true);
-  assert.equal(a.fuerte, true); assert.deepEqual(a.cruzan.map(x => x.nombre), ['cerca']); assert.deepEqual(a.evitados, []);
-  const sin = R.analizaRuta({ coordenadas: lin }, [], true); assert.equal(sin.fuerte, true); assert.deepEqual(sin.cruzan, []);
+test('cruce por geometría: entra en el polígono de 30 m, no por cercanía de 40 m', () => {
+  assert.equal(R.lineaCruzaImp(lin, imp2('a', 25, 500)), true);                 // a 25 m de la línea: dentro del polígono
+  assert.equal(R.lineaCruzaImp(lin, imp2('b', 31, 500)), false);                // a 31 m: fuera (el criterio viejo de 40 m lo habría marcado)
+  assert.equal(R.lineaCruzaImp(lin, imp2('c', 0, 500)), true);                  // sobre la línea
+  assert.equal(R.lineaCruzaImp([[-72.4, 5.3 + 400 * M]], imp2('d', 0, 400)), true);   // un solo punto dentro
+  assert.equal(R.lineaCruzaImp([[-72.4 + dxm(100), 5.3], [-72.4 + dxm(100), 5.3 + 900 * M]], imp2('e', 0, 500)), false);
+  assert.equal(R.lineaCruzaImp([[-72.4 - dxm(100), 5.3 + 500 * M], [-72.4 + dxm(100), 5.3 + 500 * M]], imp2('f', 0, 500)), true);   // segmento que la atraviesa sin vértices dentro
+});
+test('analizaRuta: evitados por índice, sin evitar por coordenada; cruce por polígono; ámbar entre 30 y 60 m', () => {
+  const e = [imp2('A', 25, 500), imp2('B', 45, 600), imp2('C', 80, 700), { nombre: 'S', lon: -72.3, lat: 5.4, viejo: false }];
+  const d = { coordenadas: lin, evitados_idx: [1, 2], sin_evitar: [[-72.3, 5.4]] };
+  const a = R.analizaRuta(d, e);
+  assert.deepEqual(a.evitados.map(x => x.nombre), ['B', 'C']); assert.deepEqual(a.sinEvitar.map(x => x.nombre), ['S']);
+  assert.deepEqual(a.cruzan.map(x => x.nombre), ['A']); assert.equal(a.cruza, true);
+  assert.deepEqual(a.cerca.map(x => x.nombre), ['B']); assert.ok(Math.abs(a.cerca[0].d - 45) < 0.5);        // C a 80 m: ni cruza ni ámbar
+  const b = R.analizaRuta({ ...d, evitados_idx: [1, 2] }, e.slice(1));
+  assert.equal(b.cruza, false); assert.deepEqual(b.cruzan, []);
+  assert.deepEqual(R.analizaRuta({ coordenadas: lin }, e).evitados, []);                                      // respuesta sin los campos nuevos
+  assert.deepEqual(R.analizaRuta({ ...d, evitados_idx: [9] }, e).evitados, []);                               // índice fuera de rango
+});
+test('analizaRuta: un impedimento «sin evitar» (a menos de 60 m de un extremo) no cuenta como cruce ni como ámbar', () => {
+  const s = imp2('S', 0, 20), d = { coordenadas: lin, evitados_idx: [], sin_evitar: [[s.lon, s.lat]] };
+  const a = R.analizaRuta(d, [s]); assert.equal(a.cruza, false); assert.deepEqual(a.cerca, []); assert.deepEqual(a.sinEvitar.map(x => x.nombre), ['S']);
+});
+test('estados excluyentes: evitó todo (ok) · cruza aunque el servidor diga que evitó (c) · sin impedimentos', () => {
+  const ok = R.analizaRuta({ coordenadas: lin, evitados_idx: [0] }, [imp2('A', 120, 500)]); assert.equal(ok.cruza, false); assert.equal(ok.evitados.length, 1);
+  const c = R.analizaRuta({ coordenadas: lin, evitados_idx: [0] }, [imp2('A', 10, 500)]); assert.equal(c.cruza, true); assert.equal(c.evitados.length, 1);   // dice que evitó, la geometría lo cruza
+  assert.equal(R.analizaRuta({ coordenadas: lin }, []).cruza, false);
+});
+const N = m => [-72.4, 5.3 + m * M], E = (m, n) => [-72.4 + dxm(m), 5.3 + n * M];
+test('destino: a más de 100 m del último punto → «queda a N m»; a 100 m exactos o menos no', () => {
+  assert.deepEqual(R.analizaDestino(lin, E(0, 1000 + 250)), { lejos: 250 });
+  assert.deepEqual(R.analizaDestino(lin, E(0, 1000 + 99)), {});
+  assert.deepEqual(R.analizaDestino(lin, E(60, 1000)), {});                     // 60 m al lado del final: no es aviso
+});
+test('ida y vuelta (calzada separada): la ruta pasa del destino y regresa por el mismo camino → retorno, no «destino lejos»', () => {
+  // sube por una calzada, pasa junto al destino (en y=600), sigue 300 m hasta el retorno y baja por la otra calzada (20 m al lado) hasta el destino
+  const ruta = [N(0), N(400), N(600), N(900), E(20, 900), E(20, 600)];
+  assert.deepEqual(R.analizaDestino(ruta, E(20, 600)), { retorno: 300 });
+  assert.equal(R.analizaDestino(ruta, E(20, 600)).lejos, undefined);
+});
+test('ida y vuelta: una llegada normal, un lazo corto y un regreso por otra vía no son retorno', () => {
+  assert.deepEqual(R.analizaDestino([N(0), N(500), N(1000)], N(1000)), {});
+  assert.deepEqual(R.analizaDestino([N(0), N(500), N(540), E(15, 540), E(15, 500)], E(15, 500)), {});          // lazo de unos 80 m: llegada normal
+  const otra = [N(0), N(500), N(800), E(300, 800), E(300, 500)];                                                // vuelve 300 m al lado: otra vía
+  assert.deepEqual(R.analizaDestino(otra, E(300, 500)), {});
 });
 test('texto: «evita 1 impedimento de acceso» / «evita N impedimentos de acceso»', () => {
   assert.equal(R.impTxt(1), 'evita 1 impedimento de acceso'); assert.equal(R.impTxt(2), 'evita 2 impedimentos de acceso'); assert.equal(R.impTxt(20), 'evita 20 impedimentos de acceso');
+});
+test('ida y vuelta con vértices escasos (un solo tramo largo de ida): se parte en el punto más cercano al destino', () => {
+  const ruta = [N(0), E(-11, 300), E(-11, 1050), E(0, 1050), E(0, 600)];
+  assert.deepEqual(R.analizaDestino(ruta, E(0, 600)), { retorno: 450 });
 });
