@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { freemem, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const NAV = ['sitios', 'sei', 'ruta', 'impedimento'];
+const NAV = ['sitios', 'sei', 'ruta', 'impedimento', 'ancla'];
 const MIN_LIBRE_GB = 2.5;
 const [modo, arg] = process.argv.slice(2);
 
