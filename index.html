@@ -799,6 +799,14 @@ const isOnline = () => navigator.onLine !== false;
 /* Último nivel de imagen real de Esri World_Imagery, medido el 2026-12-15 sobre el ARP de 8 aeródromos (17 en Leticia, 18 en la mayoría, 19 en SKMD y SKVP; más allá Esri
    devuelve un mosaico gris de relleno). Un solo valor para todos los aeropuertos: el mínimo. Si alguno muestra gris, se baja esta constante. */
 const MAX_IMG_Z = 17;
+/* El relieve es de 30 m por celda y de cerca se ve escalonado: el sombreado se desvanece entre HS_Z_PLENA (pleno) y HS_Z_CERO (nada). */
+const HS_MAX = 0.6, HS_Z_PLENA = 15, HS_Z_CERO = 16.5;
+/*RELIEVE-START*/
+const hsExag = z => Math.round(HS_MAX * Math.min(1, Math.max(0, (HS_Z_CERO - z) / (HS_Z_CERO - HS_Z_PLENA))) * 100) / 100;
+/*RELIEVE-END*/
+// No es una expresión ['zoom'] del estilo: con terreno 3D MapLibre guarda la capa pintada y solo la repinta al cambiar la propiedad.
+const hsZoom = () => map.setPaintProperty('hillshade', 'hillshade-exaggeration', hsExag(map.getZoom()));
+const terreno = exaggeration => map.setTerrain({ source: 'dem', exaggeration });
 function initMap(center) {
   map = new maplibregl.Map({
     container: 'map', center, zoom: 11, pitch: 55, maxPitch: 80, bearing: 0,
@@ -936,7 +944,7 @@ function addStack() {
   map.addLayer({ id: 'base-sat', type: 'raster', source: 'sat' });
   map.addLayer({ id: 'base-osm', type: 'raster', source: 'osmr', layout: { visibility: 'none' } });
   map.addLayer({ id: 'slope', type: 'raster', source: 'slopesrc', paint: { 'raster-opacity': +$('slop').value / 100, 'raster-resampling': 'linear' } });
-  map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem-hs', paint: { 'hillshade-exaggeration': 0.6, 'hillshade-shadow-color': '#000000', 'hillshade-highlight-color': '#ffffff' } });
+  map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem-hs', paint: { 'hillshade-exaggeration': hsExag(map.getZoom()), 'hillshade-exaggeration-transition': { duration: 0 }, 'hillshade-shadow-color': '#000000', 'hillshade-highlight-color': '#ffffff' } });
   map.addLayer({ id: 'agua-pol', type: 'fill', source: 'aguaPol', paint: { 'fill-color': '#2b7fd4', 'fill-opacity': 0.55 } });
   map.addLayer({ id: 'agua-lin', type: 'line', source: 'aguaLin', paint: { 'line-color': '#4aa3ff', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 14, 3] } });
   map.addLayer({ id: 'calles', type: 'line', source: 'calles', layout: { visibility: 'none' }, paint: { 'line-color': '#e5e7eb', 'line-opacity': 0.45, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.3, 16, 1.4] } });
@@ -973,7 +981,7 @@ function addStack() {
 
   map.addLayer({ id: 'locline', type: 'line', source: 'locline', paint: { 'line-color': '#ff2d55', 'line-width': 2, 'line-dasharray': [2, 2] } });
 
-  map.setTerrain({ source: 'dem', exaggeration: +$('exag').value });
+  terreno(+$('exag').value);
 }
 
 /* ---------- Carga de un aeródromo ---------- */
@@ -1427,21 +1435,24 @@ function crearOff(sigueForm) {                                      // sigueForm
   creando = false;
   $('map').classList.remove('creando'); $('crear').hidden = true; estUI();
 }
-/* MODO PRECISIÓN al colocar un punto: vista cenital, acercamiento hasta cerca del tope de imagen real y «Pendiente por colores» apagada (tapa la imagen);
-   al terminar (guardar, cancelar, Esc o cualquier salida) se devuelven inclinación, rumbo y la pendiente (solo si estaba encendida y el usuario no la tocó). No se restauran zoom ni centro. */
+/* MODO PRECISIÓN al colocar un punto: vista cenital, acercamiento hasta cerca del tope de imagen real, terreno plano y «Pendiente por colores» y «Sombreado del relieve» apagadas
+   (tapan o deforman la imagen); al terminar (guardar, cancelar, Esc o cualquier salida) se devuelven inclinación, rumbo, exageración y las capas (solo si estaban encendidas y el usuario no las tocó). No se restauran zoom ni centro. */
 /*PREC-START*/
-const precEstado = (pitch, bearing, pendiente) => ({ pitch, bearing, pendiente: !!pendiente, manual: false });
+const PREC_CAPAS = ['slope', 'hillshade'];
+const precEstado = (pitch, bearing, capas) => ({ pitch, bearing, capas: { ...capas }, manual: {} });
 const precZoom = (z, tope) => Math.max(z, tope - 0.3);
-const precRestaurar = (st, pendienteAhora) => ({ pitch: st.pitch, bearing: st.bearing, encender: st.pendiente && !st.manual && !pendienteAhora });
+const precRestaurar = (st, ahora) => ({ pitch: st.pitch, bearing: st.bearing, encender: Object.keys(st.capas).filter(k => st.capas[k] && !st.manual[k] && !ahora[k]) });
 /*PREC-END*/
 let prec = null;
-const precCk = () => document.querySelector('[data-l="slope"]');
-function precSet(on) { const ck = precCk(); if (!ck || ck.checked === on) return; if (prec) prec.busy = true; ck.checked = on; ck.dispatchEvent(new Event('change')); if (prec) prec.busy = false; }
+const precCk = k => document.querySelector(`[data-l="${k}"]`);
+const precAhora = () => Object.fromEntries(PREC_CAPAS.map(k => [k, !!(precCk(k) && precCk(k).checked)]));
+function precSet(k, on) { const ck = precCk(k); if (!ck || ck.checked === on) return; if (prec) prec.busy = true; ck.checked = on; ck.dispatchEvent(new Event('change')); if (prec) prec.busy = false; }
 function precOn(centro) {
   if (prec || !map) return;
-  prec = precEstado(map.getPitch(), map.getBearing(), precCk() && precCk().checked);
+  prec = precEstado(map.getPitch(), map.getBearing(), precAhora());
   try {
-    precSet(false);
+    PREC_CAPAS.forEach(k => precSet(k, false));
+    terreno(0);                                   // 0 es el mínimo que admite MapLibre
     const o = { pitch: 0, zoom: precZoom(map.getZoom(), MAX_IMG_Z), duration: 700 };
     if (centro) { o.center = centro; o.padding = sheetPad(); }
     map.easeTo(o);
@@ -1450,8 +1461,8 @@ function precOn(centro) {
 function precOff() {
   if (!prec) return;
   const st = prec; prec = null;
-  try { const r = precRestaurar(st, precCk() && precCk().checked); map.easeTo({ pitch: r.pitch, bearing: r.bearing, duration: 600 }); if (r.encender) precSet(true); }
-  finally { const ck = precCk(); if (st.pendiente && !st.manual && ck && !ck.checked) precSet(true); }   // ninguna salida deja la capa apagada
+  try { terreno(+$('exag').value); map.easeTo({ pitch: st.pitch, bearing: st.bearing, duration: 600 }); }
+  finally { precRestaurar(st, precAhora()).encender.forEach(k => precSet(k, true)); }   // ninguna salida deja una capa apagada
 }
 /* «Por coordenada»: diálogo modal que solo valida y centra; no escribe en Firestore (publica el formulario de siempre, estForm). */
 function coordDlg() {
@@ -2368,7 +2379,8 @@ function bindUI() {
   $('code').addEventListener('keydown', e => { if (e.key === 'Enter') loadAirport(false); });
   $('code').addEventListener('input', e => { const i = e.target, s = i.selectionStart, u = i.value.toUpperCase(); if (u !== i.value) { i.value = u; try { i.setSelectionRange(s, s); } catch { /* sin selección */ } } });
   $('refresh').onclick = () => cur && loadAirport(true);
-  precCk().addEventListener('change', () => { if (prec && !prec.busy) prec.manual = true; });   // el usuario cambió la pendiente a mano durante la colocación
+  PREC_CAPAS.forEach(k => precCk(k).addEventListener('change', () => { if (prec && !prec.busy) prec.manual[k] = true; }));   // el usuario cambió la capa a mano durante la colocación
+  map.on('zoom', hsZoom);
   document.querySelectorAll('[data-l]').forEach(ck => ck.addEventListener('change', async () => {
     const k = ck.dataset.l;
     if (k === 'lugares') { document.querySelectorAll('.lbl').forEach(n => n.style.display = ck.checked ? '' : 'none'); placeNames(); return; }
@@ -2388,7 +2400,7 @@ function bindUI() {
   map.on('resize', placeNames);
 
   $('base').onchange = () => { const v = $('base').value; setVisible(['base-sat'], v === 'sat'); setVisible(['base-osm'], v === 'osm'); };
-  $('exag').oninput = () => { const v = +$('exag').value; $('exv').textContent = v; map.setTerrain({ source: 'dem', exaggeration: v }); };
+  $('exag').oninput = () => { const v = +$('exag').value; $('exv').textContent = v; terreno(v); };
   $('slop').oninput = () => { const v = +$('slop').value; $('exs').textContent = v; map.setPaintProperty('slope', 'raster-opacity', v / 100); };
   $('smo').oninput = () => { $('exm').textContent = $('smo').value; };
   $('smo').onchange = () => { slopeSmoothM = +$('smo').value; $('exm').textContent = slopeSmoothM; retileSlope(); };

@@ -64,8 +64,7 @@ async function sesion(ancho, alto, movil, editor, conSei = true) {
   const ev = async expr => { const r = await c('Runtime.evaluate', { expression: `(async () => { const r = await (${expr}); try { return JSON.parse(JSON.stringify(r === undefined ? null : r)); } catch { return null; } })()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || 'error en la página'); return r.result.value; };
   await c('Page.navigate', { url: `http://127.0.0.1:${PUERTO}/` });
   for (let i = 0; i < 480; i++) { const t = await ev(`(document.getElementById('sr')||{}).textContent||''`).catch(() => ''); if (t.includes('Listo: SKYP')) break; if (i === 479) throw new Error('No cargó SKYP: ' + t); await espera(250); }
-  await ev(`['hillshade', 'grid'].forEach(l => { const k = document.querySelector('[data-l=' + l + ']'); if (k && k.checked) k.click(); })`);   // menos trabajo para el render por software
-  await ev(`['hillshade', 'grid'].forEach(l => { const k = document.querySelector('[data-l=' + l + ']'); if (k && k.checked) k.click(); })`);
+  await ev(`['grid'].forEach(l => { const k = document.querySelector('[data-l=' + l + ']'); if (k && k.checked) k.click(); })`);
   await ev(`new Promise(r => { const t = setInterval(() => { if (map.loaded() && !map.isMoving()) { clearInterval(t); r(); } }, 300); })`); await espera(1500);
   return { c, ev, cerrar: () => cdp('Target.closeTarget', { targetId }) };
 }
@@ -86,15 +85,16 @@ const quieto = s => s.ev(`new Promise(r => { const t = setInterval(() => { if (!
 const POPUP = `(document.querySelector('.maplibregl-popup-content') || {}).textContent || ''`;
 const cerrarPopup = s => s.ev(`(() => { if (popup) { popup.remove(); popup = null; } document.querySelectorAll('.maplibregl-popup').forEach(n => n.remove()); })()`);
 const VISTA = `({ pitch: Math.round(map.getPitch() * 10) / 10, bearing: Math.round(map.getBearing() * 10) / 10, zoom: Math.round(map.getZoom() * 100) / 100, slope: document.querySelector('[data-l=slope]').checked, vis: map.getLayoutProperty('slope', 'visibility') || 'visible',
-  otras: [...document.querySelectorAll('[data-l]')].filter(k => k.dataset.l !== 'slope').map(k => k.dataset.l + ':' + k.checked).join(','), prec: typeof prec !== 'undefined' && prec !== null, creando })`;
+  hill: document.querySelector('[data-l=hillshade]').checked, hvis: map.getLayoutProperty('hillshade', 'visibility') || 'visible', exag: map.getTerrain().exaggeration,
+  otras: [...document.querySelectorAll('[data-l]')].filter(k => !['slope', 'hillshade'].includes(k.dataset.l)).map(k => k.dataset.l + ':' + k.checked).join(','), prec: typeof prec !== 'undefined' && prec !== null, creando })`;
 const mover = (s, x, y) => s.c('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
 const clic = async (s, x, y) => { await mover(s, x, y); await s.c('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 }); await s.c('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); };
 const preparado = (s, pitch, bearing) => s.ev(`map.jumpTo({ pitch: ${pitch}, bearing: ${bearing}, zoom: 13, center: [-72.3843, 5.3191] })`).then(() => quieto(s));
 const FORM = `/Nuevo punto en la estación/.test((document.querySelector('.maplibregl-popup-content') || {}).textContent || '')`;
 const empieza = async (s, ctx) => { await s.ev(`document.getElementById('newpt').click()`); await hasta(s, `creando === true && prec !== null`, `el modo crear con precisión (${ctx})`, VISTA); await quieto(s); };
 const ponePunto = async (s) => { const r = await s.ev(`(() => { const q = map.getContainer().getBoundingClientRect(); return { x: Math.round(q.left + q.width * 0.62), y: Math.round(q.top + q.height * 0.5) }; })()`); await clic(s, r.x, r.y); await hasta(s, FORM, 'el formulario de nuevo punto', VISTA); };
-const enPrecision = (v, ctx, rumbo) => chk(v.pitch === 0 && v.bearing === rumbo && v.zoom >= 16.69 && v.zoom <= 17.5 && !v.slope && v.vis === 'none', `${ctx}: cenital (inclinación 0), rumbo ${rumbo} intacto, zoom ≥ tope − 0,3 y «Pendiente por colores» apagada ${JSON.stringify(v)}`);
-const restaurada = (v, ctx, pitch, rumbo, pend) => chk(v.pitch === pitch && v.bearing === rumbo && v.slope === pend && v.vis === (pend ? 'visible' : 'none') && !v.prec && !v.creando, `${ctx}: inclinación ${pitch}, rumbo ${rumbo} y pendiente ${pend ? 'encendida' : 'apagada'} restauradas ${JSON.stringify(v)}`);
+const enPrecision = (v, ctx, rumbo) => chk(v.pitch === 0 && v.bearing === rumbo && v.zoom >= 16.69 && v.zoom <= 17.5 && !v.slope && v.vis === 'none' && !v.hill && v.hvis === 'none' && v.exag === 0, `${ctx}: cenital (inclinación 0), rumbo ${rumbo} intacto, zoom ≥ tope − 0,3 terreno plano, pendiente y sombreado apagados ${JSON.stringify(v)}`);
+const restaurada = (v, ctx, pitch, rumbo, pend, somb = true, exag = 1.5) => chk(v.pitch === pitch && v.bearing === rumbo && v.slope === pend && v.vis === (pend ? 'visible' : 'none') && v.hill === somb && v.hvis === (somb ? 'visible' : 'none') && v.exag === exag && !v.prec && !v.creando, `${ctx}: inclinación ${pitch}, rumbo ${rumbo} pendiente ${pend ? 'encendida' : 'apagada'}, sombreado ${somb ? 'encendido' : 'apagado'} y exageración ${exag} ${JSON.stringify(v)}`);
 
 try {
   let s = await sesion(1280, 800, false, true);
@@ -105,7 +105,7 @@ try {
   await s.ev(`map.jumpTo({ zoom: 22 })`); await quieto(s);
   chk(await s.ev(`map.getZoom() <= 17.5 + 1e-9`), 'el mapa no pasa del tope aunque se pida zoom 22');
   const base = await (async () => { await preparado(s, 55, 40); return s.ev(VISTA); })();
-  chk(base.pitch === 55 && base.slope && base.vis === 'visible', 'vista inicial en 3D con la pendiente encendida ' + JSON.stringify(base));
+  chk(base.pitch === 55 && base.slope && base.vis === 'visible' && base.hill && base.exag === 1.5, 'vista inicial en 3D con pendiente y sombreado encendidos ' + JSON.stringify(base));
 
   /* 1 · salida por GUARDAR, vista inicial 3D */
   await empieza(s, '3D'); enPrecision(await s.ev(VISTA), 'al empezar (3D)', 40);
@@ -140,7 +140,7 @@ try {
   // error al arrancar: si easeTo falla, se restaura y no queda nada apagado
   await preparado(s, 55, 40); await s.ev(`(() => { window.__ease0 = map.easeTo; map.easeTo = () => { throw new Error('falla simulada'); }; })()`);
   await s.ev(`(() => { try { document.getElementById('newpt').click(); } catch (e) {} })()`); await espera(500); await s.ev(`map.easeTo = window.__ease0`);
-  { const v = await s.ev(VISTA); chk(v.slope && v.vis === 'visible' && !v.prec && v.creando, 'error al arrancar: la pendiente queda encendida, sin modo precisión, y el modo crear sigue ' + JSON.stringify(v)); await s.ev(`crearOff()`); await quieto(s); }
+  { const v = await s.ev(VISTA); chk(v.slope && v.vis === 'visible' && v.hill && v.hvis === 'visible' && v.exag === 1.5 && !v.prec && v.creando, 'error al arrancar: capas y exageración intactas, sin modo precisión, y el modo crear sigue ' + JSON.stringify(v)); await s.ev(`crearOff()`); await quieto(s); }
 
   /* 5 · el usuario cambia la pendiente a mano durante la colocación: se respeta su decisión */
   await preparado(s, 55, 40); await empieza(s, 'manual'); await s.ev(`document.querySelector('[data-l=slope]').click()`);   // la vuelve a encender
@@ -156,6 +156,22 @@ try {
   await s.ev(`document.getElementById('crearx').click()`); await hasta(s, `prec === null`, 'fin (apagada a mano)', VISTA); await quieto(s);
   restaurada(await s.ev(VISTA), 'cambió la casilla a mano y la dejó apagada: queda apagada', 55, 40, false);
   await s.ev(`document.querySelector('[data-l=slope]').click()`); await espera(300);
+
+  /* 5b · sombreado cambiado a mano durante la colocación, ya apagado antes, y exageración elegida por el usuario */
+  const casilla = () => s.ev(`document.querySelector('[data-l=hillshade]').click()`);
+  await empieza(s, 'sombreado a mano'); await casilla(); await casilla();
+  await s.ev(`document.getElementById('crearx').click()`); await hasta(s, `prec === null`, 'fin (sombreado a mano)', VISTA); await quieto(s);
+  restaurada(await s.ev(VISTA), 'sombreado cambiado a mano y dejado apagado: queda apagado (la pendiente sí vuelve)', 55, 40, true, false);
+  await s.ev(`(() => { const x = document.getElementById('exag'); x.value = 3; x.dispatchEvent(new Event('input')); })()`);
+  await empieza(s, 'sombreado apagado'); await s.ev(`document.getElementById('crearx').click()`); await hasta(s, `prec === null`, 'fin (sombreado apagado)', VISTA); await quieto(s);
+  restaurada(await s.ev(VISTA), 'sombreado apagado antes: sigue apagado; exageración 3 restaurada', 55, 40, true, false, 3);
+  /* atenuación del sombreado con el zoom; la casilla apagada manda */
+  for (const [z, e] of [[14, 0.6], [16, 0.2], [17.5, 0]]) {
+    await s.ev(`map.jumpTo({ zoom: ${z} })`); await quieto(s);
+    const r = await s.ev(`({ e: map.getPaintProperty('hillshade', 'hillshade-exaggeration'), vis: map.getLayoutProperty('hillshade', 'visibility') })`);
+    chk(r.e === e && r.vis === 'none', `zoom ${z}: intensidad ${e} y la casilla apagada sigue apagada ${JSON.stringify(r)}`);
+  }
+  await casilla(); await s.ev(`(() => { const x = document.getElementById('exag'); x.value = 1.5; x.dispatchEvent(new Event('input')); })()`);
 
   /* 6 · «Crear punto aquí» desde Ubicar: centra en el punto */
   await preparado(s, 55, 40);
