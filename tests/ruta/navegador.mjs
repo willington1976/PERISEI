@@ -115,7 +115,7 @@ const chkMide = (m, ctx) => { chk(m.pagina && m.panel && m.fila, ctx + ': sin ba
   chk(m.botones.length >= 3 && m.botones.every(b => b.ok), ctx + ': los botones caben completos, sin texto cortado ' + JSON.stringify(m.botones));
   chk(m.n.linea && m.n.peso >= 700 && m.n.fs >= 20 && /^≈ \d+ min$/.test(m.n.txt.trim()) && m.n.debajo, ctx + ': «≈ N min» en una sola línea, grande, en negrilla y con km y fuente debajo ' + JSON.stringify(m.n)); };
 const LR = `(() => { const b = document.getElementById('lr'); return !!b && !b.hidden && !b.disabled; })()`;
-const ESTADO = `({ruta: map.getSource('ruta').serialize().data.features.length, box: rutabox.textContent.slice(0, 120), alert: !document.getElementById('alert').hidden, msg: alertmsg.textContent, iso: document.getElementById('iso').checked, reqs: window.__reqs.length, status: (document.getElementById('status') || {}).textContent})`;
+const ESTADO = `({ruta: map.getSource('ruta').serialize().data.features.length, box: rutabox.textContent.slice(0, 120), alert: !document.getElementById('alert').hidden, msg: alertmsg.textContent, reqs: window.__reqs.length, status: (document.getElementById('status') || {}).textContent})`;
 
 try {
   /* ---- A · escritorio, con Estación SEI ---- */
@@ -177,20 +177,20 @@ try {
   await s.ev(`(() => { window.__MODO = 'sinrutacierres'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 1 && !!rutabox.querySelector('.lbox')`, 'la caja roja de sin ruta posible', ESTADO); await quieto(s);
   const rr = await s.ev(`({ q: window.__reqs.slice(${nA}).map(r => !!r.b.evitar), tx: rutabox.textContent, rol: rutabox.querySelector('.lbox').getAttribute('role'), ruta: map.getSource('ruta').serialize().data.features.length, ref: map.getSource('ruta-ref').serialize().data.features.length, btn: (document.getElementById('lref') || {}).textContent, n: !!rutabox.querySelector('.res') })`);
   chk(rr.q.join() === 'true' && rr.ruta === 0 && rr.ref === 0 && !rr.n && !/≈|min|km/.test(rr.tx), 'b) sin_ruta_con_cierres: un solo pedido (con evitar), ninguna ruta dibujada y ni minutos ni km (' + rr.q + ')');
-  chk(/No hay ruta posible que evite los impedimentos de acceso activos/.test(rr.tx) && rr.rol === 'alert' && /Considerados: Obra en la vía/.test(rr.tx) && rr.btn === 'Ver ruta de referencia (ignora los impedimentos)' && !/evita \d|atraviesa/.test(rr.tx), 'b) caja roja con el texto exacto, los impedimentos considerados y el botón secundario de referencia, sin mensajes contradictorios');
+  chk(/Con los datos de OSM no se encontró ruta que evite los impedimentos de acceso activos/.test(rr.tx) && rr.rol === 'alert' && /Considerados: Obra en la vía/.test(rr.tx) && rr.btn === 'Ver ruta de referencia (ignora los impedimentos)' && !/evita \d|atraviesa/.test(rr.tx), 'b) caja roja con el texto exacto, los impedimentos considerados y el botón secundario de referencia, sin mensajes contradictorios');
   const clr = await s.ev(`(() => { const e = rutabox.querySelector('.lbox'), c = getComputedStyle(e); return { borde: c.borderTopColor, txt: getComputedStyle(e.querySelector('b')).color, pag: document.documentElement.scrollWidth <= innerWidth + 1 }; })()`);
   chk(/^rgb\(2[0-9]{2}/.test(clr.borde) && clr.pag, 'b) la caja es roja y no desborda ' + JSON.stringify(clr));
   await foto(s, 'ruta-sin-ruta-posible-escritorio.png');
-  await s.ev(`document.getElementById('lref').click()`); await hasta(s, `window.__reqs.length === ${nA} + 2 && map.getSource('ruta-ref').serialize().data.features.length === 1 && /referencia/.test(rutabox.textContent)`, 'la ruta de referencia', ESTADO); await quieto(s);
+  await s.ev(`document.getElementById('lref').click()`); await hasta(s, `window.__reqs.length === ${nA} + 2 && map.getSource('ruta-ref').serialize().data.features.length === 1 && /Referencia/.test(rutabox.textContent)`, 'la ruta de referencia', ESTADO); await quieto(s);
   const rf = await s.ev(`({ q: window.__reqs.slice(${nA}).map(r => !!r.b.evitar), tx: rutabox.textContent, ruta: map.getSource('ruta').serialize().data.features.length, dash: map.getPaintProperty('ruta-ref', 'line-dasharray').join(), col: map.getPaintProperty('ruta-ref', 'line-color'), gris: getComputedStyle(rutabox.querySelector('.lref')).color, otro: !!document.getElementById('lref'), caja: !!rutabox.querySelector('.lbox') })`);
-  chk(rf.q.join() === 'true,false' && rf.ruta === 0 && /≈ 4 min · 1,8 km — referencia, no transitable/.test(rf.tx) && rf.col === '#e5322d' && rf.dash === '2,1.5' && !rf.otro && rf.caja, 'b) «Ver ruta de referencia»: segundo pedido SIN evitar, línea roja discontinua, nada en la capa naranja, tiempo y «referencia, no transitable», la caja roja sigue (' + rf.q + ')');
+  chk(rf.q.join() === 'true,false' && rf.ruta === 0 && /≈ 4 min1,8 kmReferencia, no transitable/.test(rf.tx) && rf.col === '#e5322d' && rf.dash === '2,1.5' && !rf.otro && rf.caja, 'b) «Ver ruta de referencia»: segundo pedido SIN evitar, línea roja discontinua, nada en la capa naranja, tiempo y «referencia, no transitable», la caja roja sigue (' + rf.q + ')');
   chk(!/comparar/i.test(await s.ev(`document.getElementById('panel').textContent`)), 'no hay botón de comparar con la ruta sin impedimentos');
   await foto(s, 'ruta-referencia-escritorio.png');
   // c) ORS la dio como evitando pero la geometría cruza el polígono de 30 m: mismo tratamiento que (b), con console.warn, y la referencia sale sin pedir otra
   await hasta(s, `!document.getElementById('lr').disabled`, 'el botón libre', ESTADO);
   await s.ev(`(() => { window.__warns = []; const w = console.warn; console.warn = (...a) => { window.__warns.push(a.join(' ')); w.apply(console, a); }; window.__MODO = 'cruza'; document.getElementById('lr').click(); })()`); await hasta(s, `window.__reqs.length === ${nA} + 3 && !!rutabox.querySelector('.lbox')`, 'la caja roja cuando la geometría cruza', ESTADO); await quieto(s);
   const rc = await s.ev(`({ tx: rutabox.textContent, ruta: map.getSource('ruta').serialize().data.features.length, warn: window.__warns.length && window.__warns[0], n: !!rutabox.querySelector('.res') })`);
-  chk(/No hay ruta posible que evite los impedimentos de acceso activos/.test(rc.tx) && rc.ruta === 0 && !rc.n && !/≈/.test(rc.tx) && !/evita \d/.test(rc.tx), 'c) el servidor dice que evitó pero la geometría cruza: caja roja, sin ruta, sin minutos y sin «evita N»');
+  chk(/Con los datos de OSM no se encontró ruta que evite los impedimentos de acceso activos/.test(rc.tx) && rc.ruta === 0 && !rc.n && !/≈/.test(rc.tx) && !/evita \d/.test(rc.tx), 'c) el servidor dice que evitó pero la geometría cruza: caja roja, sin ruta, sin minutos y sin «evita N»');
   chk(/geometría los cruza/.test(rc.warn || '') && /Obra en la vía/.test(rc.warn || ''), 'c) console.warn con el nombre del impedimento cruzado');
   await s.ev(`document.getElementById('lref').click()`); await hasta(s, `map.getSource('ruta-ref').serialize().data.features.length === 1 && /Atraviesa: Obra en la vía/.test(rutabox.textContent)`, 'la referencia del caso (c) con lo que atraviesa', ESTADO);
   chk(await s.ev(`window.__reqs.length === ${nA} + 3`), 'c) la referencia reutiliza la ruta ya recibida (no hace otro pedido)');
@@ -231,6 +231,10 @@ try {
   chk(sheet.y < sheet.top, 'móvil: la ruta se encuadra por encima de la hoja (' + JSON.stringify(sheet) + ')');
   chkMide(await s.ev(MIDE), 'móvil 390');
   await foto(s, 'ruta-movil.png');
+  const VISTO = `(() => { const q = rutabox.firstElementChild.getBoundingClientRect(), p = document.getElementById('panel').getBoundingClientRect(); return { ok: sheetState() !== 'min' && q.top >= p.top - 1 && q.top < innerHeight - 20, top: Math.round(q.top), p: Math.round(p.top), hoja: sheetState() }; })()`;
+  chk((await s.ev(VISTO)).ok, 'móvil: los minutos quedan a la vista tras calcular ' + JSON.stringify(await s.ev(VISTO)));
+  await s.ev(`(() => { window.__MODO = 'sinrutacierres'; document.getElementById('panel').scrollTop = 0; document.getElementById('lr').click(); sheet('min'); })()`); await hasta(s, `!!rutabox.querySelector('.lbox') && !document.getElementById('lr').disabled`, 'la caja roja (móvil)', ESTADO); await hasta(s, `${VISTO}.ok`, 'la caja roja a la vista con la hoja abierta', VISTO);
+  chk((await s.ev(VISTO)).ok, 'móvil: con la hoja plegada, la caja roja se abre y queda a la vista ' + JSON.stringify(await s.ev(VISTO)));
   await s.ev(`(() => { window.__MODO = 'sinruta'; document.getElementById('lr').click(); })()`); await hasta(s, `/No se encontró una ruta/.test(rutabox.textContent)`, 'el mensaje «sin ruta» (móvil)', ESTADO);
   await foto(s, 'ruta-error-movil.png');
   await s.ev(`(() => { window.__MODO = 'ok'; document.getElementById('alertx').click(); })()`);
@@ -242,6 +246,10 @@ try {
   await s.ev(`document.getElementById('lr').click()`); await hasta(s, `${RUTA1} && /≈ \\d+ min/.test(rutabox.textContent) && !document.getElementById('lr').disabled`, 'la ruta dibujada (310 px)', ESTADO); await quieto(s);
   const m310 = await s.ev(MIDE);
   chkMide(m310, '310 px');
+  const pista = await s.ev(`(() => { const dt = [...document.querySelectorAll('#info .dl dt')], p = dt.find(e => e.textContent === 'Pista'), dd = p.nextElementSibling, o = dt[0];
+    return { izq: Math.abs(p.getBoundingClientRect().left - o.getBoundingClientRect().left), val: Math.abs(dd.getBoundingClientRect().left - o.nextElementSibling.getBoundingClientRect().left), arriba: Math.abs(p.getBoundingClientRect().top - dd.getBoundingClientRect().top), fecha: [...dd.querySelectorAll('.nw')].every(n => n.getClientRects().length === 1), cabe: dd.scrollWidth <= dd.clientWidth + 1, t: dd.innerText }; })()`);
+  chk(pista.izq < 1 && pista.val < 1 && pista.arriba < 3 && pista.fecha && pista.cabe, '310 px: fila «Pista» alineada con las demás, fecha sin partir ' + JSON.stringify(pista));
+  await s.ev(`(() => { sheet('max'); document.getElementById('info').scrollIntoView({ block: 'start' }); })()`); await quieto(s); await foto(s, 'pista-310px.png');
   chk(await s.ev(`(() => { const b = document.getElementById('lr'), q = b.getBoundingClientRect(), p = document.getElementById('panel').getBoundingClientRect(); return q.left >= p.left - 0.5 && q.right <= p.right + 0.5 && b.scrollWidth <= b.clientWidth + 0.5 && q.height >= 44 && document.documentElement.scrollWidth <= innerWidth + 1; })()`), '310 px: el botón «Ruta desde la estación» sale completo, de 44 px y sin desborde');
   await s.ev(`(() => { sheet('max'); document.getElementById('rutabox').scrollIntoView({ block: 'center' }); })()`); await quieto(s);
   await foto(s, 'ruta-310px.png');
@@ -250,7 +258,7 @@ try {
     return { pag: document.documentElement.scrollWidth <= innerWidth + 1, panel: document.getElementById('panel').scrollWidth <= document.getElementById('panel').clientWidth + 1, bs }; })()`;
   let c310 = await s.ev(caja());
   chk(c310.pag && c310.panel && c310.bs.length >= 2 && c310.bs.every(b => b.ok) && c310.bs.find(b => /lbtn/.test(b.c)).h >= 44, '310 px: caja roja y botón de referencia caben completos, sin barra horizontal y con botón de 44 px ' + JSON.stringify(c310));
-  await s.ev(`document.getElementById('lref').click()`); await hasta(s, `/referencia, no transitable/.test(rutabox.textContent)`, 'la referencia (310 px)', ESTADO); await quieto(s);
+  await s.ev(`document.getElementById('lref').click()`); await hasta(s, `/Referencia, no transitable/.test(rutabox.textContent)`, 'la referencia (310 px)', ESTADO); await quieto(s);
   c310 = await s.ev(caja());
   chk(c310.pag && c310.panel && c310.bs.length >= 2 && c310.bs.every(b => b.ok), '310 px: con la referencia, la caja, el tiempo gris y el botón caben sin desborde ' + JSON.stringify(c310));
   await s.ev(`document.getElementById('rutabox').scrollIntoView({ block: 'center' })`); await quieto(s);

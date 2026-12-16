@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { createRequire } from 'node:module';
 const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const i = html.indexOf('/*RUTA-START*/'), j = html.indexOf('/*RUTA-END*/');
-const R = new Function(`${html.slice(i, j)}\nreturn { distPuntoSegmento, distPuntoLinea, restriccionesCercanas, impedimentosAEvitar, analizaRuta, analizaDestino, lineaCruzaImp, poligonoImp, impTxt, msgRuta, minTxt, kmTxt, RUTA_CERCA_M };`)();
+const R = new Function(`${html.slice(i, j)}\nreturn { distPuntoSegmento, distPuntoLinea, restriccionesCercanas, impedimentosAEvitar, analizaRuta, analizaDestino, lineaCruzaImp, poligonoImp, impTxt, msgRuta, minTxt, kmTxt, agrupaNombres, RUTA_CERCA_M };`)();
 const M = 1 / 111320;                                        // grados de latitud por metro
 const lin = [[-72.4, 5.3], [-72.4, 5.3 + 1000 * M]];         // 1 km hacia el norte
 
@@ -121,4 +121,16 @@ test('texto: «evita 1 impedimento de acceso» / «evita N impedimentos de acces
 test('ida y vuelta con vértices escasos (un solo tramo largo de ida): se parte en el punto más cercano al destino', () => {
   const ruta = [N(0), E(-11, 300), E(-11, 1050), E(0, 1050), E(0, 600)];
   assert.deepEqual(R.analizaDestino(ruta, E(0, 600)), { retorno: 450 });
+});
+
+test('caja «sin ruta»: los nombres repetidos se agrupan con su cantidad, en el orden en que aparecen', () => {
+  assert.equal(R.agrupaNombres(['repavimentacion', 'Puente', 'repavimentacion', 'repavimentacion']), 'repavimentacion ×3, Puente');
+  assert.equal(R.agrupaNombres([]), '');
+});
+test('fila «Pista»: fecha sin partir y la advertencia y la nota en líneas propias, escapadas', () => {
+  const l = html.split('\n').find(x => x.startsWith('const rwHtml ='));
+  const rw = new Function('esc', `${l}\nreturn rwHtml;`)(s => s.replace(/</g, '&lt;'));
+  assert.equal(rw('AIP A 73/26 (2026-10-01) (dato del AIP sin verificar en terreno) · <x>'),
+    '<span class="ln">AIP A 73/26 <span class="nw">(2026-10-01)</span></span><span class="ln">(dato del AIP sin verificar en terreno)</span><span class="ln">&lt;x></span>');
+  assert.equal(rw('OSM'), '<span class="ln">OSM</span>');
 });

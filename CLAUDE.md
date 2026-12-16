@@ -139,6 +139,8 @@ Eliminado 2026-12-15 (rama `quitar-alcance`): la capa «Alcance desde la estaci�
 
 Implementado 2026-12-16 (rama `relieve-suave`): relieve suave al acercar (DEM de 30 m: de cerca se ve escalonado; se disimula, el dato no mejora). Sombreado: intensidad 0,6 hasta zoom 15, baja linealmente y es 0 desde 16,5 (`HS_MAX`, `HS_Z_PLENA`, `HS_Z_CERO` junto a `MAX_IMG_Z`; `hsExag` pura). La capa `hillshade` no tiene opacidad en MapLibre: se usa `hillshade-exaggeration`, puesta por código en cada `zoom` (no como expresión `['zoom']`: con terreno 3D MapLibre guarda la capa pintada y solo la repinta al cambiar la propiedad; transición a 0 ms por lo mismo). Modo precisión: además de la pendiente apaga «Sombreado del relieve» y pone la exageración del terreno en 0 (mínimo admitido); al terminar devuelve la exageración del control y enciende solo las capas que estaban encendidas y no se tocaron a mano. NO se hizo exageración del terreno según el zoom: en 5.24.1 `terrain.exaggeration` es un número, no admite expresiones, y hacerlo a mano (`setTerrain` en cada `zoom`) recrea el terreno y su caché cada vez y mueve la altura de la cámara. Pruebas: `tests/unit/precision.test.mjs` y `tests/precision/navegador.mjs` (31); el hash de CSS no cambió. Comprobación suelta (no queda en el repo) con relieve real cerca de Medellín en Chrome headless: el contraste del sombreado baja de 44 (zoom 15) a 0 (16,6) y vuelve al alejar. SIN probar: zona de montaña real a zoom alto en pantalla (las pruebas bloquean el relieve) ni si el escalonado del TERRENO (no del sombreado) molesta a zoom alto fuera del modo precisión; teléfono real (incluido el costo de repintar el terreno al acercar con dos dedos); Safari.
 
+Implementado 2026-12-16 (rama `ajustes-pulido`): lote de pulido. (1) Resultado de ruta: «evita N impedimentos» y la referencia (minutos, km, «Referencia, no transitable») en líneas propias, sin «·» al inicio. (2) Caja «sin ruta»: «Considerados» agrupa nombres repetidos (`agrupaNombres`, «repavimentacion ×3»). (3) Título: «Con los datos de OSM no se encontró ruta que evite los impedimentos de acceso activos» (también en el anuncio `aria-live`). (4) Estación SEI: aro y punta verde lima #a6ee2a (antes #ff6a00, casi igual que Bomberos); la leyenda se dibuja del mismo pin. El pictograma va sobre el disco oscuro: blanco contra #14171c sin cambio y lima contra disco 12,7:1; lima contra el borde blanco exterior 1,4:1 (ningún tono del rango llega a 3:1 ahí: 1,2–1,7:1). (5) «Por coordenada»: al reabrir se olvidan los avisos ya vistos y se ignora una respuesta de GPS del uso anterior (los textos ya se limpiaban). (6) Fila «Pista»: fecha sin partir; advertencia y nota en líneas propias. (7) Móvil: tras calcular (o ver la referencia) el panel se desplaza al resultado y, si la hoja estaba plegada, se abre a media altura (`rutaVer`). Pruebas: unitarias y navegador `ruta`, `sitios`, `sei`; hash del CSS de escritorio actualizado a propósito. La batería completa NO terminó (detenida por falta de memoria, sin resultados): `impedimento`, `ancla`, `precision` y las reglas no se corrieron con estos cambios. SIN probar: teléfono real (desplazamiento de la hoja, fila «Pista», GPS), colores al sol y sobre satélite real (el lima se parece más a Defensa Civil #2fb36b que el naranja), Safari.
+
 ## Recursos y velocidad del equipo de desarrollo
 Equipo: Ryzen 3 3200U, 14 GB, Windows 11. Reglas:
 - Durante una tarea corre solo `npm run test:rapido` (unitarias en node, sin emulador ni navegador) y la prueba de navegador del módulo tocado: `npm run test:modulo -- sitios|sei|ruta|impedimento|ancla`.
@@ -150,8 +152,18 @@ Equipo: Ryzen 3 3200U, 14 GB, Windows 11. Reglas:
 - No interrumpas procesos sin comprobar su estado (las pruebas de reglas arrancan un emulador Java: matar solo el padre lo deja huérfano).
 - Las pruebas de navegador guardan capturas en la carpeta temporal del sistema (`perisei-capturas`) cuando se corren con `test:modulo`/`test:completo`, no en `docs/`; para regenerar las de `docs/` corre el archivo directo con la carpeta como argumento.
 
-## Pendiente (en orden)
-1. Probar SKMD y otro aeropuerto fuera de Colombia si aplica (osm.lat solo cubre Colombia; el resto cae a los espejos globales).
-2. Evaluar ruido de pendiente (DEM 30 m) en el llano; suavizar si hace falta.
-3. Verificar calles finas (suavizado de pendiente por defecto elegido: 110 m, 2026-11-29, comparado 0/70/110/150 en el llano de SKYP; las franjas tipo terraza persisten incluso a 150 m: relieve real o límite del DEM de 30 m/DSM).
-4. Ideas: malla de dron, manifest PWA, procesar los ~36 aeropuertos.
+## Pendiente
+- Simulacro cronometrado de la ruta.
+- Lista curada de servicios validada por el SEI local.
+- Probar el registro con un compañero real (correo a @aerocivil.gov.co).
+- Restringir la llave de Firebase por dominio.
+- Límite de uso compartido entre instancias (`api/`).
+- Dibujar el círculo real de 30 m del impedimento.
+- Parámetros de vehículo en ORS (26 t, 3 m).
+- Matriz de la estación a los servicios.
+- Botón de ruta en el popup del mapa.
+- Probar SKMD y un aeropuerto fuera de Colombia (osm.lat solo cubre Colombia; el resto cae a los espejos globales).
+- Ruido de pendiente en el llano (DEM 30 m); calles finas y franjas tipo terraza (persisten a 150 m de suavizado).
+- Fondo del tema claro: opciones A/B/C/D sin decidir.
+- Tope de zoom (`MAX_IMG_Z`) en aeropuertos fuera de la muestra de 8.
+- Idea: malla de dron.

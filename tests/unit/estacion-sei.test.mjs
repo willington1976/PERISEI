@@ -10,7 +10,7 @@ return { PINS, LOC_PIN, EST_TYPES, SEI_ID, estServ, estState, DAY_MS };`)();
 
 test('Estación SEI: tipo propio de la familia de servicios, aro naranja de marca y pictograma distinto del de bomberos', () => {
   const d = S.PINS.estacionsei;
-  assert.equal(d.ring, '#ff6a00'); assert.equal(d.g, 'truck'); assert.notEqual(d.g, S.PINS.bomberos.g); assert.ok(!d.sq && !d.drop);
+  assert.equal(d.ring, '#a6ee2a'); assert.notEqual(d.ring, S.PINS.bomberos.ring); assert.equal(d.g, 'truck'); assert.notEqual(d.g, S.PINS.bomberos.g); assert.ok(!d.sq && !d.drop);
   assert.equal(S.EST_TYPES.estacionsei.l, 'Estación SEI'); assert.equal(S.estServ('estacionsei'), true);
   assert.match(html, /def\.g === 'truck'/);
 });

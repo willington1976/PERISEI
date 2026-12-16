@@ -110,6 +110,9 @@ try {
   await s.ev(`document.getElementById('bycoord').click()`); await espera(200);
   await s.c('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await s.c('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await espera(200);
   chk(await s.ev(`!coordlg.open`), 'Esc cierra');
+  await s.ev(`(() => { window.__geo = []; navigator.geolocation.getCurrentPosition = (ok, no) => window.__geo.push({ ok, no }); document.getElementById('bycoord').click(); cdgeo.click(); cdno.click(); document.getElementById('bycoord').click(); __geo[0].no({ code: 1 }); __geo[0].ok({ coords: { latitude: 5.32, longitude: -72.38, accuracy: 90 } }); })()`); await espera(200);
+  chk(await s.ev(`coordlg.open && cder.textContent === '' && cdav.textContent === '' && cdin.value === ''`), 'al reabrir no queda nada del uso anterior, ni una respuesta del GPS que llega tarde');
+  await s.ev(`cdno.click()`);
   // popup del servicio: «Registrado el», sin «Verificado hoy»; un puente sí lo tiene
   await s.ev(`estPopup('s1')`); await espera(300);
   const ph = await s.ev(`document.querySelector('.maplibregl-popup-content').textContent`);

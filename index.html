@@ -52,7 +52,7 @@ input[type=range]{width:100%}
 #panel .srch{margin:0}
 .dat{margin:16px 0 0;font-size:12px}
 .dat .dh{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}.dat .dc{font:600 15px var(--mono);letter-spacing:.04em;color:var(--tx)}.dat .dh span{color:var(--mut);min-width:0}
-.dl{display:grid;grid-template-columns:100px 1fr;gap:4px 8px;margin:0}.dl dt{color:var(--mut)}.dl dd{margin:0;color:var(--tx);min-width:0}.dl .mono{font:12px var(--mono)}
+.dl{display:grid;grid-template-columns:100px 1fr;gap:4px 8px;margin:0}.dl dt{color:var(--mut)}.dl dd{margin:0;color:var(--tx);min-width:0}.dl .mono{font:12px var(--mono)}.dl .ln{display:block}.dl .nw{white-space:nowrap}
 .cnt{margin:8px 0 0;color:var(--mut);font-size:12px}
 .note{margin:8px 0 0;padding:0 0 0 8px;border-left:2px solid var(--warn-bd);color:var(--warn-tx);font-size:12px}.note.err{border-color:var(--err);color:var(--err)}
 .info{border-top:1px solid var(--line);padding:12px 0 0;margin:12px 0 0;font-size:12px}
@@ -61,7 +61,7 @@ input[type=range]{width:100%}
 #status{margin-top:12px;font-size:12px;color:var(--mut);min-height:18px}
 #status.err{color:var(--err)}#status.ok{color:var(--ok)}
 .lrbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:0 0 6px;background:#c44e00;color:#fff;font-weight:600}.lrbtn:hover{background:#c44e00;filter:brightness(1.1)}.lrbtn[hidden],#lrhelp[hidden]{display:none}.lrbtn svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#lrhelp{font-size:12px;margin:-2px 0 6px}
-#rutabox{margin-top:6px}#rutabox:empty{display:none}#rutabox .lnote{margin-top:6px}#rutabox .lbox{margin-top:6px;padding:8px;border:1px solid var(--err);border-radius:6px}#rutabox .lamb{margin-top:6px;padding:0 0 0 8px;border-left:2px solid #d99a00;color:#d99a00}#rutabox .lref{margin-top:8px;color:var(--dim-t,#8a94a1)}#rutabox .lbtn{margin-top:8px}
+#rutabox{margin-top:6px}#rutabox,#rutabox>*{scroll-margin:24px 0 8px}#rutabox:empty{display:none}#rutabox .lnote{margin-top:6px}#rutabox .lbox{margin-top:6px;padding:8px;border:1px solid var(--err);border-radius:6px}#rutabox .lamb{margin-top:6px;padding:0 0 0 8px;border-left:2px solid #d99a00;color:#d99a00}#rutabox .lref{margin-top:8px;color:var(--dim-t,#8a94a1)}#rutabox .lbtn{margin-top:8px}
 .imp{width:40px;height:max(40px,calc(36px*var(--k,.8)));z-index:3;cursor:pointer;outline-offset:2px}.imp-pin{position:absolute;left:50%;bottom:0;width:calc(28px*var(--k,.8));height:calc(36px*var(--k,.8));margin-left:calc(-14px*var(--k,.8));display:block;transform-origin:50% 100%}.imp-pin canvas{display:block;width:100%;height:100%}
 .imp-ring{position:absolute;left:50%;bottom:0;width:calc(40px*var(--k,.8));height:calc(40px*var(--k,.8));margin:0 0 calc(-20px*var(--k,.8)) calc(-20px*var(--k,.8));border:2px solid #e5322d;border-radius:50%;opacity:0;pointer-events:none}
 .imp.anim .imp-ring{animation:impring 2s ease-out infinite}.imp.anim .imp-pin{animation:imppin 2s ease-in-out infinite}
@@ -839,7 +839,7 @@ const PINS = {
   cruzroja:     { ring: '#e5322d', g: 'cross',  fill: '#ffffff', short: 'Cruz Roja', name: 'Cruz Roja' },
   defensacivil: { ring: '#2fb36b', g: 'tri',    short: 'Def. Civil',   name: 'Defensa Civil' },
   ejercito:     { ring: '#8a9a4b', g: 'star',   short: 'Ejército',     name: 'Ejército / fuerza militar' },
-  estacionsei:  { ring: '#ff6a00', g: 'truck',  short: 'Estación SEI', name: 'Estación SEI' }      // solo de la estación (documento 'estacion-sei'); OSM nunca la clasifica
+  estacionsei:  { ring: '#a6ee2a', g: 'truck',  short: 'Estación SEI', name: 'Estación SEI' }      // solo de la estación (documento 'estacion-sei'); OSM nunca la clasifica
 };
 /* Pin de «Ubicar coordenada»: gota roja con círculo blanco y un avión inclinado en llamas; la punta inferior marca la coordenada. Sin sombra: el aro blanco lo separa del mapa. */
 const LOC_PIN = { drop: 1, flat: 1, ring: '#e5322d', fill: '#ffffff', g: 'plane' };
@@ -1309,6 +1309,7 @@ function applyOSM(rec, which) {
   }
 }
 
+const rwHtml = s => s.replace(' (dato del AIP', '\n(dato del AIP').split(/\n| · /).map(l => `<span class="ln">${esc(l).replace(/\(\d{4}-\d\d-\d\d\)/, '<span class="nw">$&</span>')}</span>`).join('');
 function renderInfo(extra = '') {
   const c = cur.counts || {};
   $('info').className = 'dat';
@@ -1317,7 +1318,7 @@ function renderInfo(extra = '') {
     <dt>Terreno (DEM)</dt><dd>${cur.elev != null ? `${cur.elev.toFixed(0)} m` : '…'}</dd>
     ${cur.elevAip != null ? `<dt>Aeródromo (AIP)</dt><dd>${Math.round(cur.elevAip)} m</dd>` : ''}
     <dt>Radio</dt><dd>${cur.R} km</dd>
-    <dt>Pista</dt><dd>${esc(cur.rwSource || '—')}</dd></dl>
+    <dt>Pista</dt><dd>${rwHtml(cur.rwSource || '—')}</dd></dl>
     ${(cur.runways || []).some(r => r.thr) ? '<p class="mut">Marcas de km de los ejes: desde el umbral (AIP).</p>' : ''}
     <p class="cnt">${c.vias ?? 0} vías · ${c.agua ?? 0} tramos de agua · ${c.pois ?? 0} servicios de emergencia${c.calles != null ? ` · ${c.calles} calles` : ''}</p>${extra}`;
 }
@@ -1465,8 +1466,10 @@ function precOff() {
   finally { precRestaurar(st, precAhora()).encender.forEach(k => precSet(k, true)); }   // ninguna salida deja una capa apagada
 }
 /* «Por coordenada»: diálogo modal que solo valida y centra; no escribe en Firestore (publica el formulario de siempre, estForm). */
+let cdUso = 0, cdVistos = '';                                   // cdVistos: texto cuyos avisos ya se mostraron (el segundo «Continuar» sigue sin bloquear)
 function coordDlg() {
   if (!estCanEdit()) return;
+  cdUso++; cdVistos = '';
   const d = $('coordlg'), inp = $('cdin'), err = $('cder'), av = $('cdav');
   inp.value = ''; err.textContent = ''; av.textContent = ''; $('cdsei').hidden = !est.pts.has(SEI_ID);
   if (popup) { popup.remove(); popup = null; }
@@ -1474,22 +1477,23 @@ function coordDlg() {
 }
 function coordDlgBind() {
   const d = $('coordlg'), inp = $('cdin'), err = $('cder'), av = $('cdav');
-  let vistos = '';                                              // texto cuyos avisos ya se mostraron: el segundo «Continuar» sigue sin bloquear
   const avisos = l => { av.innerHTML = l.map(t => `<p>${esc(t)}</p>`).join(''); };
   $('bycoord').onclick = coordDlg;
   $('cdno').onclick = () => d.close();
-  inp.oninput = () => { err.textContent = ''; av.textContent = ''; vistos = ''; };
+  inp.oninput = () => { err.textContent = ''; av.textContent = ''; cdVistos = ''; };
   $('cdgeo').onclick = () => {
     if (!navigator.geolocation) { err.textContent = 'Este equipo no permite obtener la ubicación.'; return; }
     err.textContent = ''; avisos(['Buscando tu ubicación…']);
+    const uso = cdUso;                                          // una respuesta del GPS que llega tras cerrar o reabrir se ignora
     navigator.geolocation.getCurrentPosition(pos => {
+      if (uso !== cdUso || !d.open) return;
       const { latitude: la, longitude: lo, accuracy: ac } = pos.coords;
       inp.value = `${la.toFixed(6)}, ${lo.toFixed(6)}`;
       const l = [`Precisión de la ubicación: ±${Math.round(ac)} m.`];
       if (ac > 50) l.push('La precisión pasa de 50 m: acércate a cielo abierto o escribe la coordenada.');
       const r = revisaCoordSitio(inp.value, { lat: cur.lat, lon: cur.lon }, cur.R, [...est.pts.values()]);
-      avisos(l.concat(r.avisos || [])); vistos = inp.value;
-    }, e => { av.textContent = ''; err.textContent = e.code === 1 ? 'Sin permiso para la ubicación. Actívalo en el navegador o escribe la coordenada.' : 'No se pudo obtener la ubicación. Escribe la coordenada.'; },
+      avisos(l.concat(r.avisos || [])); cdVistos = inp.value;
+    }, e => { if (uso !== cdUso || !d.open) return; av.textContent = ''; err.textContent = e.code === 1 ? 'Sin permiso para la ubicación. Actívalo en el navegador o escribe la coordenada.' : 'No se pudo obtener la ubicación. Escribe la coordenada.'; },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   };
   $('cdf').onsubmit = ev => {
@@ -1499,7 +1503,7 @@ function coordDlgBind() {
     if (!raw) { err.textContent = 'Escribe una coordenada o usa tu ubicación.'; inp.focus(); return; }
     const r = revisaCoordSitio(raw, { lat: cur.lat, lon: cur.lon }, cur.R, [...est.pts.values()]);
     if (r.error) { err.textContent = r.error; inp.focus(); return; }
-    if (r.avisos.length && vistos !== raw) { vistos = raw; avisos(r.avisos); return; }   // primero se muestran los avisos; pulsar de nuevo continúa
+    if (r.avisos.length && cdVistos !== raw) { cdVistos = raw; avisos(r.avisos); return; }   // primero se muestran los avisos; pulsar de nuevo continúa
     d.close();
     if (isCompact()) sheet('min');
     map.easeTo({ center: [r.lon, r.lat], padding: sheetPad(), duration: 500 });
@@ -1738,6 +1742,7 @@ function msgRuta(status, srv) {                             // mensaje para el u
 }
 const minTxt = s => Math.max(1, Math.round(s / 60));
 const kmTxt = m => (m / 1000).toFixed(1).replace('.', ',');
+const agrupaNombres = l => [...l.reduce((m, n) => m.set(n, (m.get(n) || 0) + 1), new Map())].map(([n, c]) => c > 1 ? `${n} ×${c}` : n).join(', ');
 /*RUTA-END*/
 const rt = { busy: false, loc: null, html: '', ref: null };
 const rutaOk = () => !!(window.PERISEI_FS && window.PERISEI_FS.token && cur && loc);
@@ -1777,13 +1782,18 @@ const ptsLinea = l => FC([feat({ type: 'LineString', coordinates: l }, {})]);
 function rutaEncuadra(lg) { const bb = lg.reduce((a, c) => a.extend(c), new maplibregl.LngLatBounds(lg[0], lg[0])); map.fitBounds(bb, { padding: isCompact() ? sheetPad() : 90, maxZoom: 16, duration: 800 }); }
 /* Estado b/c: no hay ruta que evite los impedimentos (el servidor no la halló, o la devolvió pero su geometría los cruza). No se dibuja ruta ni minutos; el botón pide/enseña una de referencia. */
 function rutaSinRuta(o, imps, d, refHtml) {
-  const nombres = imps.map(i => esc(i.nombre)).join(', ');
-  rt.html = `<div class="lbox lerr" role="alert"><b>No hay ruta posible que evite los impedimentos de acceso activos</b>${nombres ? `<div class="mut">Considerados: ${nombres}</div>` : ''}</div><div class="mut">${esc(o.rotulo)}</div>`
+  const nombres = esc(agrupaNombres(imps.map(i => i.nombre)));
+  rt.html = `<div class="lbox lerr" role="alert"><b>Con los datos de OSM no se encontró ruta que evite los impedimentos de acceso activos</b>${nombres ? `<div class="mut">Considerados: ${nombres}</div>` : ''}</div><div class="mut">${esc(o.rotulo)}</div>`
     + (refHtml || '<button type="button" id="lref" class="lbtn">Ver ruta de referencia (ignora los impedimentos)</button>');
   const bx = $('rutabox'); if (bx) bx.innerHTML = rt.html;
   map.getSource('ruta').setData(FC([])); map.getSource('ruta-enlace').setData(FC([])); map.getSource('ruta-ref').setData(FC([]));
   rt.ref = { d: d || null, o, imps };
-  srSay('No hay ruta posible que evite los impedimentos de acceso activos.', true);
+  srSay('Con los datos de OSM no se encontró ruta que evite los impedimentos de acceso activos.', true);
+}
+function rutaVer(el) {                                       // móvil: si el resultado queda fuera de la hoja, desplaza el panel hasta él
+  if (!el || !isCompact()) return;
+  const ir = () => el.scrollIntoView({ block: 'nearest' });
+  if (sheetState() === 'min') { sheet('mid'); setTimeout(ir, 240); } else ir();
 }
 async function rutaReferencia() {
   const r = rt.ref, mine = loc; if (!r || rt.busy || !rutaOk()) return;
@@ -1793,9 +1803,9 @@ async function rutaReferencia() {
     if (loc !== mine || rt.ref !== r) return;
     const a = analizaRuta({ coordenadas: d.coordenadas }, r.imps), nombres = l => l.map(i => esc(i.nombre)).join(', ');
     map.getSource('ruta-ref').setData(ptsLinea(d.coordenadas));
-    rutaSinRuta(r.o, r.imps, d, `<div class="lref" role="status">≈ ${minTxt(d.duracion_s)} min · ${kmTxt(d.distancia_m)} km — referencia, no transitable${a.cruzan.length ? `<br>Atraviesa: ${nombres(a.cruzan)}` : ''}</div><div class="lnote">Línea roja discontinua: ignora los impedimentos. No es una ruta para el vehículo.</div>`);
+    rutaSinRuta(r.o, r.imps, d, `<div class="lref" role="status">≈ ${minTxt(d.duracion_s)} min<br>${kmTxt(d.distancia_m)} km<br>Referencia, no transitable${a.cruzan.length ? `<br>Atraviesa: ${nombres(a.cruzan)}` : ''}</div><div class="lnote">Línea roja discontinua: ignora los impedimentos. No es una ruta para el vehículo.</div>`);
     map.getSource('ruta-ref').setData(ptsLinea(d.coordenadas)); rt.ref = r; rt.ref.d = d;   // rutaSinRuta limpia la fuente
-    rutaEncuadra(d.coordenadas);
+    rutaEncuadra(d.coordenadas); rutaVer($('rutabox').lastElementChild);
   } catch (e) { if (loc === mine) { showError(e.message); const b1 = $('lref'); if (b1) b1.disabled = false; } }
   finally { rt.busy = false; }
 }
@@ -1819,7 +1829,7 @@ async function rutaCalcular() {
     map.getSource('ruta-enlace').setData(FC(enl.map(l => feat({ type: 'LineString', coordinates: l }, {}))));
     const cerca = restriccionesCercanas(d.coordenadas, pts.filter(p => p.tipo !== 'cierre')), nombres = l => l.map(i => esc(i.nombre)).join(', '), viejos = a.evitados.filter(i => i.viejo);
     const txt = `≈ ${minTxt(d.duracion_s)} min · ${kmTxt(d.distancia_m)} km por vías de OSM (vehículo pesado, sin tráfico)` + (a.evitados.length ? ` · ${impTxt(a.evitados.length)}` : '');
-    rt.html = `<div class="res" role="status" aria-live="polite"><span class="n">≈ ${minTxt(d.duracion_s)} min</span><span><b>${kmTxt(d.distancia_m)} km</b> por vías de OSM (vehículo pesado, sin tráfico)${a.evitados.length ? ` · <b>${impTxt(a.evitados.length)}</b>` : ''}</span></div>
+    rt.html = `<div class="res" role="status" aria-live="polite"><span class="n">≈ ${minTxt(d.duracion_s)} min</span><span><b>${kmTxt(d.distancia_m)} km</b> por vías de OSM (vehículo pesado, sin tráfico)</span>${a.evitados.length ? `<span><b>${impTxt(a.evitados.length)}</b></span>` : ''}</div>
       <div class="mut">${esc(o.rotulo)}</div>`
       + (a.cerca.length ? `<div class="lamb">Pasa cerca de ${a.cerca.length === 1 ? 'un impedimento' : a.cerca.length + ' impedimentos'} (${a.cerca.map(i => Math.round(i.d) + ' m').join(', ')}): ${nombres(a.cerca)}</div>` : '')
       + (dd.lejos ? `<div class="mut">El destino queda a ${dd.lejos} m de la vía.</div>` : '')
@@ -1834,7 +1844,7 @@ async function rutaCalcular() {
   } catch (e) {
     if (loc !== mine) return;
     rutaMsg(esc(e.message), 'lerr'); showError(e.message);
-  } finally { rt.busy = false; rutaPaint(); }
+  } finally { rt.busy = false; rutaPaint(); if (loc === mine) rutaVer($('rutabox')); }
 }
 /* ===== fin RUTA ===== */
 
